@@ -1,0 +1,3 @@
+[submodule "BetterTaskManager"]
+	path = BetterTaskManager
+	url = https://github.com/ornithologist-love/BetterTaskManager.git

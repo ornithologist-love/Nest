@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "heron.xmindparser",
+  "display_name": "XMind 解析器",
+  "version": "0.1.0",
+  "host_api": "4",
+  "update_mode": "restart_required",
+  "modules": [
+    {
+      "name": "XmindParser",
+      "assembly": "Heron.Plugin.XmindParser.dll",
+      "entry_type": "Heron.Plugins.XmindParser.XmindParserModule",
+      "load": "startup"
+    }
+  ]
+}

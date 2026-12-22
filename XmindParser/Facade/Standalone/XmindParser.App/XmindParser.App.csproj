@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>XmindParser.App</RootNamespace>
+    <AssemblyName>XmindParser.App</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Source\XmindParser.Core\XmindParser.Core.csproj" />
+    <ProjectReference Include="..\..\..\Source\XmindParser.Client\XmindParser.Client.csproj" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="FluentIcons.Avalonia" />
+    <PackageReference Include="Heron.ClientControls" />
+    <PackageReference Include="Semi.Avalonia" />
+  </ItemGroup>
+</Project>
