@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.pyc
+
+.work/
+bin/
+obj/
+.env
+.env.*
+!.env.example

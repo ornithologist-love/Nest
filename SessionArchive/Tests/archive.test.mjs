@@ -1,0 +1,203 @@
+// Anchor: Source/SessionArchive/README.md
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { createHash } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { zstdCompressSync } from 'node:zlib'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const cli = fileURLToPath(new URL('../.work/SessionArchive/plugin/Heron.SessionArchive.dll', import.meta.url))
+const mcp = fileURLToPath(new URL('../.work/SessionArchive/mcp/Heron.SessionArchive.MCP.dll', import.meta.url))
+const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+const lines = (...values) => values.map(v => JSON.stringify(v) + '\n').join('')
+const time = '2020-03-01T00:00:00.000Z'
+const id = 'aaaaaaaa-bbbb-cccc-dddd-123456789abc'
+const save = (path, value) => { mkdirSync(dirname(path), {recursive: true}); writeFileSync(path, value) }
+function fixture(t) {
+  const tmp = resolve(tmpdir())
+  const home = mkdtempSync(join(tmp, 'orchard-archive-'))
+  t.after(() => {
+    assert.equal(dirname(home), tmp)
+    rmSync(home, {recursive: true, force: true})
+  })
+  const dir = join(home, '.ksf', 'session-archive')
+  const index = () => JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).sessions
+  const snapshot = key => {
+    const {provider, fingerprint} = index()[key]
+    return JSON.parse(readFileSync(join(dir, provider, key, fingerprint + '.json'), 'utf8')).sessions[0]
+  }
+  function run(expected = 0) {
+    const result = spawnSync('dotnet', [cli, 'run', '--home', home, '--trigger', 'pregel'], {
+      encoding: 'utf8', env: {...process.env, HERON_AI_SESSION_ARCHIVE_DIR: join(home, 'other-profile')},
+    })
+    assert.equal(result.status, expected, result.stdout + result.stderr)
+    return JSON.parse(result.stdout)
+  }
+  return {home, dir, run, index, snapshot}
+}
+
+test('history and the migrated chat have one key, keep the last complete version and learn only new completed turns', t => {
+  const {home, run, index, snapshot} = fixture(t)
+  const dsh = join(home, '.ksf', 'dsh')
+  const base = join(dsh, 'sessions')
+  const file = join(base, 'orchard', id, 'session.v4.jsonl.zstd')
+  const key = hash(['heron-ai', dsh, id])
+  const n = hash(relative(base, file)).slice(0,32)
+  const chat = n.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
+  const src = join(home, '.ksf', 'maf', 'web', 'chats', chat + '.json')
+  const doc = {id: chat, workspace: 'orchard', updated: 10, title: 'Fruit', dshSource: n.toUpperCase(), seed: [], rounds: []}
+  save(file, Buffer.concat([
+    zstdCompressSync(lines({type:'session',version:4,id,createdAt:1,cwd:'orchard'})),
+    zstdCompressSync(lines({seq:1,time:2,type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'plant pears'}]}}))
+  ]))
+  save(join(dsh, 'storages', 'session_projcache', 'sessions', id+'.json'),
+    JSON.stringify({record:{identity:{cwd:'orchard',createdAt:1}, rows:{title:{val:'Early harvest'}}}}))
+  save(src, JSON.stringify({...doc,title:''}))
+  assert.equal(run().saved, 1)
+  assert.equal(snapshot(key).title, 'Early harvest')
+  assert.equal(index()[key].source_length, readFileSync(src).length)
+  assert.equal(run().unchanged, 1)
+  // Editing just the imported document must invalidate the pair without creating a second identity.
+  save(src, JSON.stringify(doc))
+  assert.equal(run().saved, 1)
+  assert.equal(snapshot(key).title, 'Fruit')
+  assert.deepEqual(Object.keys(index()), [key])
+  assert.equal(snapshot(key).messages[0].text, 'plant pears')
+  assert.equal(run().unchanged, 1)
+  const previous = index()[key].fingerprint
+  save(file, 'invalid frame')
+  assert.equal(run(1).status, 'partial')
+  assert.equal(index()[key].fingerprint, previous)
+  save(file, zstdCompressSync(lines({type:'session',version:4,id,createdAt:1,cwd:'orchard'})))
+  save(src, JSON.stringify({...doc, dshSource:null, seed:[{role:'user',text:'copied'}], rounds:[
+    {id:'a',started:5,status:'completed',items:[{role:'user',text:'pick fruit'}, {role:'tool',text:'count',toolOutput:'hidden'},
+      {role:'assistant',parent:'child',text:'hidden'}, {role:'assistant',text:'password=hidden'}]}
+  ]}))
+  assert.equal(run().saved, 1)
+  assert.deepEqual(Object.keys(index()), [key])
+  const session = snapshot(key)
+  assert.equal(session.source, 'maf')
+  assert.equal(session.messages[0].memory_eligible, false)
+  assert.equal(session.messages[1].memory_eligible, true)
+  assert.doesNotMatch(JSON.stringify(session), /hidden/)
+  assert.equal(session.messages[2].tool_calls[0].name, 'count')
+  // Older scheduled runs may have only a path. They must not become memory-training input.
+  const scheduled = {...doc, workspace:join(home,'automation','script-runs','season'),
+    rounds:[{id:'a',started:5,status:'completed',items:[{role:'user',text:'seasonal report'}]}]}
+  save(src, JSON.stringify(scheduled))
+  assert.equal(run().saved, 1)
+  assert.equal(index()[key].automation,true)
+  assert.equal(snapshot(key).messages[0].memory_eligible,false)
+})
+
+test('provider logs keep their distinct keys and export only public messages without running an agent', t => {
+  const {home, dir, run, index, snapshot} = fixture(t)
+  const codex = join(home, '.codex')
+  const log = join(codex, 'sessions', 'fruit.jsonl')
+  save(log+'.zst', zstdCompressSync(lines(
+    {type:'session_meta',payload:{id}},
+    {type:'response_item',timestamp:time,payload:{role:'user',type:'message',content:'pears'}},
+    {type:'response_item',timestamp:time,payload:{role:'assistant',channel:'analysis',type:'message',content:'hidden'}})))
+  const db = new DatabaseSync(join(codex,'state_5.sqlite'))
+  db.exec('CREATE TABLE threads(id,source,rollout_path,title,cwd,created_at,updated_at)')
+  db.prepare('INSERT INTO threads VALUES (?,?,?,?,?,?,?)').run(id,'cli',log,'Fruit','orchard',1,2)
+  db.prepare('INSERT INTO threads VALUES (?,?,?,?,?,?,?)').run('nested','subagent',log,'hidden','orchard',1,2)
+  db.close()
+  const claude = join(home,'.claude')
+  const file = join(claude,'projects','orchard',id+'.jsonl')
+  save(file,lines({type:'assistant',timestamp:time,sessionId:id,cwd:'orchard',message:{role:'assistant',
+    content:[{type:'thinking',thinking:'hidden'},{type:'text',text:'plums'}]}}))
+  const agy = join(home,'.gemini','antigravity')
+  save(join(agy,'brain',id,'.system_generated','logs','transcript_full.jsonl'),
+    lines({type:'USER_INPUT',created_at:time,step_index:1,content:'apples'}, {type:'GENERIC',content:'hidden'}))
+  const meta = new DatabaseSync(join(agy,'conversation_summaries.db'))
+  meta.exec('CREATE TABLE conversation_summaries(conversation_id,title,last_modified_time,nesting_depth,parent_conversation_id)')
+  meta.prepare('INSERT INTO conversation_summaries VALUES (?,?,?,?,?)').run(id,'Fruit',time,0,null)
+  meta.close()
+  const records = [['codex',codex,'pears'],['claude-code',claude,'plums'],['antigravity',agy,'apples']]
+  assert.equal(run().saved, records.length)
+  for (const [provider,folder,text] of records) {
+    const key = hash([provider,folder,id])
+    const record = snapshot(key)
+    assert.equal(record.messages[0].text,text)
+    assert.doesNotMatch(JSON.stringify(record), /hidden/)
+    assert.match(readFileSync(join(dir,provider,key,index()[key].fingerprint+'.md'),'utf8'),new RegExp(text))
+  }
+  assert.equal(run().unchanged,records.length)
+  const before = index()
+  const key = hash(['claude-code',claude,id])
+  rmSync(join(dir,'claude-code',key,before[key].fingerprint+'.md'))
+  save(file, readFileSync(file,'utf8')+'{"incomplete"')
+  assert.equal(run().partial,1)
+  assert.deepEqual(index(),before)
+  save(file,'invalid\n')
+  assert.equal(run(1).failed,1)
+  assert.deepEqual(index(),before)
+})
+
+test('the stdio memory tool only exposes redacted summaries tied to the host project', {timeout: 15000}, async t => {
+  const {home} = fixture(t)
+  const memory = join(home,'.ksf','session-memory')
+  const local = join(home,'west','pears'), other = join(home,'east','pears')
+  const alt = join(home,'trees'), shared = join(home,'shared')
+  const folder = join(memory,'data','data')
+  for (const path of [folder, local, other]) mkdirSync(path, {recursive: true})
+  const db = new DatabaseSync(join(folder,'coding_memory_cv.db'))
+  db.exec("CREATE TABLE coding_memory_meta(experience_id, task, solution, workspace_id, updated_at, created_at, session_id);" +
+          "CREATE TABLE working_fact(fact_id, subject, statement, workspace_id, created_at, session_id, status)")
+  const put = db.prepare("INSERT INTO coding_memory_meta VALUES (?, 'Orchard', ?, ?, null, ?, 'private-session')")
+  for (const [key,path] of [['current',local],['alternate',alt],['mixed',local],['conflict',shared],['other',other],
+    ['unknown','pears'],['multiroot',local]]) put.run(key, key === 'current' ? 'Seasonal fruit password=hiddenvalue' : key, path, time)
+  db.exec("INSERT INTO working_fact VALUES ('inactive', 'Orchard', 'rejected', '', null, '', 'closed')")
+  db.close()
+  save(join(memory,'workspace-aliases.json'), JSON.stringify({version:1, groups:[
+    {root:local, paths:[alt, shared]}, {root:other, paths:[shared]}]}))
+  save(join(memory,'card-metadata.json'), JSON.stringify({
+    current:{evidence:[{text:'secret transcript'}]},
+    mixed:{source_workspaces:[{primary_root:local}, {primary_root:other}]},
+    multiroot:{source_workspaces:[{primary_root:local,roots:[local,other]}]}
+  }))
+  const env = {...process.env, HERON_SESSION_ARCHIVE_PROFILE:home, HERON_MCP_WORKSPACE:''}
+  assert.equal(spawnSync('dotnet', [mcp], {env}).status,2)
+  const proc = spawn('dotnet', [mcp], {env:{...env,HERON_MCP_WORKSPACE:local}, windowsHide:true})
+  const done = once(proc,'close')
+  t.after(() => { if (proc.exitCode == null) proc.kill() })
+  let errors = ''
+  proc.stderr.on('data', chunk => {errors += chunk})
+  const iter = createInterface({input:proc.stdout})[Symbol.asyncIterator]()
+  let id = 0
+  async function rpc(method, params, notify = false) {
+    const call = notify ? {} : {id:++id}
+    proc.stdin.write(JSON.stringify({jsonrpc:'2.0', ...call, method, params})+'\n')
+    if (notify) return
+    while (true) {
+      const line = await iter.next()
+      assert.ok(!line.done,errors)
+      const reply = JSON.parse(line.value)
+      if (reply.id !== id) continue
+      assert.equal(reply.error,undefined, JSON.stringify(reply.error))
+      return reply.result
+    }
+  }
+  await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'orchard-test',version:'1'}})
+  await rpc('notifications/initialized',{},true)
+  const {tools} = await rpc('tools/list',{})
+  assert.deepEqual(tools.map(t => t.name),['memory_search'])
+  assert.deepEqual(Object.keys(tools[0].inputSchema.properties).sort(),['limit','query'])
+  const results = await rpc('tools/call',{name:'memory_search',arguments:{query:'Orchard'}})
+  assert.ok(!results.isError, JSON.stringify(results))
+  const body = JSON.stringify(results.content)
+  assert.match(body,/current/)
+  assert.match(body,/alternate/)
+  assert.doesNotMatch(body,/unknown|mixed|conflict|other|multiroot|hiddenvalue|secret transcript|private-session|rejected|west/)
+  const capped = await rpc('tools/call',{name:'memory_search',arguments:{query:'Orchard',limit:1}})
+  assert.equal(JSON.stringify(capped.content).match(/current|alternate/g)?.filter((v,i,a) => a.indexOf(v) === i).length, 1)
+  proc.stdin.end()
+  assert.equal((await done)[0],0,errors)
+})

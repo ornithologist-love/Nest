@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "heron.session-archive",
+  "display_name": "会话归档",
+  "version": "0.3.3",
+  "host_api": "4.3",
+  "update_mode": "restart_required",
+  "modules": [
+    {
+      "name": "SessionArchive",
+      "assembly": "Heron.Plugin.SessionArchive.dll",
+      "entry_type": "Heron.Plugins.SessionArchive.ArchiveModule",
+      "load": "startup"
+    }
+  ],
+  "dependencies": []
+}

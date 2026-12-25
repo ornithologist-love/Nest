@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Heron.Plugin.SessionArchive</AssemblyName>
+    <RootNamespace>Heron.Plugins.SessionArchive</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <Version>0.3.3</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/SessionArchive/Heron.SessionArchive.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" PrivateAssets="all" ExcludeAssets="runtime" />
+    <Reference Include="Heron.ClientControls" HintPath="$(KsfPluginSdkDir)/Heron.ClientControls.dll" Private="false" />
+    <Reference Include="Heron.ClientFramework.Abstractions" HintPath="$(KsfPluginSdkDir)/Heron.ClientFramework.Abstractions.dll" Private="false" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Avalonia" Version="12.1.3" PrivateAssets="all" ExcludeAssets="runtime" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

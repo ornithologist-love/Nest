@@ -1,0 +1,2 @@
+hy-memory==2.0.13
+zstandard==0.25.0

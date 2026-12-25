@@ -1,0 +1,29 @@
+using System.Text;
+
+namespace Heron.Plugins.SessionArchive;
+
+internal sealed record ArchiveTranscript(string Text, int[] SectionStarts, int MatchOffset)
+{
+    internal static ArchiveTranscript Build(List<Message> messages, string query, CancellationToken token)
+    {
+        var text = new StringBuilder();
+        var sections = new List<int>();
+        var match = -1;
+        foreach (var message in messages)
+        {
+            token.ThrowIfCancellationRequested();
+            if (text.Length != 0)
+            {
+                text.Append("\n\n");
+                sections.Add(text.Length);
+            }
+            var role = message.Role switch { "user" or "assistant" or "tool" => ArchiveLibrary.Label(message.Role), _ => "消息" };
+            text.Append("### ").Append(role).Append("\n\n");
+            var at = match < 0 && query.Length > 0 ? message.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) : -1;
+            if (at >= 0)
+                match = text.Length + at;
+            text.Append(message.Text);
+        }
+        return new(text.ToString(), sections.ToArray(), match);
+    }
+}
