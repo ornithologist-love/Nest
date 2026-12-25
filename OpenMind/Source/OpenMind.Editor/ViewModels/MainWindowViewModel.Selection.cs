@@ -1,0 +1,256 @@
+using OpenMind.MindView;
+
+namespace OpenMind.ViewModels;
+
+public partial class MainWindowViewModel
+{
+    private MindMapNode? _rangeAnchor;
+    private List<Branch>? _selectedBranches;
+
+    internal List<MindMapNode> VisibleTopics()
+    {
+        var nodes = new List<MindMapNode>();
+        void Visit(MindMapNode node)
+        {
+            nodes.Add(node);
+            foreach (var child in node.VisibleChildren) Visit(child);
+        }
+        Visit(Root);
+        return nodes;
+    }
+
+    public void SelectAllTopics() => SelectNodes(VisibleTopics());
+
+    public void SelectRange(MindMapNode target)
+    {
+        var anchor = _rangeAnchor ?? SelectedNode ?? target;
+        var visible = VisibleTopics();
+        var start = visible.IndexOf(anchor);
+        var end = visible.IndexOf(target);
+        if (start < 0 || end < 0) return;
+        var range = visible.GetRange(Math.Min(start, end), Math.Abs(start - end) + 1);
+        if (start < end) range.Reverse();
+        SelectNodes(range);
+        _rangeAnchor = anchor;
+    }
+
+    // 按文档顺序收集最外层分支。中心主题本身保留，命中父节点后不再重复处理它的子树。
+    private readonly record struct Branch(MindMapNode Parent, MindMapNode Node, int Index);
+
+    private List<Branch> SelectedBranches()
+    {
+        // 菜单和工具栏会同时查询多个命令。选区或树结构变化前只遍历一次。
+        if (_selectedBranches != null) return _selectedBranches;
+        var result = new List<Branch>();
+        void Visit(MindMapNode parent)
+        {
+            for (var i = 0; i < parent.Children.Count; i++)
+            {
+                var child = parent.Children[i];
+                if (SelectedNodes.Contains(child)) result.Add(new Branch(parent, child, i));
+                else Visit(child);
+            }
+        }
+        if (HasSelection) Visit(Root);
+        return _selectedBranches = result;
+    }
+
+    private static MindMapNode CloneBranch(MindMapNode node, Dictionary<MindMapNode, MindMapNode>? index = null)
+    {
+        var copy = new MindMapNode(node.Title)
+        {
+            Note = node.Note, AccentColor = node.AccentColor, Layout = node.Layout
+        };
+        index?.Add(node, copy);
+        foreach (var child in node.Children) copy.Children.Add(CloneBranch(child, index));
+        return copy;
+    }
+
+    // 在未挂载的树上完成批量变更。画布和大纲只重建一次，历史只记录一步。
+    private void EditBranches(string label,
+        Func<Dictionary<MindMapNode, MindMapNode>, IEnumerable<MindMapNode>> apply)
+    {
+        var before = SelectionIndices(FlattenNodes());
+        var index = new Dictionary<MindMapNode, MindMapNode>();
+        var root = CloneBranch(Root, index);
+        var selection = apply(index).ToArray();
+        PrepareRootForDisplay(root);
+        Roots[0] = root;
+        SelectNodes(selection);
+        RecordHistoryStep(label, before: before);
+        StatusText = label;
+    }
+
+    public void DeleteSelected() => RemoveSelected("删除");
+
+    private void RemoveSelected(string action)
+    {
+        if (IsPreview) return;
+        var branches = SelectedBranches();
+        if (branches.Count == 0) return;
+        var first = branches[0];
+        EditBranches($"{action} {branches.Count} 个分支", index =>
+        {
+            for (var i = branches.Count - 1; i >= 0; i--)
+                index[branches[i].Parent].Children.RemoveAt(branches[i].Index);
+            var parent = index[first.Parent];
+            return [first.Index > 0 ? parent.Children[first.Index - 1] : parent];
+        });
+    }
+
+    // 为新副本重新分配外框编号。接收位置决定顶层偏移和分支色号。
+    private void PrepareCopies(IEnumerable<MindMapNode> copies, bool keepFloating = true)
+    {
+        var used = _observedNodes.Select(n => n.Layout.BoundaryId).ToHashSet();
+        var ids = new Dictionary<int, int>();
+        var next = 1;
+        void Remap(MindMapNode node)
+        {
+            var id = node.Layout.BoundaryId;
+            if (id > 0)
+            {
+                if (!ids.TryGetValue(id, out var replacement))
+                {
+                    while (used.Contains(next)) next++;
+                    ids[id] = replacement = next++;
+                }
+                node.Layout = node.Layout with { BoundaryId = replacement };
+            }
+            foreach (var child in node.Children) Remap(child);
+        }
+
+        foreach (var node in copies)
+        {
+            node.Layout = node.Layout.Floating && keepFloating
+                ? node.Layout with { OffsetX = node.Layout.OffsetX + 28, OffsetY = node.Layout.OffsetY + 48 }
+                : node.Layout.Automatic() with { BranchSlot = 0 };
+            Remap(node);
+        }
+    }
+
+    public void DuplicateSelected()
+    {
+        if (IsPreview) return;
+        var branches = SelectedBranches();
+        if (branches.Count == 0) return;
+        var copies = branches.Select(b => CloneBranch(b.Node)).ToArray();
+        PrepareCopies(copies);
+        EditBranches($"创建 {copies.Length} 个副本", index =>
+        {
+            var positions = new Dictionary<MindMapNode, int>();
+            foreach (var branch in branches) positions[branch.Parent] = branch.Index + 1;
+            for (var i = 0; i < branches.Count; i++)
+            {
+                var parent = branches[i].Parent;
+                index[parent].Children.Insert(positions[parent]++, copies[i]);
+            }
+            return copies;
+        });
+    }
+
+    private void InsertBranches(MindMapNode target, IReadOnlyList<MindMapNode> copies)
+    {
+        if (IsPreview) return;
+        if (copies.Count == 0) return;
+        PrepareCopies(copies, IsRoot(target));
+        EditBranches($"粘贴 {copies.Count} 个分支", index =>
+        {
+            var parent = index[target];
+            ExpandForChild(parent);
+            foreach (var copy in copies) parent.Children.Add(copy);
+            return copies;
+        });
+    }
+
+    // 同一父节点下可整组调整层级、顺序。跨父节点时不对其中任意一个单独操作。
+    private List<Branch>? SiblingSelection()
+    {
+        if (!CanDeleteSelectedNode) return null;
+        var branches = SelectedBranches();
+        return branches.Count > 0 && branches.All(b => b.Parent == branches[0].Parent) ? branches : null;
+    }
+
+    private void MoveSiblings(bool down)
+    {
+        if (IsPreview) return;
+        if (HasSingleSelection)
+        {
+            if (down) MoveNodeDown(SelectedNode);
+            else MoveNodeUp(SelectedNode);
+            return;
+        }
+        if (SiblingSelection() is not { } branches) return;
+        var parent = branches[0].Parent;
+        if (down ? branches[^1].Index == parent.Children.Count - 1 : branches[0].Index == 0) return;
+        EditBranches(down ? "下移" : "上移", index =>
+        {
+            var children = index[parent].Children;
+            foreach (var branch in down ? branches.AsEnumerable().Reverse() : branches)
+                children.Move(branch.Index, branch.Index + (down ? 1 : -1));
+            return branches.Select(b => index[b.Node]);
+        });
+    }
+
+    private void ChangeLevel(bool promote)
+    {
+        if (IsPreview) return;
+        if (HasSingleSelection)
+        {
+            if (promote) PromoteNode(SelectedNode);
+            else DemoteNode(SelectedNode);
+            return;
+        }
+        if (SiblingSelection() is not { } branches) return;
+        var first = branches[0];
+        var parent = first.Parent;
+        if (promote ? IsRoot(parent) : first.Index == 0) return;
+        var destination = promote ? FindParent(parent)! : parent.Children[first.Index - 1];
+        var position = promote ? destination.Children.IndexOf(parent) + 1 : destination.Children.Count;
+        EditBranches(promote ? "提升一级" : "降低一级", index =>
+        {
+            var target = index[destination];
+            ExpandForChild(target);
+            for (var i = branches.Count - 1; i >= 0; i--)
+                index[parent].Children.RemoveAt(branches[i].Index);
+            foreach (var branch in branches)
+            {
+                var node = index[branch.Node];
+                ResetOffset(node);
+                if (IsRoot(destination)) node.Layout = node.Layout with { BranchSlot = 0 };
+                target.Children.Insert(position++, node);
+            }
+            return branches.Select(b => index[b.Node]);
+        });
+    }
+
+    private IEnumerable<MindMapNode> FoldTargets() => HasSingleSelection
+        ? SelectedNodes.Where(n => n.HasBranches)
+        : SelectedBranches().Select(b => b.Node).Where(n => n.HasBranches);
+
+    public bool CanToggleCollapse => HasSelection && FoldTargets().Any();
+    public string CollapseCommandText => FoldTargets().Any(n => !n.IsCollapsed) ? "折叠分支" : "展开分支";
+
+    public void ToggleSelectedBranch()
+    {
+        if (IsPreview)
+        {
+            foreach (var node in FoldTargets().ToArray()) node.TogglePreviewFold();
+            return;
+        }
+        if (HasSingleSelection)
+        {
+            if (CanToggleCollapse) ToggleCollapse(SelectedNode!);
+            return;
+        }
+        var targets = FoldTargets().ToArray();
+        if (targets.Length == 0) return;
+        var collapse = targets.Any(n => !n.IsCollapsed);
+        var branches = SelectedBranches();
+        EditBranches(collapse ? "折叠分支" : "展开分支", index =>
+        {
+            foreach (var target in targets)
+                index[target].Layout = target.Layout with { Collapsed = collapse };
+            return branches.Select(b => index[b.Node]);
+        });
+    }
+}

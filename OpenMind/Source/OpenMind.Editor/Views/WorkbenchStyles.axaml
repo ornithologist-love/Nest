@@ -1,0 +1,194 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:fi="using:FluentIcons.Avalonia" xmlns:converters="using:Avalonia.Data.Converters" xmlns:views="using:OpenMind.Views">
+    <Style Selector="Border.workbenchBar">
+        <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.workbenchMeta">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource FgSecondaryBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.workbenchLabel">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.workbenchTool">
+        <Setter Property="MinWidth" Value="28"/>
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="7,0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.workbenchTool Path.mindMapIcon">
+        <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+    <Style Selector="Button.workbenchAction">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource FgDefaultBrush}"/>
+        <Setter Property="Padding" Value="7,0"/>
+        <Setter Property="MinWidth" Value="28"/>
+        <Setter Property="MinHeight" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.workbenchAction:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource BgHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.workbenchAction:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource BgPressedBrush}"/>
+    </Style>
+    <Style Selector="Button.workbenchAction.workbenchOpen /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}"/>
+    </Style>
+    <Style Selector="Button.workbenchAction:disabled"><Setter Property="Opacity" Value="0.42"/></Style>
+    <Style Selector="Button.workbenchAccent"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/></Style>
+    <Style Selector="Button.workbenchAction fi|FluentIcon">
+        <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+    <Style Selector="Border.markdownEditor">
+        <Setter Property="Margin" Value="7"/>
+        <Setter Property="Padding" Value="9,7,4,7"/>
+        <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Border.markdownEditor:focus-within">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderFocusBrush}"/>
+    </Style>
+    <Style Selector="TextBox.markdownInput">
+        <Setter Property="CaretBrush" Value="{DynamicResource FgPrimaryBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource TextBoxSelectionBackground}"/>
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextBoxSelectionForeground}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
+                    <Panel VerticalAlignment="Top" Background="Transparent">
+                        <TextBlock Text="{TemplateBinding PlaceholderText}" Foreground="{DynamicResource FgSecondaryBrush}"
+                                   VerticalAlignment="Top" IsHitTestVisible="False"
+                                   IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static converters:StringConverters.IsNullOrEmpty}}"/>
+                        <TextPresenter Name="PART_TextPresenter" VerticalAlignment="Top" HorizontalAlignment="Stretch"
+                                       Text="{TemplateBinding Text, Mode=TwoWay}" TextWrapping="{TemplateBinding TextWrapping}"
+                                       CaretIndex="{TemplateBinding CaretIndex}" CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                       SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                                       CaretBrush="{TemplateBinding CaretBrush}" SelectionBrush="{TemplateBinding SelectionBrush}"
+                                       SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}" LineHeight="{TemplateBinding LineHeight}"/>
+                    </Panel>
+                </ScrollViewer>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Border.documentTab">
+        <Setter Property="BorderThickness" Value="0,0,0,2"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Padding" Value="3,1,2,0"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.documentTab.active">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}"/>
+    </Style>
+    <Style Selector="Border.documentTab Button.documentTabTitle">
+        <Setter Property="Foreground" Value="{DynamicResource FgSecondaryBrush}"/>
+    </Style>
+    <Style Selector="Border.documentTab.active Button.documentTabTitle">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}"/>
+    </Style>
+    <Style Selector="Border.documentTab Button.documentTabClose">
+        <Setter Property="MinWidth" Value="24"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource FgSecondaryBrush}"/>
+        <Setter Property="Opacity" Value="0.62"/>
+    </Style>
+    <Style Selector="Button.documentTabClose.dirty :is(Control).tabDismissGlyph">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Button.documentTabClose.dirty:pointerover :is(Control).tabDismissGlyph, Button.documentTabClose.dirty:focus-visible :is(Control).tabDismissGlyph">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.documentTabClose:pointerover Ellipse, Button.documentTabClose:focus-visible Ellipse">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Border.documentTab.active Button.documentTabClose, Border.documentTab:pointerover Button.documentTabClose">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="FlyoutPresenter.workbenchPopup">
+        <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Padding" Value="7"/>
+    </Style>
+    <Style Selector="ComboBox.workbenchField, TextBox.workbenchField">
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}"/>
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="Border.workbenchDivider">
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="Height" Value="15"/>
+        <Setter Property="Background" Value="{DynamicResource BorderDefaultBrush}"/>
+        <Setter Property="Margin" Value="5,0"/>
+    </Style>
+    <Style Selector="TabControl.workspaceTabs">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="TabControl.workspaceTabs TabItem">
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Padding" Value="10,5"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource FgSecondaryBrush}"/>
+    </Style>
+    <Style Selector="TabControl.workspaceTabs TabItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}"/>
+    </Style>
+    <Style Selector="ListBox.workbenchFiles ListBoxItem">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="MinHeight" Value="28"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBox.workbenchFiles ListBoxItem:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource BgHoverBrush}"/>
+    </Style>
+    <Style Selector="ListBox.workbenchFiles ListBoxItem:selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}"/>
+    </Style>
+    <Style Selector="MenuItem:not(:toplevel)">
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="10,0"/>
+    </Style>
+    <Style Selector="MenuItem:not(:toplevel) /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Margin" Value="18,0,4,0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Text" Value="{ReflectionBinding InputGesture, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static views:MenuShortcuts.Display}}"/>
+    </Style>
+</Styles>

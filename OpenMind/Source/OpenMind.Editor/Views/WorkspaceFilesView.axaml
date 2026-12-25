@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:OpenMind.ViewModels" xmlns:fi="using:FluentIcons.Avalonia" x:Class="OpenMind.Views.WorkspaceFilesView" x:DataType="vm:MainWindowViewModel">
+    <Grid RowDefinitions="33,*">
+        <Border BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="0,0,0,1" Padding="9,0,4,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="workbenchMeta" Text="{Binding FolderSummary}" IsVisible="{Binding HasFolderFiles}"/>
+                <TextBlock Classes="workbenchMeta" Text="最近打开" IsVisible="{Binding IsFolderEmpty}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Classes="workbenchAction" Command="{Binding OpenFolderAsync}" ToolTip.Tip="打开文件夹 · Ctrl+K" AutomationProperties.Name="打开文件夹">
+                        <fi:FluentIcon Icon="Folder" IconSize="Size16" Width="16" Height="16"/>
+                    </Button>
+                    <Button Classes="workbenchAction" Command="{Binding OpenDocumentAsync}" ToolTip.Tip="打开文件 · Ctrl+O" AutomationProperties.Name="打开文件">
+                        <fi:FluentIcon Icon="Document" IconSize="Size16" Width="16" Height="16"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <ListBox Grid.Row="1" Classes="workbenchFiles" ItemsSource="{Binding FolderFiles}"
+                 SelectedItem="{Binding SelectedFolderFile, Mode=TwoWay}" IsVisible="{Binding HasFolderFiles}"
+                 Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="文件">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MindMapFileItem">
+                    <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="5" Margin="9,0" Height="28" ToolTip.Tip="{Binding FilePath}">
+                        <Path Classes="mindMapIcon" Width="13" Height="14" VerticalAlignment="Center" Data="M2,1 H8 L13,6 V15 H2 Z M8,1 V6 H13"/>
+                        <TextBlock Grid.Column="1" Classes="workbenchLabel" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="2" Classes="workbenchMeta" Text="{Binding ExtensionText}"/>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <Grid Grid.Row="1" IsVisible="{Binding IsFolderEmpty}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding RecentFiles}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RecentFileItem">
+                            <Button Classes="buttonQuiet workbenchTool" Height="29" Padding="9,0" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch" Click="OpenRecentClicked" ToolTip.Tip="{Binding FilePath}">
+                                <Grid ColumnDefinitions="16,*" ColumnSpacing="5">
+                                    <Path Classes="mindMapIcon" Width="13" Height="14" VerticalAlignment="Center" Data="M2,1 H8 L13,6 V15 H2 Z M8,1 V6 H13"/>
+                                    <TextBlock Grid.Column="1" Classes="workbenchLabel" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Classes="workbenchMeta" Margin="9,10" VerticalAlignment="Top" IsVisible="{Binding !RecentFiles.Count}" Text="暂无最近文件"/>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,301 @@
+<UserControl
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+
+             xmlns:mind="using:OpenMind.MindView.Controls"
+             xmlns:fi="using:FluentIcons.Avalonia"
+             xmlns:overlays="using:Heron.ClientControls.Overlays"
+             xmlns:toast="using:Heron.ClientControls.Notifications"
+             xmlns:views="using:OpenMind.Views"
+             xmlns:vm="using:OpenMind.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1240" d:DesignHeight="820"
+             x:Class="OpenMind.Views.OpenMindWorkspace"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Styles>
+        <Style Selector="GridSplitter">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+
+    <Grid RowDefinitions="*,30" Background="{DynamicResource BgSurfaceBrush}">
+        <Grid x:Name="PaneGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="244" MinWidth="188" MaxWidth="420"/>
+                    <ColumnDefinition Width="5"/>
+                    <ColumnDefinition Width="*" MinWidth="420"/>
+                </Grid.ColumnDefinitions>
+
+                <Border x:Name="OutlinePaneHost"
+                        Grid.Column="0"
+                        Background="{DynamicResource BgSurfaceSubtleBrush}" IsVisible="{Binding IsWorkspacePaneVisible}">
+                    <TabControl Classes="workspaceTabs"
+                                     SelectedIndex="{Binding WorkspaceTabIndex, Mode=TwoWay}">
+                        <TabItem x:Name="FilesTabItem"
+                                       Header="文件" AutomationProperties.Name="文件">
+                            <views:WorkspaceFilesView/>
+                        </TabItem>
+
+                        <TabItem x:Name="OutlineTabItem"
+                                       Header="大纲" AutomationProperties.Name="大纲">
+                            <views:WorkspaceOutlineView x:Name="WorkspaceOutlineView"/>
+                        </TabItem>
+                    </TabControl>
+                </Border>
+
+                <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource BorderDefaultBrush}" IsVisible="{Binding IsWorkspacePaneVisible}"/>
+
+                <GridSplitter x:Name="PaneSplitter"
+                              Grid.Column="1"
+                              Width="5"
+                              IsVisible="{Binding IsWorkspacePaneVisible}"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Stretch"
+                              Background="#01000000"
+                              Cursor="SizeWestEast"
+                              ResizeDirection="Columns"
+                              ResizeBehavior="PreviousAndNext"
+                              ShowsPreview="False"
+                              DragIncrement="1"
+                              KeyboardIncrement="16"
+                              ToolTip.Tip="拖拽调整宽度"/>
+
+                <Border x:Name="MindMapPanel"
+                        Grid.Column="2"
+                        Background="{DynamicResource BgSurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderDefaultBrush}"
+                        Padding="0">
+                    <Grid ClipToBounds="True">
+                        <mind:MindMapEditor x:Name="MindMap"
+                                            Roots="{Binding Roots}"
+                                            SelectedNode="{Binding SelectedNode, Mode=TwoWay}"
+                                            SelectedNodes="{Binding SelectedNodes}"
+                                            Controller="{Binding}"/>
+                        <Border x:Name="ViewportTools" Classes="workbenchBar" ZIndex="2" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                Margin="10,10,0,0" Padding="4,3" CornerRadius="5" BorderThickness="1" BoxShadow="0 2 7 0 #24000000"
+                                IsVisible="{Binding !IsPreview}">
+                            <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                    <Button Classes="workbenchAction workbenchAccent" Focusable="False" Click="ShowInsertActions"
+                                            AutomationProperties.Name="添加主题" ToolTip.Tip="添加主题：Tab 子主题 · Enter 同级">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <fi:FluentIcon Icon="Add" IconSize="Size16" Width="16" Height="16"/>
+                                            <TextBlock Text="主题" VerticalAlignment="Center"/>
+                                            <fi:FluentIcon Icon="ChevronDown" IconSize="Size16" Width="10" Height="10" Opacity="0.7"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Border Classes="workbenchDivider"/>
+                                    <Button Classes="workbenchAction" Focusable="False" Command="{Binding Undo}" IsEnabled="{Binding CanUndo}"
+                                            AutomationProperties.Name="撤销" ToolTip.Tip="撤销 · Ctrl+Z">
+                                        <fi:FluentIcon Icon="ArrowUndo" IconSize="Size16" Width="16" Height="16"/>
+                                    </Button>
+                                    <Button Classes="workbenchAction" Focusable="False" Command="{Binding Redo}" IsEnabled="{Binding CanRedo}"
+                                            AutomationProperties.Name="重做" ToolTip.Tip="重做 · Ctrl+Y">
+                                        <fi:FluentIcon Icon="ArrowRedo" IconSize="Size16" Width="16" Height="16"/>
+                                    </Button>
+                                    <Border Classes="workbenchDivider"/>
+                                </StackPanel>
+                                <ContentControl x:Name="FormatToolsHost" Grid.Column="1" HorizontalContentAlignment="Left" VerticalContentAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <Border Classes="workbenchBar" ZIndex="2" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                Margin="10,10,0,0" Padding="8,3" IsVisible="{Binding IsPreview}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="workbenchMeta" Text="只读预览" VerticalAlignment="Center"/>
+                                <Button Classes="workbenchAction" Content="转为 .omind 编辑" Command="{Binding ConvertPreviewAsync}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="workbenchBar" ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Margin="0,10,10,0" Padding="3" CornerRadius="5" BorderThickness="1" BoxShadow="0 3 10 0 #24000000"
+                                IsVisible="{Binding !IsVisible, ElementName=FindBar}">
+                                <Button Classes="workbenchAction" Focusable="False" Click="OpenFindClicked"
+                                        AutomationProperties.Name="查找主题或备注" ToolTip.Tip="查找主题或备注 · Ctrl+F">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <fi:FluentIcon Icon="Search" IconSize="Size16" Width="16" Height="16"/>
+                                        <TextBlock Text="查找" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                        </Border>
+                        <Border x:Name="FindBar" IsVisible="False" ZIndex="4"
+                                HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Margin="8,10,10,0" Padding="4" CornerRadius="5"
+                                Background="{DynamicResource BgSurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
+                                BoxShadow="0 4 12 0 #18000000">
+                            <Grid ColumnDefinitions="176,Auto,Auto,Auto,Auto" ColumnSpacing="3">
+                                <TextBox x:Name="FindBox" PlaceholderText="查找主题或备注"
+                                         AutomationProperties.Name="查找主题或备注"
+                                         MinHeight="28" Padding="6,3" FontSize="13" VerticalContentAlignment="Center"/>
+                                <TextBlock Grid.Column="1" x:Name="FindCount" Classes="textSecondary"
+                                           Margin="6,0" FontSize="12" VerticalAlignment="Center"/>
+                                <Button Grid.Column="2" Classes="buttonQuiet buttonIcon" Width="28" MinWidth="28"
+                                        Height="28" MinHeight="28" Padding="6" Focusable="False" Click="FindPrevious"
+                                        ToolTip.Tip="上一个  Shift+F3" AutomationProperties.Name="上一个">
+                                    <Path Classes="mindMapIcon" Width="12" Height="7" Data="M2,11 L8,5 L14,11"/>
+                                </Button>
+                                <Button Grid.Column="3" Classes="buttonQuiet buttonIcon" Width="28" MinWidth="28"
+                                        Height="28" MinHeight="28" Padding="6" Focusable="False" Click="FindNext"
+                                        ToolTip.Tip="下一个  F3" AutomationProperties.Name="下一个">
+                                    <Path Classes="mindMapIcon" Width="12" Height="7" Data="M2,5 L8,11 L14,5"/>
+                                </Button>
+                                <Button Grid.Column="4" Classes="buttonQuiet buttonIcon" Width="28" MinWidth="28"
+                                        Height="28" MinHeight="28" Padding="6" Focusable="False" Click="CloseFind"
+                                        ToolTip.Tip="关闭  Esc" AutomationProperties.Name="关闭查找">
+                                    <Path Classes="mindMapIcon" Width="11" Height="11" Data="M3,3 L13,13 M3,13 L13,3"/>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,0,12,19" Padding="9,5" CornerRadius="4"
+                                Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
+                                IsHitTestVisible="False" IsVisible="{Binding IsBlankDocument}">
+                            <TextBlock Classes="workbenchMeta" Text="Tab  子主题     Enter  同级     F2  编辑     双击空白  独立主题"/>
+                        </Border>
+                        <overlays:SidePeek x:Name="TopicInspector" Title="主题检查器" PaneWidth="350" MinPaneWidth="294"
+                                           ReservedHostWidth="160" />
+                    </Grid>
+                </Border>
+        </Grid>
+            <Border Grid.Row="1" x:Name="StatusBar" Classes="workbenchBar" BorderThickness="0,1,0,0" Background="{DynamicResource BgSurfaceSubtleBrush}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="8,0,4,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" ToolTip.Tip="{Binding CurrentFilePath}">
+                        <Ellipse Fill="{DynamicResource AccentBrush}" Width="6" Height="6" IsVisible="{Binding IsDirty}"/>
+                        <TextBlock Classes="workbenchMeta" Text="未保存" IsVisible="{Binding IsDirty}"/>
+                        <Button Classes="buttonQuiet" Content="版本冲突 · 另存为" Command="{Binding SaveAsAsync}"
+                                IsVisible="{Binding HasSaveConflict}" ToolTip.Tip="原文件已修改，当前编辑未覆盖原文件"/>
+                        <TextBlock Classes="workbenchMeta" Text="本地脑图" IsVisible="{Binding !IsDirty}"/>
+                    </StackPanel>
+                    <Grid Grid.Column="1" ClipToBounds="True">
+                        <TextBlock x:Name="SelectionStatus" Classes="workbenchMeta" Text="{Binding SelectedNodeSummary}"/>
+                        <TextBlock x:Name="StatusNotice" Classes="workbenchMeta" Text="{Binding StatusText}" IsVisible="False" ToolTip.Tip="{Binding StatusText}"/>
+                    </Grid>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+                        <Border Width="1" Height="16" Margin="3,0" Background="{DynamicResource DividerBrush}"/>
+                        <Button Classes="buttonQuiet buttonIcon" MinHeight="24" MinWidth="24" x:Name="MiniMapButton"
+                                     Width="28"
+                                     Height="24"
+                                     Padding="6,3"
+                                     Click="ToggleMiniMapClicked"
+                                     AutomationProperties.Name="小图"
+                                     ToolTip.Tip="小图">
+                            <Path Classes="mindMapIcon" Width="14" Height="14" Data="M1,2 L15,2 L15,14 L1,14 Z M3,11 L7,7 L10,10 L12,8 L14,11"/>
+                        </Button>
+                        <Button Classes="buttonQuiet workbenchTool" Click="FrameMapClicked" ToolTip.Tip="适合画布" AutomationProperties.Name="适合画布">
+                            <Path Classes="mindMapIcon" Width="14" Height="14" Data="M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10 M5,5 H11 V11 H5 Z"/>
+                        </Button>
+                        <Button Classes="buttonQuiet buttonIcon" MinHeight="24" MinWidth="24" Width="28"
+                                     Height="24"
+                                     Padding="6,3"
+                                     Click="CenterRootClicked"
+                                     AutomationProperties.Name="{Binding CenterRootToolTip}"
+                                     ToolTip.Tip="{Binding CenterRootToolTip}">
+                            <Path Classes="mindMapIcon" Width="14" Height="14" Data="M8,0 L8,4 M8,12 L8,16 M0,8 L4,8 M12,8 L16,8 M8,3 A5,5 0 1 0 8,13 A5,5 0 1 0 8,3"/>
+                        </Button>
+                        <Border Width="1"
+                                Height="16"
+                                Margin="3,0"
+                                Background="{DynamicResource BorderDefaultBrush}"/>
+                        <Button Classes="buttonQuiet buttonIcon" MinHeight="24" MinWidth="24" Width="28"
+                                     Height="24"
+                                     Padding="6,3"
+                                     Click="ZoomOutClicked"
+                                     AutomationProperties.Name="{Binding ZoomOutToolTip}"
+                                     ToolTip.Tip="{Binding ZoomOutToolTip}">
+                            <Path Classes="mindMapIcon" Width="14" Height="14" Data="M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 M11,11 L16,16 M4,7 L10,7"/>
+                        </Button>
+                        <Button Classes="buttonQuiet" Width="48" MinWidth="48" Height="24" MinHeight="24" Padding="0"
+                                Click="ResetZoomClicked" AutomationProperties.Name="{Binding ResetZoomToolTip}"
+                                ToolTip.Tip="{Binding ResetZoomToolTip}">
+                            <TextBlock Text="{Binding ZoomText, ElementName=MindMap}" Classes="textSecondary"/>
+                        </Button>
+                        <Button Classes="buttonQuiet buttonIcon" MinHeight="24" MinWidth="24" Width="28"
+                                     Height="24"
+                                     Padding="6,3"
+                                     Click="ZoomInClicked"
+                                     AutomationProperties.Name="{Binding ZoomInToolTip}"
+                                     ToolTip.Tip="{Binding ZoomInToolTip}">
+                            <Path Classes="mindMapIcon" Width="14" Height="14" Data="M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 M11,11 L16,16 M4,7 L10,7 M7,4 L7,10"/>
+                        </Button>
+
+                        <Border Width="1"
+                                Height="16"
+                                Margin="3,0"
+                                Background="{DynamicResource BorderDefaultBrush}"/>
+                        <Button Classes="buttonQuiet buttonIcon" MinHeight="24" MinWidth="24" Width="28"
+                                     Height="24"
+                                     Padding="6,3"
+                                     AutomationProperties.Name="脑图快捷键"
+                                     ToolTip.Placement="TopEdgeAlignedRight">
+                            <ToolTip.Tip>
+                                <TextBlock Text="主题快捷键&#xA;Ctrl+A  全选    Esc  取消选择&#xA;Ctrl+X / C / V  剪切、复制、粘贴&#xA;Ctrl+D  创建副本    Delete  删除&#xA;Ctrl+F  查找    F3  下一个&#xA;Ctrl+Z / Y  撤销、重做&#xA;方向键  导航    Shift+↑ / ↓  连选&#xA;F2  编辑主题    Shift+F2  编辑备注&#xA;Enter  新增同级    Tab  新增子主题&#xA;Alt+← / →  调整层级    Alt+↑ / ↓  移动&#xA;Ctrl+/  折叠或展开    Ctrl+Shift+B  外框"
+                                           TextAlignment="Left"
+                                           TextWrapping="Wrap"
+                                           HorizontalAlignment="Left"/>
+                            </ToolTip.Tip>
+                            <Path Classes="mindMapIcon" Width="14" Height="14" Data="M8,1 A7,7 0 1 0 8,15 A7,7 0 1 0 8,1 M5,5 C5,2 12,2 10,7 L8,9 M8,11 L8,12"/>
+                        </Button>
+                    </StackPanel>
+
+                    <Popup Grid.Column="2" x:Name="MiniMapPopup"
+                                Placement="TopEdgeAlignedRight"
+                                IsLightDismissEnabled="True">
+                        <Border Width="282"
+                                Padding="10"
+                                Background="{DynamicResource BgSurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                BoxShadow="0 4 16 0 #24000000">
+                            <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                                <TextBlock Text="小图"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           HorizontalAlignment="Center"/>
+                                <mind:MindMapMiniMap x:Name="MiniMap"
+                                                     Grid.Row="1"
+                                                     Width="260"
+                                                     Height="160"
+                                                     Roots="{Binding Roots}"
+                                                     ViewportBounds="{Binding ViewportBounds, ElementName=MindMap}"/>
+                            </Grid>
+                        </Border>
+                    </Popup>
+                </Grid>
+            </Border>
+
+        <toast:ToastHost Grid.RowSpan="2" x:Name="NotificationHost" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" />
+        <Border Grid.RowSpan="2" x:Name="DocumentLoadingOverlay"
+                IsVisible="{Binding IsDocumentBusy}"
+                Background="#66000000">
+            <Border Width="320"
+                    MinHeight="132"
+                    Padding="24,22"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource BgSurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    BoxShadow="0 14 42 0 #3A000000">
+                <StackPanel Spacing="14"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <ProgressBar IsIndeterminate="True" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding DocumentBusyText}"
+                               MaxWidth="260"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+        </Border>
+
+    </Grid>
+</UserControl>

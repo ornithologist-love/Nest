@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tools/**;Source/**;Facade/**;Tests/**</DefaultItemExcludes>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeFrameworkVersion>8.0.32</RuntimeFrameworkVersion>
+    <AssemblyName>OpenMind</AssemblyName>
+    <Product>OpenMind</Product>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationIcon>Assets/OpenMind.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PublishDir>$(MSBuildThisFileDirectory)../Binaries/OpenMind/</PublishDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OpenMindPortable)' == 'true'">
+    <DefineConstants>$(DefineConstants);OPENMIND_PORTABLE</DefineConstants>
+    <PublishDir>$(MSBuildThisFileDirectory)../Binaries/OpenMind-Portable/</PublishDir>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="Source/OpenMind.Editor/OpenMind.Editor.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="Tools/OpenMindCLI/OpenMindCLI.csproj" ReferenceOutputAssembly="false" Private="false"
+                      SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.3" />
+    <PackageReference Include="Semi.Avalonia" Version="12.1.0.1" />
+    <PackageReference Include="Semi.Avalonia.DataGrid" Version="12.1.0.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+    <AvaloniaResource Include="$(ApplicationIcon)" />
+    <None Update="Assets/Fonts/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- CLI shares the desktop runtime and dependencies; no separate publish directory is needed. -->
+  <Target Name="IncludeOpenMindCLI" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != ''">
+    <MSBuild Projects="Tools/OpenMindCLI/OpenMindCLI.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);RuntimeFrameworkVersion=$(RuntimeFrameworkVersion)"
+             RemoveProperties="TargetFramework;PublishDir;PublishProfile">
+      <Output TaskParameter="TargetOutputs" ItemName="_OpenMindCLIAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == 'OpenMindCLI.dll'" />
+      <_OpenMindCLIFile Include="@(_OpenMindCLIAssembly->'%(RootDir)%(Directory)%(Filename).dll');@(_OpenMindCLIAssembly->'%(RootDir)%(Directory)%(Filename).exe');@(_OpenMindCLIAssembly->'%(RootDir)%(Directory)%(Filename).deps.json');@(_OpenMindCLIAssembly->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json')" />
+      <ResolvedFileToPublish Include="@(_OpenMindCLIFile)">
+        <RelativePath>%(Filename)%(Extension)</RelativePath>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

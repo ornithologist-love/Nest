@@ -1,0 +1,324 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:fi="using:FluentIcons.Avalonia"
+             xmlns:buttons="using:Heron.ClientControls.Buttons"
+             xmlns:vm="using:XmindParser.Client.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="1160" d:DesignHeight="760"
+             x:Class="XmindParser.Client.Views.XmindParserView"
+             x:DataType="vm:XmindParserViewModel"
+             DragDrop.AllowDrop="True"
+             Background="{DynamicResource BgContentBrush}">
+  <UserControl.Styles>
+    <Style Selector="Border.xmindBadge">
+      <Setter Property="Background" Value="{DynamicResource BgSurfaceSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8,3" />
+    </Style>
+    <Style Selector="Border.xmindBadge.accent">
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSelectedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.topicTitle.matched">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20,16" RowSpacing="12">
+    <!-- 顶部标题与主操作栏 -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <StackPanel Spacing="2" VerticalAlignment="Center">
+        <TextBlock Text="XMind 解析器" Classes="textPageTitle" />
+        <TextBlock Text="兼容 v1 XML 与 v2+ JSON 格式，提取思维导图主题树并导出纯净 JSON 或 Markdown 大纲"
+                   Classes="textSecondary" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <buttons:IconButton Classes="contentButton buttonPrimary buttonMedium"
+                            Text="打开 XMind 文件"
+                            ToolTip.Tip="选择本地 .xmind 文件并解析"
+                            Click="OnOpenFileClick">
+          <buttons:IconButton.Icon>
+            <fi:FluentIcon Icon="FolderOpen" IconSize="Size16" />
+          </buttons:IconButton.Icon>
+        </buttons:IconButton>
+
+        <buttons:IconButton Classes="contentButton buttonSecondary buttonMedium"
+                            Text="复制结果"
+                            ToolTip.Tip="复制当前右侧预览文本到剪贴板"
+                            IsEnabled="{Binding HasDocument}"
+                            Click="OnCopyOutputClick">
+          <buttons:IconButton.Icon>
+            <fi:FluentIcon Icon="Copy" IconSize="Size16" />
+          </buttons:IconButton.Icon>
+        </buttons:IconButton>
+
+        <buttons:IconButton Classes="contentButton buttonSecondary buttonMedium"
+                            Text="{Binding ExportButtonText}"
+                            ToolTip.Tip="将当前解析结果保存为文件"
+                            IsEnabled="{Binding HasDocument}"
+                            Click="OnExportFileClick">
+          <buttons:IconButton.Icon>
+            <fi:FluentIcon Icon="Save" IconSize="Size16" />
+          </buttons:IconButton.Icon>
+        </buttons:IconButton>
+
+        <buttons:IconButton Classes="contentButton buttonQuiet buttonIcon"
+                            ToolTip.Tip="清空当前文档"
+                            IsEnabled="{Binding HasDocument}"
+                            Command="{Binding ClearDocumentCommand}">
+          <buttons:IconButton.Icon>
+            <fi:FluentIcon Icon="Dismiss" IconSize="Size16" />
+          </buttons:IconButton.Icon>
+        </buttons:IconButton>
+      </StackPanel>
+    </Grid>
+
+    <!-- 文件路径与拖放区 + 解析统计徽标 -->
+    <Border Grid.Row="1"
+            x:Name="DropZone"
+            Classes="dashedDropArea"
+            CornerRadius="10"
+            Padding="14,12">
+      <Grid RowDefinitions="Auto,Auto" RowSpacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <Border Background="{DynamicResource BgSurfaceBrush}"
+                  BorderBrush="{DynamicResource BorderDefaultBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Width="36"
+                  Height="36"
+                  VerticalAlignment="Center">
+            <fi:FluentIcon Icon="Branch"
+                           IconSize="Size20"
+                           Foreground="{DynamicResource AccentBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+          </Border>
+
+          <TextBox Grid.Column="1"
+                   Text="{Binding FilePath}"
+                   PlaceholderText="拖放 .xmind 文件到此处，或输入/粘贴路径后点击右侧解析..."
+                   VerticalAlignment="Center" />
+
+          <Button Grid.Column="2"
+                  Classes="contentButton buttonSecondary buttonMedium"
+                  Content="解析"
+                  IsEnabled="{Binding !IsLoading}"
+                  Command="{Binding ParseFromPathCommand}" />
+        </Grid>
+
+        <WrapPanel Grid.Row="1"
+                   Orientation="Horizontal"
+                   IsVisible="{Binding HasDocument}">
+          <Border Classes="xmindBadge accent" Margin="0,0,8,0">
+            <TextBlock Text="{Binding FormatBadge}"
+                       Classes="textMeta"
+                       Foreground="{DynamicResource AccentBrush}" />
+          </Border>
+          <Border Classes="xmindBadge" Margin="0,0,8,0">
+            <TextBlock Text="{Binding TopicCountBadge}"
+                       Classes="textMeta"
+                       Foreground="{DynamicResource TextDefaultBrush}" />
+          </Border>
+          <Border Classes="xmindBadge" Margin="0,0,8,0">
+            <TextBlock Text="{Binding DepthBadge}"
+                       Classes="textMeta"
+                       Foreground="{DynamicResource TextDefaultBrush}" />
+          </Border>
+          <Border Classes="xmindBadge" Margin="0,0,8,0">
+            <TextBlock Text="{Binding FileSizeBadge}"
+                       Classes="textMeta"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+          </Border>
+        </WrapPanel>
+      </Grid>
+    </Border>
+
+    <!-- 主工作区：左大纲树 + 右文本输出预览 -->
+    <Grid Grid.Row="2" ColumnDefinitions="0.44*,8,0.56*">
+      <!-- 左侧：思维导图大纲 -->
+      <Border Grid.Column="0" Classes="card" Padding="14">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="思维导图大纲" Classes="textSectionTitle" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        IsVisible="{Binding HasDocument}">
+              <Button Classes="contentButton buttonQuiet buttonSmall"
+                      Content="全部展开"
+                      Command="{Binding ExpandAllNodesCommand}" />
+              <Button Classes="contentButton buttonQuiet buttonSmall"
+                      Content="全部折叠"
+                      Command="{Binding CollapseAllNodesCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <TextBox Grid.Row="1"
+                   Text="{Binding NodeSearchQuery}"
+                   PlaceholderText="定位节点关键词..."
+                   IsVisible="{Binding HasDocument}" />
+
+          <Panel Grid.Row="2">
+            <!-- 空状态引导 -->
+            <StackPanel IsVisible="{Binding !HasDocument}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="10">
+              <Border Width="52" Height="52"
+                      CornerRadius="12"
+                      Background="{DynamicResource AccentSubtleBrush}"
+                      BorderBrush="{DynamicResource BorderSelectedBrush}"
+                      BorderThickness="1"
+                      HorizontalAlignment="Center">
+                <fi:FluentIcon Icon="Document"
+                               IconSize="Size24"
+                               Foreground="{DynamicResource AccentBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Text="尚未加载 XMind 文件"
+                         Classes="textSectionTitle"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="点击上方「打开 XMind 文件」或直接将 .xmind 拖入窗口"
+                         Classes="textSecondary"
+                         HorizontalAlignment="Center"
+                         TextWrapping="Wrap"
+                         MaxWidth="260"
+                         TextAlignment="Center" />
+            </StackPanel>
+
+            <!-- 大纲树 -->
+            <TreeView ItemsSource="{Binding RootNodes}"
+                      SelectedItem="{Binding SelectedNode}"
+                      IsVisible="{Binding HasDocument}"
+                      Background="Transparent"
+                      BorderThickness="0">
+              <TreeView.Styles>
+                <Style Selector="TreeViewItem" x:DataType="vm:XmindTreeNodeViewModel">
+                  <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                </Style>
+              </TreeView.Styles>
+              <TreeView.ItemTemplate>
+                <TreeDataTemplate DataType="vm:XmindTreeNodeViewModel"
+                                  ItemsSource="{Binding Children}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="2,3">
+                    <TextBlock Text="{Binding Title}"
+                               Classes="topicTitle"
+                               Classes.matched="{Binding IsMatch}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Title}" />
+                    <Border Grid.Column="1"
+                            IsVisible="{Binding HasChildren}"
+                            Background="{DynamicResource BgSurfaceSubtleBrush}"
+                            BorderBrush="{DynamicResource BorderDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="99"
+                            Padding="6,1"
+                            VerticalAlignment="Center">
+                      <TextBlock Text="{Binding ChildCount}"
+                                 Classes="textMeta" />
+                    </Border>
+                  </Grid>
+                </TreeDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+          </Panel>
+        </Grid>
+      </Border>
+
+      <GridSplitter Grid.Column="1"
+                    Width="8"
+                    Background="Transparent"
+                    ResizeDirection="Columns" />
+
+      <!-- 右侧：JSON / Markdown 预览 -->
+      <Border Grid.Column="2" Classes="card" Padding="14">
+        <Grid RowDefinitions="Auto,*" RowSpacing="10">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <TextBlock Text="输出预览" Classes="textSectionTitle" VerticalAlignment="Center" />
+              <Border Classes="platformSwitch compact">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <Button Classes="platformTab"
+                          Classes.selected="{Binding IsJsonMode}"
+                          Content="JSON"
+                          Command="{Binding SetPreviewFormatCommand}"
+                          CommandParameter="{x:Static vm:XmindPreviewFormat.Json}" />
+                  <Button Classes="platformTab"
+                          Classes.selected="{Binding IsMarkdownMode}"
+                          Content="Markdown"
+                          Command="{Binding SetPreviewFormatCommand}"
+                          CommandParameter="{x:Static vm:XmindPreviewFormat.Markdown}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <TextBlock Grid.Column="1"
+                       Text="{Binding PreviewStats}"
+                       Classes="textMeta"
+                       VerticalAlignment="Center" />
+          </Grid>
+
+          <Panel Grid.Row="1">
+            <Border Background="{DynamicResource BgSurfaceSubtleBrush}"
+                    BorderBrush="{DynamicResource BorderDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    IsVisible="{Binding !HasDocument}">
+              <TextBlock Text="解析完成后将在此展示结构化 JSON 或 Markdown 大纲，支持一键复制与导出文件。"
+                         Classes="textSecondary"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         TextWrapping="Wrap"
+                         Margin="24" />
+            </Border>
+
+            <TextBox IsVisible="{Binding HasDocument}"
+                     Text="{Binding PreviewText}"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="NoWrap"
+                     FontFamily="Cascadia Mono,Consolas,monospace"
+                     FontSize="12"
+                     Background="{DynamicResource BgSurfaceSubtleBrush}"
+                     BorderBrush="{DynamicResource BorderDefaultBrush}"
+                     CornerRadius="8"
+                     Padding="12"
+                     VerticalContentAlignment="Top"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" />
+          </Panel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- 底部状态栏 -->
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Border Background="{DynamicResource AccentSubtleBrush}"
+                BorderBrush="{DynamicResource BorderSelectedBrush}"
+                BorderThickness="1"
+                CornerRadius="99"
+                Width="8"
+                Height="8"
+                VerticalAlignment="Center" />
+        <TextBlock Text="{Binding StatusMessage}"
+                   Classes="textSecondary"
+                   VerticalAlignment="Center" />
+      </StackPanel>
+      <ProgressBar Grid.Column="1"
+                   IsIndeterminate="{Binding IsLoading}"
+                   Width="180"
+                   Height="6"
+                   IsVisible="{Binding IsLoading}"
+                   VerticalAlignment="Center" />
+    </Grid>
+  </Grid>
+</UserControl>

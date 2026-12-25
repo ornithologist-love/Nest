@@ -1,0 +1,41 @@
+<shell:ShellWindow xmlns:shell="using:Heron.ClientFramework.Shell"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:OpenMind.ViewModels"
+
+             x:Class="OpenMind.Views.SaveChangesWindow"
+             x:DataType="vm:SaveChangesWindowViewModel"
+             WindowStartupLocation="CenterOwner" ShowThemeButton="False"
+             Title="保存更改"
+             Width="420"
+             Height="224"
+             MinWidth="420"
+             MinHeight="190"
+             CanResize="False">
+
+    <shell:ShellWindow.PageContent>
+    <Border Padding="22,20">
+        <Grid RowDefinitions="*,Auto">
+            <StackPanel Spacing="8">
+                <TextBlock Text="保存更改"
+                           Classes="textSectionTitle"/>
+                <TextBlock Text="{Binding Message}"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+
+            <StackPanel Grid.Row="1"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="8">
+                <Button Classes="buttonSmall buttonSecondary" MinWidth="76" Content="取消"
+                             Click="CancelClicked"/>
+                <Button Classes="buttonSmall buttonQuiet" MinWidth="76" Content="不保存"
+                             Click="DiscardClicked"/>
+                <Button Classes="buttonSmall buttonPrimary" MinWidth="76" Content="保存"
+                             Click="SaveClicked"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+    </shell:ShellWindow.PageContent>
+</shell:ShellWindow>

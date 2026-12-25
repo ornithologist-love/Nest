@@ -1,0 +1,66 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <x:Double x:Key="MindMapMinCanvasWidth">920</x:Double>
+    <x:Double x:Key="MindMapMinCanvasHeight">620</x:Double>
+    <x:Double x:Key="MindMapMinCanvasHorizontalPadding">560</x:Double>
+    <x:Double x:Key="MindMapMinCanvasVerticalPadding">180</x:Double>
+    <x:Double x:Key="MindMapMinZoom">0.1</x:Double>
+    <x:Double x:Key="MindMapMaxZoom">2</x:Double>
+    <x:Double x:Key="MindMapZoomFactor">1.1</x:Double>
+    <x:Double x:Key="MindMapTouchPadMagnifySensitivity">16</x:Double>
+    <x:Double x:Key="MindMapTouchPadMagnifyMaxSteps">4</x:Double>
+    <x:Double x:Key="MindMapWheelPanStep">72</x:Double>
+    <x:Double x:Key="MindMapRebuildConnectorBatchSize">160</x:Double>
+    <x:Double x:Key="MindMapRebuildNodeBatchSize">48</x:Double>
+    <x:Double x:Key="MindMapDragStartDistance">6</x:Double>
+
+    <x:Double x:Key="MindMapDefaultRootX">420</x:Double>
+    <x:Double x:Key="MindMapDefaultRootY">220</x:Double>
+    <x:Double x:Key="MindMapDefaultHorizontalSpacing">52</x:Double>
+    <x:Double x:Key="MindMapDefaultVerticalSpacing">18</x:Double>
+
+    <x:Double x:Key="MindMapRootMinWidth">64</x:Double>
+    <x:Double x:Key="MindMapRootMaxWidth">260</x:Double>
+    <x:Double x:Key="MindMapRootMinHeight">40</x:Double>
+    <Thickness x:Key="MindMapRootPadding">16,8</Thickness>
+    <CornerRadius x:Key="MindMapRootCornerRadius">5</CornerRadius>
+    <Thickness x:Key="MindMapRootBorderThickness">0</Thickness>
+    <x:String x:Key="MindMapRootBoxShadow">0 2 6 0 #12000000</x:String>
+    <x:Double x:Key="MindMapRootFontSize">20</x:Double>
+
+    <x:Double x:Key="MindMapBranchMinWidth">54</x:Double>
+    <x:Double x:Key="MindMapBranchMaxWidth">240</x:Double>
+    <x:Double x:Key="MindMapBranchMinHeight">34</x:Double>
+    <Thickness x:Key="MindMapBranchPadding">12,6</Thickness>
+    <CornerRadius x:Key="MindMapBranchCornerRadius">4</CornerRadius>
+    <Thickness x:Key="MindMapBranchBorderThickness">1</Thickness>
+    <Thickness x:Key="MindMapBranchSelectedBorderThickness">1</Thickness>
+    <x:Double x:Key="MindMapBranchFontSize">16</x:Double>
+
+    <x:Double x:Key="MindMapLeafMinWidth">32</x:Double>
+    <x:Double x:Key="MindMapLeafMaxWidth">260</x:Double>
+    <x:Double x:Key="MindMapLeafMinHeight">26</x:Double>
+    <Thickness x:Key="MindMapLeafPadding">5,2</Thickness>
+    <CornerRadius x:Key="MindMapLeafCornerRadius">3</CornerRadius>
+    <x:Double x:Key="MindMapLeafFontSize">14</x:Double>
+
+    <x:Double x:Key="MindMapDragHandleHitWidth">24</x:Double>
+    <x:Double x:Key="MindMapNoteFontSize">12</x:Double>
+    <x:Double x:Key="MindMapNoteVerticalSpacing">2</x:Double>
+    <x:Double x:Key="MindMapNoteMinHeight">20</x:Double>
+    <x:Double x:Key="MindMapNoteMaxHeight">96</x:Double>
+
+    <x:Double x:Key="MindMapToolbarWidth">272</x:Double>
+    <x:Double x:Key="MindMapToolbarHeight">32</x:Double>
+    <Thickness x:Key="MindMapToolbarPadding">8,3</Thickness>
+    <CornerRadius x:Key="MindMapToolbarCornerRadius">4</CornerRadius>
+    <Thickness x:Key="MindMapToolbarBorderThickness">1</Thickness>
+    <x:String x:Key="MindMapToolbarBoxShadow">0 2 8 0 #18000000</x:String>
+    <x:Double x:Key="MindMapToolbarButtonSpacing">4</x:Double>
+    <x:Double x:Key="MindMapToolbarButtonWidth">28</x:Double>
+    <x:Double x:Key="MindMapToolbarButtonHeight">24</x:Double>
+    <x:Double x:Key="MindMapToolbarIconSize">15</x:Double>
+
+    <x:Double x:Key="MindMapMiniMapPreviewPadding">14</x:Double>
+</ResourceDictionary>

@@ -1,0 +1,144 @@
+using Avalonia;
+
+namespace OpenMind.MindView;
+
+public static partial class MindMapTreeLayout
+{
+    internal readonly record struct Placement(Rect Bounds, BranchDirection Direction);
+    private readonly record struct Metrics(Size Size, double Height, double Width)
+    {
+        internal double Span(BranchDirection direction) => direction.IsVertical() ? Width : Height;
+    }
+
+    internal static bool CanMoveFreely(MindMapNode node, bool isRoot = false) =>
+        isRoot || node.Layout.Floating;
+
+    // 在中心主题的局部坐标系内排好整棵树，再整体平移。逐个钳制负坐标会压扁向左、向上的子树。
+    public static void Arrange(IEnumerable<MindMapNode> roots, Func<MindMapNode, Size>? measured = null,
+        Size? padding = null)
+    {
+        var left = padding?.Width ?? MindViewThemeResources.GetDouble(null, MindViewStyleKeys.DefaultRootXResource, 420);
+        var top = padding?.Height ?? MindViewThemeResources.GetDouble(null, MindViewStyleKeys.DefaultRootYResource, 220);
+        foreach (var root in roots)
+        {
+            var plan = Plan(root, measured);
+            var shift = new Vector(
+                Math.Max(48, left + root.Layout.OffsetX) - plan.Values.Min(p => p.Bounds.Left),
+                Math.Max(48, top + root.Layout.OffsetY) - plan.Values.Min(p => p.Bounds.Top));
+            foreach (var (node, position) in plan)
+            {
+                node.Direction = position.Direction;
+                node.ArrangedSize = position.Bounds.Size;
+                node.X = position.Bounds.X + shift.X;
+                node.Y = position.Bounds.Y + shift.Y;
+            }
+            top = shift.Y + plan.Values.Max(p => p.Bounds.Bottom) + MindMapLayoutMetrics.DefaultVerticalSpacing;
+        }
+    }
+
+    // 拖动预览只给选中分支的顶层节点加一次位移。最后落笔仍走同一套测量和方向计算。
+    internal static Dictionary<MindMapNode, Placement> Plan(MindMapNode root,
+        Func<MindMapNode, Size>? measured, Point origin = default,
+        MindMapNode? moving = null, Vector delta = default)
+    {
+        var levelGap = MindMapLayoutMetrics.DefaultHorizontalSpacing;
+        var siblingGap = MindMapLayoutMetrics.DefaultVerticalSpacing;
+        if (root.Layout.Style.Visual?.FontSize is double font && font is >= 6 and <= 144)
+        {
+            levelGap = Math.Max(levelGap, font * 3.55);
+            siblingGap = Math.Max(siblingGap, font * 1.25);
+        }
+        var template = root.Layout.Arrangement;
+        var primary = template.Primary();
+        var metrics = new Dictionary<MindMapNode, Metrics>();
+        var positions = new Dictionary<MindMapNode, Placement>();
+
+        double Gap(bool primaryLevel) => primaryLevel || root.Layout.Style.Visual?.AlignLevels != true
+            ? siblingGap : Math.Min(siblingGap, 12);
+
+        Metrics Measure(MindMapNode node, int level)
+        {
+            var size = measured?.Invoke(node) ?? MindMapLayoutMetrics.EstimateNodeSize(node, level);
+            var height = Math.Max(0, node.VisibleChildren.Count(c => !c.Layout.Floating) - 1) * Gap(level == 1);
+            var width = height;
+            foreach (var child in node.VisibleChildren)
+            {
+                var childSize = Measure(child, level + 1);
+                if (child.Layout.Floating) continue;
+                height += childSize.Height;
+                width += childSize.Width;
+            }
+
+            return metrics[node] = new Metrics(size, Math.Max(size.Height, height), Math.Max(size.Width, width));
+        }
+
+        void PlaceChildren(Placement parent, IReadOnlyList<MindMapNode> children, BranchDirection direction, bool firstLevel = true)
+        {
+            if (children.Count == 0) return;
+
+            // 浮动主题锚定在所属主题的中心，不占用相邻分支的排版空间。
+            if (children.Any(c => c.Layout.Floating))
+            {
+                foreach (var floating in children.Where(c => c.Layout.Floating))
+                {
+                    var size = metrics[floating].Size;
+                    var offset = new Vector(floating.Layout.OffsetX, floating.Layout.OffsetY);
+                    if (ReferenceEquals(moving, floating)) offset += delta;
+                    var point = parent.Bounds.Center + offset - new Vector(size.Width / 2, size.Height / 2);
+                    var flow = floating.Layout.Arrangement.Primary();
+                    var placement = new Placement(new Rect(point, size), flow);
+                    positions.Add(floating, placement);
+                    PlaceChildren(placement, floating.VisibleChildren, flow, false);
+                }
+                children = children.Where(c => !c.Layout.Floating).ToArray();
+                if (children.Count == 0) return;
+            }
+            var spacing = Gap(firstLevel);
+            var distance = firstLevel || root.Layout.Style.Visual?.AlignLevels != true ? levelGap : 34;
+            var span = (children.Count - 1) * spacing;
+            foreach (var child in children) span += metrics[child].Span(direction);
+            var cursor = -span / 2;
+
+            foreach (var child in children)
+            {
+                var box = metrics[child];
+                var extent = box.Span(direction);
+                // 历史文件里的普通节点锚点只为格式兼容保留，不再参与排版。
+                var rect = Place(parent.Bounds, direction, box.Size, distance, cursor + extent / 2);
+                var next = new Placement(rect, direction);
+                positions.Add(child, next);
+                PlaceChildren(next, child.VisibleChildren, direction, false);
+                cursor += extent + spacing;
+            }
+        }
+
+        var rootSize = Measure(root, 1).Size;
+        if (ReferenceEquals(moving, root)) origin += delta;
+        var center = new Placement(new Rect(origin, rootSize), primary);
+        positions.Add(root, center);
+        if (template.IsSplit())
+        {
+            var first = new List<MindMapNode>();
+            var second = new List<MindMapNode>();
+            // The root child order is the only split input. Editing descendants or folding a branch
+            // must not move its peers to the opposite side.
+            var index = 0;
+            foreach (var branch in root.VisibleChildren)
+            {
+                if (branch.Layout.Floating) { first.Add(branch); continue; }
+                (index++ % 2 == 0 ? first : second).Add(branch);
+            }
+            PlaceChildren(center, first, primary);
+            PlaceChildren(center, second, primary.Opposite());
+        }
+        else PlaceChildren(center, root.VisibleChildren, primary);
+
+        return PackSubtrees(root, positions, siblingGap);
+    }
+
+    private static Rect Place(Rect parent, BranchDirection direction, Size size, double gap, double shift)
+    {
+        var center = direction.Anchor(parent, gap + direction.Depth(size) / 2) + direction.CrossAxis() * shift;
+        return new Rect(center.X - size.Width / 2, center.Y - size.Height / 2, size.Width, size.Height);
+    }
+}

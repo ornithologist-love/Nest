@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>OpenMind</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../../Heron</HeronSourceRoot>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OpenMindPluginBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);HERON_EMBED_GRAPH_ROW_PACKING</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OpenMindPluginBuild)' == 'true'">
+    <!-- Installed hosts may not expose the new layout API yet. Compile the same Heron source privately. -->
+    <Compile Include="$(HeronSourceRoot)/Source/Client.Controls/Graphs/GraphRowPacking.cs" Link="Compatibility/GraphRowPacking.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenMind.Editor.Tests" />
+    <InternalsVisibleTo Include="OpenMindCLI" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/Client.Controls/Heron.ClientControls.csproj" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Desktop/Heron.ClientFramework.Desktop.csproj" />
+    <PackageReference Include="Avalonia" Version="12.1.3" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
+    <PackageReference Include="Markdig" Version="0.41.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.1" />
+    <AvaloniaResource Include="../../Assets/OpenMind.ico" Link="Assets/OpenMind.ico" />
+    <AvaloniaResource Include="../../manual.md" Link="Assets/manual.md" />
+  </ItemGroup>
+</Project>
