@@ -7,8 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Source/SkillsManager.Workbench/SkillStore.cs" Link="SkillStore.cs" />
-    <Compile Include="../Source/SkillsManager.Workbench/MarkdownLayout.cs" Link="MarkdownLayout.cs" />
     <Compile Include="../Source/SkillsManager.Workbench/TextDiff.cs" Link="TextDiff.cs" />
-    <PackageReference Include="Markdig" Version="0.41.3" />
   </ItemGroup>
 </Project>

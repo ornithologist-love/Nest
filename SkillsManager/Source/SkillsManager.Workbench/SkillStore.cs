@@ -17,7 +17,9 @@ internal sealed class Settings
     public Dictionary<string, string> CustomAgents { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> SourceBaselines { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public double? SidebarWidth { get; set; }
-    internal static string DataRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nest", "SkillsManager");
+    internal static string DataRoot => Environment.GetEnvironmentVariable("HERON_SKILLS_MANAGER_DATA_DIR") is { } root && Path.IsPathFullyQualified(root)
+        ? Path.GetFullPath(root)
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nest", "SkillsManager");
     internal static string DefaultSourceRoot => Path.Combine(DataRoot, "Library");
     internal string SourceRoot => string.IsNullOrWhiteSpace(Source) ? DefaultSourceRoot : SkillStore.Full(Source);
     private static string FileName => Path.Combine(DataRoot, "settings.json");

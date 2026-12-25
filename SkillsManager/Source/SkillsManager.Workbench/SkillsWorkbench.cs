@@ -759,9 +759,7 @@ public sealed partial class SkillsWorkbench : UserControl
 
         // State for the Document tab
         RenderAsEdit? renderEditor = null;
-        SkillTextEditor? rawEditor = null;
         string loadedOriginal = "";
-        bool suppressRaw = false;
         IReadOnlyList<(int Offset, int Length)> findMatches = [];
         int findIndex = -1;
 
@@ -806,7 +804,7 @@ public sealed partial class SkillsWorkbench : UserControl
                 var nextRaw = mode == "raw";
                 if (rawEditMode == nextRaw) return;
                 rawEditMode = nextRaw;
-                if (versionSelector.SelectedItem is Version v) SwitchEditorSurface(v.Skill);
+                if (renderEditor is not null) renderEditor.ShowSource = rawEditMode;
             },
             ("render", Glyph.Eye, "渲染编辑", null),
             ("raw", Glyph.CodeText, "源码", null));
@@ -830,7 +828,7 @@ public sealed partial class SkillsWorkbench : UserControl
         void UpdateFind(bool jump)
         {
             var q = findInput.Text ?? "";
-            if (renderEditor is not null && !rawEditMode)
+            if (renderEditor is not null)
             {
                 findMatches = renderEditor.FindAll(q);
                 if (findMatches.Count == 0)
@@ -851,20 +849,6 @@ public sealed partial class SkillsWorkbench : UserControl
                 }
                 findCountLabel.Text = $"{findIndex + 1} / {findMatches.Count}";
             }
-            else if (rawEditor is not null && rawEditMode)
-            {
-                if (string.IsNullOrEmpty(q)) { findCountLabel.Text = ""; return; }
-                var idx = rawEditor.Text.IndexOf(q, Math.Max(0, rawEditor.SelectionStart + (jump ? rawEditor.SelectionLength : 0)), StringComparison.OrdinalIgnoreCase);
-                if (idx < 0) idx = rawEditor.Text.IndexOf(q, 0, StringComparison.OrdinalIgnoreCase);
-                if (idx >= 0)
-                {
-                    rawEditor.Select(idx, q.Length);
-                    var loc = rawEditor.Document.GetLocation(idx);
-                    rawEditor.ScrollTo(loc.Line, loc.Column);
-                    findCountLabel.Text = "已定位";
-                }
-                else findCountLabel.Text = "无匹配";
-            }
         }
 
         findInput.TextChanged += (_, _) => UpdateFind(jump: false);
@@ -876,7 +860,7 @@ public sealed partial class SkillsWorkbench : UserControl
         findNextBtn.Click += (_, _) => UpdateFind(jump: true);
         findPrevBtn.Click += (_, _) =>
         {
-            if (findMatches.Count > 0 && renderEditor is not null && !rawEditMode)
+            if (findMatches.Count > 0 && renderEditor is not null)
             {
                 findIndex = (findIndex - 1 + findMatches.Count) % findMatches.Count;
                 renderEditor.HighlightMatch(findMatches[findIndex].Offset, findMatches[findIndex].Length);
@@ -893,21 +877,19 @@ public sealed partial class SkillsWorkbench : UserControl
 
         undoBtn.Click += (_, _) =>
         {
-            if (rawEditMode) rawEditor?.Undo();
-            else renderEditor?.Undo();
+            renderEditor?.Undo();
             RefreshUndoState();
         };
         redoBtn.Click += (_, _) =>
         {
-            if (rawEditMode) rawEditor?.Redo();
-            else renderEditor?.Redo();
+            renderEditor?.Redo();
             RefreshUndoState();
         };
 
         void RefreshUndoState()
         {
-            undoBtn.IsEnabled = rawEditMode ? (rawEditor?.CanUndo ?? false) : (renderEditor?.CanUndo ?? false);
-            redoBtn.IsEnabled = rawEditMode ? (rawEditor?.CanRedo ?? false) : (renderEditor?.CanRedo ?? false);
+            undoBtn.IsEnabled = renderEditor?.CanUndo ?? false;
+            redoBtn.IsEnabled = renderEditor?.CanRedo ?? false;
         }
 
         void RefreshDraftUi(Skill skill)
@@ -925,48 +907,24 @@ public sealed partial class SkillsWorkbench : UserControl
             var currentText = drafts.TryGetValue(skill.Folder, out var d) ? d.Text : loadedOriginal;
             var snapshot = drafts.GetValueOrDefault(skill.Folder).Original ?? skill;
 
-            if (rawEditMode)
+            var surface = new RenderAsEdit
             {
-                var raw = new SkillTextEditor(currentText, readOnly: false, markdown: true)
-                {
-                    Padding = new Thickness(12, 10)
-                };
-                raw.TextChanged += (_, _) =>
-                {
-                    if (suppressRaw) return;
-                    var text = raw.Text;
-                    if (text == loadedOriginal) drafts.Remove(skill.Folder);
-                    else drafts[skill.Folder] = (snapshot, text);
-                    RefreshDraftUi(skill);
-                    RefreshUndoState();
-                };
-                raw.AddHandler(KeyDownEvent, (_, args) =>
-                {
-                    if ((args.KeyModifiers & KeyModifiers.Control) == 0) return;
-                    if (args.Key == Key.S) { args.Handled = true; _ = Run(SaveDocument); }
-                    else if (args.Key == Key.F) { args.Handled = true; toggleFindAction?.Invoke(); }
-                }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-                rawEditor = raw;
-                renderEditor = null;
-                editorSurfaceHost.Content = raw;
-            }
-            else
+                Text = currentText,
+                ShowSource = rawEditMode,
+                ShowYamlFrontMatter = true,
+                MediaResolver = url => SkillImage.LoadMedia(skill.Folder, url)
+            };
+            surface.StateChanged += () =>
             {
-                var surface = new RenderAsEdit(currentText, skill.Folder);
-                surface.DraftChanged += text =>
-                {
-                    if (text == loadedOriginal) drafts.Remove(skill.Folder);
-                    else drafts[skill.Folder] = (snapshot, text);
-                    RefreshDraftUi(skill);
-                    RefreshUndoState();
-                };
-                surface.SaveRequested += () => _ = Run(SaveDocument);
-                surface.FindRequested += () => toggleFindAction?.Invoke();
-                surface.StateChanged += RefreshUndoState;
-                renderEditor = surface;
-                rawEditor = null;
-                editorSurfaceHost.Content = surface;
-            }
+                if (surface.Text == loadedOriginal) drafts.Remove(skill.Folder);
+                else drafts[skill.Folder] = (snapshot, surface.Text);
+                RefreshDraftUi(skill);
+                RefreshUndoState();
+            };
+            surface.SaveRequested += () => _ = Run(SaveDocument);
+            surface.FindRequested += () => toggleFindAction?.Invoke();
+            renderEditor = surface;
+            editorSurfaceHost.Content = surface;
             RefreshDraftUi(skill);
             RefreshUndoState();
         }
@@ -977,7 +935,6 @@ public sealed partial class SkillsWorkbench : UserControl
             using var request = new CancellationTokenSource();
             previewLoad = request;
             renderEditor = null;
-            rawEditor = null;
             saveBtn.IsEnabled = false;
             editorSurfaceHost.Content = new Border
             {
@@ -1003,10 +960,9 @@ public sealed partial class SkillsWorkbench : UserControl
         async Task SaveDocument()
         {
             if (versionSelector.SelectedItem is not Version version) return;
-            string content;
-            if (rawEditMode && rawEditor is not null) content = rawEditor.Text;
-            else if (renderEditor is { IsReady: true }) content = await renderEditor.ReadAsync();
-            else return;
+            if (renderEditor is null) return;
+            renderEditor.CommitPendingEdit();
+            var content = renderEditor.Text;
 
             var snapshot = drafts.GetValueOrDefault(version.Skill.Folder).Original ?? version.Skill;
             if (content == await SkillDocument.ReadAsync(version.Skill))

@@ -67,36 +67,6 @@ try
     Check(SkillStore.Status(null, installed, null) == "未纳管", "tool only skills are unmanaged");
     var diff = SkillStore.Differences(second, SkillStore.Read(receipt.Backup!));
     Check(diff.Contains(("extra.txt", "移除")) && diff.Contains(("references/guide.md", "修改")), "overwrite review shows removed and changed files");
-    var markdown = "# 标题\r\n\r\n段落 **重点** 和 `x`，以及 [链接](https://example.org)。\r\n\r\n- 条目\r\n\r\n| 键 | 值 |\r\n| --- | --- |\r\n| a | b |\r\n\r\n```text\r\n**原样**\r\n```\r\n";
-    var marks = MarkdownLayout.Parse(markdown);
-    Check(marks.Any(m => m.Heading == 1 && markdown[m.Start..m.End] == "# 标题"), "native heading projection");
-    Check(marks.Any(m => m.Bold && m.Heading == 0 && markdown[m.Start..m.End] == "**重点**"), "bold projection uses source offsets");
-    Check(marks.Any(m => m.Replacement == "•"), "list marker projection");
-    Check(marks.Any(m => m.Table) && marks.Any(m => m.TableIndex >= 0), "table row projection");
-    Check(marks.Any(m => m.Link) && marks.Any(m => m.Code), "link and code have native styles");
-    Check(marks.Where(m => m.Replacement is not null).All(m => !markdown[m.Start..m.End].Contains('\r') && !markdown[m.Start..m.End].Contains('\n')), "projection never consumes document newlines");
-    var codeDocument = "```python\r\nprint('你好')\r\n```\r\n\r\n正文\r\n";
-    var codeMarks = MarkdownLayout.Parse(codeDocument);
-    Check(codeMarks.Single(m => m.CodeHeader).End == "```python".Length, "fence header excludes CRLF");
-    var python = codeMarks.Single(m => m.Language == "python");
-    Check(codeDocument[python.Start..python.End] == "print('你好')\r\n", "code language range excludes both fences");
-    var openCode = "```js\nconst a = 1;";
-    var openMark = MarkdownLayout.Parse(openCode).Single(m => m.Language == "js");
-    Check(openCode[openMark.Start..openMark.End] == "const a = 1;", "unfinished fence remains editable and highlighted");
-    var tableDoc = "| A | 名称 |\n| --- | --- |\n| long value | X |\n";
-    var (tableMarks, tableSpecs) = MarkdownLayout.ParseWithTables(tableDoc);
-    Check(tableMarks.Any(m => m.TableHeader) && tableMarks.Any(m => m.TableIndex == 0) &&
-        tableSpecs.Count == 1 && tableSpecs[0].ColumnCount == 2 && tableSpecs[0].Rows.Count == 3,
-        "pipe tables emit structured table spec and row-0 projection without changing source");
-    var imageDoc = "前文 ![图](assets/example.png) 后文";
-    var imageMark = MarkdownLayout.Parse(imageDoc).Single(m => m.Image is not null);
-    Check(imageMark.Image == "assets/example.png" && imageDoc[imageMark.Start..imageMark.End] == "![图](assets/example.png)", "image projection covers only source image markup");
-    var hrDoc = "段一\n\n---\n\n> 引用内容\n";
-    var hrMarks = MarkdownLayout.Parse(hrDoc);
-    Check(hrMarks.Any(m => m.HorizontalRule) && hrMarks.Any(m => m.Quote), "horizontal rule and quote marks parsed");
-    var fmDoc = "---\nname: demo\ndescription: 示例描述\n---\n\n# 标题\n";
-    var fmMarks = MarkdownLayout.Parse(fmDoc);
-    Check(fmMarks.Any(m => m.FrontMatterLabel) && fmMarks.Any(m => m.FrontMatterKey) && fmMarks.Any(m => m.Heading == 1 && fmDoc[m.Start..m.End] == "# 标题"), "inline front matter projects cleanly without breaking body offsets");
     var fileList = SkillStore.ListFiles(upstream);
     Check(fileList.Any(f => f.RelativePath == "SKILL.md" && !f.IsDirectory) && fileList.Any(f => f.RelativePath == "references/guide.md"), "list files enumerates nested files");
     var backupList = SkillStore.ListBackups(backupRoot);

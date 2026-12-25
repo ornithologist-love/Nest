@@ -39,7 +39,7 @@ internal static class SkillDocument
     }
 
     // Preserve the exact front matter, including its original line endings.
-    internal static int BodyOffset(string text) => MarkdownLayout.FrontMatterEnd(text);
+    internal static int BodyOffset(string text) => RenderAsEdit.GetYamlFrontMatterLength(text);
 
     internal static SkillMetadata ParseMetadata(string text)
     {
@@ -91,17 +91,6 @@ internal static class SkillDocument
 
 internal sealed class SkillTextEditor : TextCanvas
 {
-    private static readonly Dictionary<string, AvaloniaEdit.Highlighting.IHighlightingDefinition?> Grammars = new(StringComparer.OrdinalIgnoreCase);
-
-    internal static AvaloniaEdit.Highlighting.IHighlightingDefinition? ResolveSyntax(string fileName)
-    {
-        if (Grammars.TryGetValue(fileName, out var grammar)) return grammar;
-        // TextCanvas owns the Heron grammar aliases; probing a lightweight editor does not attach a visual.
-        var probe = new SkillTextEditor("", readOnly: true, markdown: false);
-        probe.SetSyntax(fileName);
-        return Grammars[fileName] = probe.SyntaxHighlighting;
-    }
-
     internal void ApplySyntax(string fileName) => SetSyntax(fileName);
 
     internal SkillTextEditor(string text, bool readOnly, bool markdown = true)
