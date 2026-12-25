@@ -14,13 +14,13 @@ internal sealed partial class ArchiveLibrary
             InvalidDataException or System.Text.Json.JsonException or InvalidOperationException) { return []; }
     }
 
-    private IEnumerable<Entry> Cards(CancellationToken token, string? workspace = null)
+    private IEnumerable<Entry> Cards(CancellationToken token, string? workspace = null, bool summaryOnly = false)
     {
         var db = Path.Combine(_memory, "data", "data", "coding_memory_cv.db");
         if (!File.Exists(db)) yield break;
         var metaFile = Path.Combine(_memory, "card-metadata.json");
         var metadata = File.Exists(metaFile) ? Json(metaFile) : new JsonObject();
-        var stats = OptionalObject(Path.Combine(_memory, "recall-stats.json"));
+        var stats = summaryOnly ? new JsonObject() : OptionalObject(Path.Combine(_memory, "recall-stats.json"));
         var aliases = new WorkspaceAliases(OptionalObject(Path.Combine(_memory, "workspace-aliases.json")));
         var requested = workspace == null ? null : aliases.Resolve(workspace);
         if (requested == "") yield break;
@@ -52,7 +52,7 @@ internal sealed partial class ArchiveLibrary
                 fallback.Length != 0 && fallback != requested)) continue;
             var title = extra?["task"]?.ToString() ?? Get(2);
             var body = Get(3);
-            var notes = new StringBuilder(body);
+            var notes = summaryOnly ? null : new StringBuilder(body);
             var recall = stats[id] as JsonObject;
             int.TryParse(Text(recall, "count"), out var count);
             var category = Text(extra, "category") switch
@@ -65,13 +65,13 @@ internal sealed partial class ArchiveLibrary
             {
                 if (Text(evidence,"session_id") is { Length: > 0 } source && Digest(source)) origin ??= source;
                 if (requested == null)
-                    notes.Append("\n\n").AppendLine(Text(evidence,"title")).Append(Text(evidence,"text"));
+                    notes!.Append("\n\n").AppendLine(Text(evidence,"title")).Append(Text(evidence,"text"));
             }
             var displayed = Text(extra, "workspace_name") is { Length: > 0 } name ? name : Get(4);
             yield return new(id, Clean(title.Length > 0 ? title : body), category, Clean(displayed), Date(Get(5)),
-                Body: Clean(notes.ToString()), Version: CardVersion(id, Get(1), title, body),
+                Body: notes == null ? "" : Clean(notes.ToString()), Version: summaryOnly ? null : CardVersion(id, Get(1), title, body),
                 Evidence: origin ?? (Digest(Get(6)) ? Get(6) : null),
-                Memory: new(root, count, Date(Text(recall, "last_at")), Clean(body)));
+                Memory: new(root, count, Date(Text(recall, "last_at")), Clean(body), Get(1)));
         }
     }
 

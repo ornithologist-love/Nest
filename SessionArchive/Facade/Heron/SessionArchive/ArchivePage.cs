@@ -155,7 +155,7 @@ internal sealed class ArchivePage : UserControl
             ? AIToolIcons.Create(icon, 15) : Glyph(Icon.Chat);
     }
 
-    public ArchivePage(ArchiveLibrary library, Action<ClientConversationAttachment>? confirm = null, Action? cancel = null)
+    public ArchivePage(ArchiveLibrary library, Action<ClientConversationAttachment>? confirm = null, Action? cancel = null, bool showSettings = false, bool showAudit = false)
     {
         _library = library;
         _pickerMode = confirm != null;
@@ -313,7 +313,47 @@ internal sealed class ArchivePage : UserControl
         _divider.ZIndex = 2;
         _split.Children.Add(_right);
         _right.Bind(BackgroundProperty, new DynamicResourceExtension("BgSurfaceBrush"));
-        Content = GridOf("*","Auto,*,Auto", (Rule(toolbar,new Thickness(0,0,0,1)),0,0), (_split,0,1), (statusBar,0,2));
+        var layout = GridOf("*","Auto,*,Auto", (Rule(toolbar,new Thickness(0,0,0,1)),0,0), (_split,0,1), (statusBar,0,2));
+        Content = layout;
+        if (!_pickerMode)
+        {
+            var audit = SectionTab("审计", Icon.ChartMultiple);
+            var settings = SectionTab("设置", Icon.Settings);
+            tabs.Children.Add(audit);
+            tabs.Children.Add(settings);
+            Control? panel = null;
+            Button? active = null;
+            void ShowPanel(Button tab, Func<Control> create)
+            {
+                if (active == tab || _collection != null) return;
+                if (panel != null) layout.Children.Remove(panel);
+                active?.Classes.Remove("selected");
+                foreach (var item in _tabs) item.Classes.Remove("selected");
+                active = tab;
+                tab.Classes.Add("selected");
+                _split.IsVisible = false;
+                _collect.IsVisible = reload.IsVisible = false;
+                statusBar.SetCurrentValue(IsVisibleProperty, false);
+                panel = create();
+                Grid.SetRow(panel, 1);
+                layout.Children.Add(panel);
+            }
+            audit.Click += (_, _) => ShowPanel(audit, () => new ArchiveAuditView(_library));
+            settings.Click += (_, _) => ShowPanel(settings, () => new MemorySettingsView(_library.Settings));
+            if (showAudit) ShowPanel(audit, () => new ArchiveAuditView(_library));
+            else if (showSettings) ShowPanel(settings, () => new MemorySettingsView(_library.Settings));
+            foreach (var tab in _tabs) tab.Click += (_, _) =>
+            {
+                if (panel == null) return;
+                layout.Children.Remove(panel);
+                panel = null;
+                active?.Classes.Remove("selected");
+                active = null;
+                _split.IsVisible = reload.IsVisible = true;
+                statusBar.SetCurrentValue(IsVisibleProperty, _summary.IsVisible);
+                _collect.IsVisible = _section == Section.Sessions || _collection != null;
+            };
+        }
         _list.SelectionChanged += (_, _) => Preview();
         // In a narrow pane Ctrl+F can return to the list while keeping its selection.
         _list.AddHandler(PointerReleasedEvent, (_, e) =>
@@ -345,10 +385,10 @@ internal sealed class ArchivePage : UserControl
         _action.Click += async (_, _) => await ActAsync();
         _back.Click += (_, _) => { _showDetail = false; _list.SelectedIndex = -1; LayoutPanels(); };
         SizeChanged += (_, _) => LayoutPanels();
-        AttachedToVisualTree += (_, _) => Load();
+        AttachedToVisualTree += (_, _) => { if (_split.IsVisible) Load(); };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control) return;
+            if (!_split.IsVisible || e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control) return;
             if (_singlePane == true && _showDetail)
             {
                 _showDetail = false;

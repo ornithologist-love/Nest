@@ -6,7 +6,7 @@ under ~/.ksf are skipped, unfinished tails wait, and tool footprints reach the e
 Search fuses dense and lexical rankings and keeps exact identifiers whole.
 Run: <session-memory venv>/python -m unittest Tests/test_memory_worker.py
 """
-import argparse, importlib.util, json, os, sys, tempfile, threading, time, unittest
+import argparse, hashlib, importlib.util, json, os, sys, tempfile, threading, time, unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,14 +30,14 @@ class MemorySettingsTest(unittest.TestCase):
             root = Path(directory)
             worker.save_state(str(root / 'Input.json'), {'with': [{'embedder_url': 'http://vectors.invalid/v1'}]})
             worker.save_state(str(root / 'settings.json'), {
-                'embedder_model': 'vector-fixture', 'embedding_dims': 12,
+                'embedder_url': 'http://canonical.invalid/v1', 'embedder_model': 'vector-fixture', 'embedding_dims': 12,
                 'llm_provider': 'fixture-provider', 'llm_model': 'chat-fixture', 'llm_reasoning_effort': 'low',
                 'extract_workers': 5, 'cluster_threshold': 0.84,
                 'auto_apply_triage': False, 'auto_apply_merge': False,
             })
             args = memory_args(root)
             self.assertEqual((args.embedder_url, args.embedder_model, args.embedding_dims),
-                             ('http://vectors.invalid/v1', 'vector-fixture', 12))
+                             ('http://canonical.invalid/v1', 'vector-fixture', 12))
             self.assertEqual((args.llm_provider, args.llm_model, args.llm_reasoning_effort),
                              ('fixture-provider', 'chat-fixture', 'low'))
             self.assertEqual((args.extract_workers, args.threshold, args.auto_apply_triage, args.auto_apply_merge),
@@ -48,6 +48,31 @@ class MemorySettingsTest(unittest.TestCase):
             self.assertEqual((args.extract_workers, args.threshold, args.llm_provider, args.llm_model,
                               args.llm_reasoning_effort, args.embedding_dims, args.auto_apply_triage, args.auto_apply_merge),
                              (2, 0.62, 'fixture-provider', 'cli-model', 'low', 16, True, True))
+
+    # Anchor: Source/SessionArchive/README.md#memory-settings
+    def test_scheduled_run_reads_only_saved_configuration_and_rejects_drift(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            legacy = root / 'Input.json'
+            settings = root / 'settings.json'
+            legacy.write_text('{"with":[{"embedder_url":"https://legacy.invalid/v1"}]}', encoding='utf-8')
+            self.assertEqual(memory_args(root).embedder_url, 'https://legacy.invalid/v1')
+            (root / 'fixture.key').touch()
+            settings.write_text(json.dumps({'embedder_url': 'https://configured.invalid/v1',
+                'embedding_dims': 12, 'embedder_key_file': 'fixture.key', 'llm_model': 'configured-llm',
+                'backfill_days': 2}), encoding='utf-8')
+            signature = hashlib.sha256(settings.read_bytes()).hexdigest()
+            args = memory_args(root, '--settings-sha256', signature, '--llm-model', 'ignore-cli',
+                               '--embedding-dims', '42', '--backfill-days', '9')
+            self.assertEqual((args.embedder_url, args.llm_model, args.embedding_dims, args.backfill_days),
+                             ('https://configured.invalid/v1', 'configured-llm', 12, 2))
+            self.assertEqual(args.embedder_key_file, str(root / 'fixture.key'))
+            settings.write_text('{}', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                memory_args(root, '--settings-sha256', signature)
+            settings.unlink()
+            with self.assertRaises(FileNotFoundError):
+                memory_args(root, '--settings-sha256', signature)
 
     def test_maf_synthesis_has_no_tools_and_preserves_the_selected_route(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -331,12 +331,25 @@ internal sealed partial class ArchiveCollector
             .AppendLine($"- 工作目录 {OneLine(row.Cwd)}").AppendLine($"- 创建于 {Stamp(row.Created)}")
             .AppendLine($"- 更新于 {Stamp(row.Updated)}").AppendLine($"- 导出于 {exportedAt}").AppendLine($"- 内容指纹 {content}");
         if (row.Partial) text.AppendLine("\n> 日志末尾写入中，仅展示完整记录。");
-        foreach (var m in row.Messages)
+        var stamps = new Queue<string>();
+        IEnumerable<Message> Readable()
         {
-            text.Append("\n## ").Append(ArchiveLibrary.Label(m.Role)).Append(" · ").AppendLine(m.At).AppendLine();
-            if (m.Text.Length != 0) text.AppendLine(m.Text);
-            foreach (var tool in m.ToolCalls ?? [])
-                text.Append("- 工具 ").Append(tool.Name).Append(' ').Append(tool.Detail).Append(' ').AppendLine(tool.Status);
+            foreach (var m in row.Messages)
+            {
+                if (m.Text.Length != 0)
+                {
+                    stamps.Enqueue(m.At);
+                    yield return new(m.Role, m.Text);
+                }
+                foreach (var tool in m.ToolCalls ?? [])
+                    yield return new("tool", "", new ToolFootprint(tool.Name, tool.Status ?? ""));
+            }
+        }
+        foreach (var m in ToolTranscript.Compact(Readable()))
+        {
+            if (m.Role == "tool") text.AppendLine().Append("> ").AppendLine(m.Text);
+            else text.Append("\n## ").Append(ArchiveLibrary.Label(m.Role)).Append(" · ")
+                .AppendLine(stamps.Dequeue()).AppendLine().AppendLine(m.Text);
         }
         return text.ToString();
     }

@@ -10,7 +10,10 @@
     <SelfContained>false</SelfContained>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../SessionMemory/recall.py;../SessionMemory/worker.py" Link="%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="Heron.Plugin.SessionArchive" />
+    <InternalsVisibleTo Include="SessionArchive" />
     <InternalsVisibleTo Include="Heron.SessionArchive.MCP" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.25" />
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />

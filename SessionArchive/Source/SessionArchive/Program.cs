@@ -7,6 +7,14 @@ using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 try
 {
+    if (args is ["audit", "--home", var auditHome, "--metric", "archive" or "memory", "--days", var count]
+        && Path.IsPathFullyQualified(auditHome) && int.TryParse(count, out var days) && days is >= 1 and <= 90)
+    {
+        var snapshot = new ArchiveLibrary(auditHome).Audit(args[4] == "archive" ? AuditMetric.Archive : AuditMetric.Memory,
+            days, DateTimeOffset.Now, TimeZoneInfo.Local, stop.Token);
+        Console.WriteLine(JsonSerializer.Serialize(snapshot, ArchiveCollector.Format));
+        return 0;
+    }
     string? home = null, output = null;
     var trigger = "manual";
     if (args.Length % 2 != 1 || args[0] != "run") throw new ArgumentException();
@@ -28,6 +36,7 @@ try
 catch (ArgumentException)
 {
     Console.Error.WriteLine("run [--output <absolute directory>] [--trigger manual|pregel] [--home <isolated user profile>]");
+    Console.Error.WriteLine("audit --home <absolute user profile> --metric archive|memory --days <1-90>");
     return 2;
 }
 catch (Exception error)

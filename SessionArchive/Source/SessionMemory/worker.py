@@ -279,6 +279,8 @@ def load_json(path, default=None):
 
 def add_memory_arguments(parser):
     parser.add_argument('--state-dir', required=True)
+    parser.add_argument('--settings-sha256', help='require the saved settings snapshot selected by the scheduled run')
+    parser.add_argument('--backfill-days', type=float)
     parser.add_argument('--embedder-url')
     parser.add_argument('--embedder-key-file')
     parser.add_argument('--embedder-model')
@@ -294,22 +296,45 @@ def add_memory_arguments(parser):
 
 def resolve_memory_settings(args):
     root = Path(args.state_dir)
-    settings = load_json(root / 'settings.json', {}) or {}
+    settings_path = root / 'settings.json'
+    if args.settings_sha256:
+        data = settings_path.read_bytes()
+        if hashlib.sha256(data).hexdigest().lower() != args.settings_sha256.lower():
+            raise ValueError('运行期间记忆设置已更改，请在下一次运行中使用新设置。')
+        settings = json.loads(data.decode('utf-8-sig'))
+        if not isinstance(settings, dict):
+            raise ValueError('记忆设置必须是 JSON 对象。')
+    else:
+        settings = load_json(settings_path, {}) or {}
     legacy = {}
     embedding_fields = ('embedder_url', 'embedder_model', 'embedding_dims', 'embedder_key_file')
-    if any(getattr(args, key) is None and key not in settings for key in embedding_fields):
+    if not args.settings_sha256 and not settings_path.exists():
         for item in (load_json(root / 'Input.json', {}) or {}).get('with', []):
-            legacy.update((key, item[key]) for key in embedding_fields if key in item and item[key] is not None)
+            legacy.update((key, item[key]) for key in (*embedding_fields, 'backfill_days') if key in item and item[key] is not None)
 
     defaults = {'embedder_url': '', 'embedder_model': 'qwen3-embedding-4b', 'embedding_dims': 2560,
                 'llm_provider': 'codebuddy', 'llm_model': 'deepseek-v4.1-flash', 'llm_reasoning_effort': '',
-                'extract_workers': 3, 'threshold': CLUSTER_THRESHOLD, 'auto_apply_triage': True, 'auto_apply_merge': True}
+                'backfill_days': 0, 'extract_workers': 3, 'threshold': CLUSTER_THRESHOLD, 'auto_apply_triage': True, 'auto_apply_merge': True}
     for field, default in defaults.items():
-        if getattr(args, field) is None:
+        if args.settings_sha256 or getattr(args, field) is None:
             setting = 'cluster_threshold' if field == 'threshold' else field
             setattr(args, field, settings.get(setting, legacy.get(setting, default)))
-    if args.embedder_key_file is None:
+    if args.settings_sha256 or args.embedder_key_file is None:
         args.embedder_key_file = str(root / (settings.get('embedder_key_file') or legacy.get('embedder_key_file') or 'embedder.key'))
+    if args.settings_sha256:
+        from urllib.parse import urlsplit
+        url = urlsplit(args.embedder_url)
+        if url.scheme not in ('http', 'https') or not url.hostname or url.username is not None or url.query or url.fragment:
+            raise ValueError('请在会话归档 → 设置中保存有效的 Embedding 接口地址。')
+        if not Path(args.embedder_key_file).is_file():
+            raise ValueError('会话归档设置引用的 Embedding 密钥文件不存在。')
+        if type(args.embedding_dims) is not int or args.embedding_dims <= 0:
+            raise ValueError('向量维度必须为正整数。')
+        if not all(isinstance(x, str) and x.strip() for x in (args.embedder_model, args.llm_provider, args.llm_model)):
+            raise ValueError('请填写 Embedding 模型、LLM 渠道和模型。')
+        import math
+        if type(args.backfill_days) not in (float, int) or not math.isfinite(args.backfill_days) or args.backfill_days < 0:
+            raise ValueError('首次回补天数不能为负数。')
     args.extract_prompt = settings.get('extract_prompt', '')
     return args
 
@@ -1208,6 +1233,15 @@ def lexical_ranking(query, cards):
     return [card_id for _, card_id in sorted(hits, key=lambda hit: -hit[0])]
 
 
+def fuse_recall(dense, lexical):
+    """Fuse independent rankings; no comparison of raw cosine and BM25 scores."""
+    fused = {}
+    for order in (sorted(dense, key=lambda card_id: -dense[card_id]), lexical):
+        for rank, card_id in enumerate(order, 1):
+            fused[card_id] = fused.get(card_id, 0.0) + 1.0 / (RRF_K + rank)
+    return sorted(fused, key=lambda card_id: -fused[card_id]), fused
+
+
 def search_cards(args, request):
     """Hybrid recall: hy-memory's dense coding search (cosine over the stored 2560-d vectors) fused by
     reciprocal rank with a BM25 channel over every in-scope card. hy-memory's own lexical step only nudges
@@ -1236,17 +1270,13 @@ def search_cards(args, request):
         errors.append('向量检索不可用：' + type(e).__name__)
     finally:
         client.close()
-    dense_order = sorted(dense, key=lambda card_id: -dense[card_id])
     lexical_order = lexical_ranking(query, scoped)
-    fused = {}
-    for order in (dense_order, lexical_order):
-        for rank, card_id in enumerate(order, 1):
-            fused[card_id] = fused.get(card_id, 0.0) + 1.0 / (RRF_K + rank)
+    ranking, fused = fuse_recall(dense, lexical_order)
     lexical_rank = {card_id: rank for rank, card_id in enumerate(lexical_order, 1)}
     items = [dict(cards[card_id], score=round(fused[card_id], 5),
                   match={'dense': round(dense[card_id], 4) if card_id in dense else None,
                          'lexical_rank': lexical_rank.get(card_id)})
-             for card_id in sorted(fused, key=lambda card_id: -fused[card_id])[:limit]]
+             for card_id in ranking[:limit]]
     # Counted after the answer is built: a recall is a card this search actually returned, at this rank.
     record_recall(args.state_dir, [item['id'] for item in items], query=query)
     return {'query': query, 'total': len(items), 'items': items, 'errors': errors}
@@ -2152,10 +2182,12 @@ def main():
     p.add_argument('--scope', choices=['new', 'all'], default='new',
                    help='triage: unreviewed cards only, or every card; consolidate: clusters with a card version not seen before, or all')
     p.add_argument('--limit', type=int, default=0, help='triage: judge at most this many cards; consolidate: draft at most this many groups (0 = no limit)')
-    p.add_argument('--backfill-days', type=float, default=0)
     p.add_argument('--archive-dir', default=os.environ.get('HERON_AI_SESSION_ARCHIVE_DIR'),
                    help='session-archive output; defaults to ~/.ksf/session-archive')
-    args = resolve_memory_settings(p.parse_args())
+    try:
+        args = resolve_memory_settings(p.parse_args())
+    except (OSError, TypeError, ValueError) as error:
+        p.error(str(error) if not isinstance(error, (OSError, TypeError)) else '无法读取记忆设置，请检查文件格式和权限。')
     if args.command == 'freeze' and args.archive_dir and not os.path.isabs(args.archive_dir):
         p.error('--archive-dir must be an absolute path')
     # hy-memory logs freely; keep stdout for the single summary line the graph parses.

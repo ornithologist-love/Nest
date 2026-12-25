@@ -15,7 +15,7 @@ internal sealed record Entry(string Key, string Title, string Source, string Wor
     public string Caption => string.Join("  ·  ", new[] { Automation ? Source + " · 自动化" : Source, Path.GetFileName(Workspace.TrimEnd('/', '\\')),
         Time == default ? "" : Time.ToLocalTime().ToString("MM-dd") }.Where(s => s.Length > 0));
 }
-internal sealed record Message(string Role, string Text)
+internal sealed record Message(string Role, string Text, ToolFootprint? Tool = null)
 {
     public override string ToString() => ArchiveLibrary.Label(Role);
 }
@@ -34,6 +34,8 @@ internal sealed partial class ArchiveLibrary
         _memory = Path.Combine(root, "session-memory");
         _chats = Path.Combine(root, "maf", "web", "chats");
     }
+
+    public MemorySettingsFile Settings => new(_memory);
 
     public ArchiveRun Collect(CancellationToken token, IProgress<int> progress) => _collector.Run("manual", token, progress);
 
@@ -162,7 +164,7 @@ internal sealed partial class ArchiveLibrary
             if (!fullText || entry.File == null) continue;
             try
             {
-                if (Preview(entry, token).Any(m => Match(m.Text))) matches.Add(entry);
+                if (ToolTranscript.Compact(Preview(entry, token), token).Any(m => Match(m.Text))) matches.Add(entry);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or
                 UnauthorizedAccessException or InvalidOperationException or ArgumentException or RegexMatchTimeoutException)
@@ -194,7 +196,8 @@ internal sealed partial class ArchiveLibrary
                     if (role is not ("user" or "assistant" or "tool")) continue;
                     var text = Clean(Text(item,"text"));
                     if (role == "user" && chat["attachments"]?[Text(item,"id")] != null) text += "\n[附件]";
-                    if (text.Length != 0) result.Add(new(role, text));
+                    if (text.Length != 0) result.Add(new(role, text,
+                        role == "tool" ? new ToolFootprint(text, Text(item,"status")) : null));
                 }
             }
             Append(chat["seed"] as JsonArray);
@@ -210,7 +213,8 @@ internal sealed partial class ArchiveLibrary
                 var value = Text(item,"text");
                 if (value.Length > 0) result.Add(new(role, Clean(value)));
                 foreach (var call in item?["tool_calls"] as JsonArray ?? [])
-                    result.Add(new("tool", Clean(Text(call,"name") + " " + Text(call,"detail"))));
+                    result.Add(new("tool", Clean(Text(call,"name") + " " + Text(call,"detail")),
+                        new ToolFootprint(Text(call,"name"), Text(call,"status"))));
             }
         }
         return result;
@@ -231,7 +235,9 @@ internal sealed partial class ArchiveLibrary
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         var text = new StringBuilder("# ").AppendLine(title).AppendLine()
             .Append(item.Source).Append(" · ").AppendLine(id);
-        foreach (var m in messages) text.Append("\n## ").AppendLine(Label(m.Role)).AppendLine().AppendLine(Clean(m.Text));
+        foreach (var m in ToolTranscript.Compact(messages))
+            if (m.Role == "tool") text.AppendLine().Append("> ").AppendLine(m.Text);
+            else text.Append("\n## ").AppendLine(Label(m.Role)).AppendLine().AppendLine(Clean(m.Text));
         return text.ToString();
     }
 }

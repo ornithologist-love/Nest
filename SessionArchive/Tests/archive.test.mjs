@@ -201,3 +201,58 @@ test('the stdio memory tool only exposes redacted summaries tied to the host pro
   proc.stdin.end()
   assert.equal((await done)[0],0,errors)
 })
+
+// Anchor: Source/SessionArchive/README.md#audit
+test('audit counts complete archive versions by export day, preserves empty days, and carries the earlier window into the trend', t => {
+  const {home, dir} = fixture(t)
+  function version(provider, token, date, complete = true) {
+    const stem = join(dir, provider, hash('same-session'), hash(token))
+    save(stem + '.json', JSON.stringify({exported_at: date.toISOString(), sessions: [{updated_at: '2000-01-01T01:00:00Z'}]}))
+    if (complete) save(stem + '.md', '')
+  }
+  const day = n => new Date(Date.UTC(2026, 5, 12 + n, 10))
+  const folder = join(home, '.ksf', 'session-memory', 'data', 'data')
+  mkdirSync(folder, {recursive: true})
+  const db = new DatabaseSync(join(folder, 'coding_memory_cv.db'))
+  db.exec('CREATE TABLE coding_memory_meta(created_at TEXT); CREATE TABLE working_fact(created_at TEXT,status TEXT);')
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const prev = new Date(today); prev.setDate(prev.getDate() - 1)
+  const earlier = new Date(today); earlier.setDate(earlier.getDate() - 4)
+  version('codex', 'v1', prev); version('codex', 'v2', prev); version('heron-ai', 'dsh', earlier)
+  version('heron-ai', 'partial-pair', prev, false); version('codex', 'out-of-range', day(-5000))
+  db.prepare('INSERT INTO coding_memory_meta VALUES (?)').run(prev.toISOString())
+  db.prepare('INSERT INTO working_fact VALUES (?,?)').run(prev.toISOString(), 'active')
+  db.prepare('INSERT INTO working_fact VALUES (?,?)').run(prev.toISOString(), 'inactive')
+  db.close()
+  function audit(metric) {
+    const result = spawnSync('dotnet', [cli, 'audit', '--home', home, '--metric', metric, '--days', '3'], {encoding: 'utf8'})
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout)
+  }
+  const archive = audit('archive')
+  assert.deepEqual(archive.days.map(d => d.total), [0, 2, 0])
+  assert.equal(archive.days[1].counts[archive.series.findIndex(s => s.key === 'codex')], 2)
+  assert.equal(archive.days[1].mean, 3 / 7)
+  assert.equal(archive.skipped, 1)
+  assert.deepEqual(audit('memory').days.map(d => d.counts), [[0,0], [1,1], [0,0]])
+})
+
+// Anchor: Source/SessionArchive/README.md#tool-summary
+test('readable archival groups adjacent tool calls without crossing dialogue or changing structured footprints', t => {
+  const {home, dir, run, index, snapshot} = fixture(t)
+  const doc = {id, title:'工具压缩验收', seed:[], updated:100, rounds:[{id:'r1', started:99, status:'completed', items:[
+    {role:'user',text:'问候'}, {role:'tool',text:'load_skill'}, {role:'tool',text:'exec_command',status:'failed',toolOutput:'RAW_STDOUT'},
+    {role:'tool',text:'exec_command'}, {role:'assistant',text:'仍保留这段正文'}, {role:'tool',text:'exec_command'}, {role:'assistant',text:'完成'}
+  ]}]}
+  save(join(home, '.ksf', 'maf', 'web', 'chats', `${id}.json`), JSON.stringify(doc))
+  assert.equal(run().saved, 1)
+  const key = Object.keys(index())[0]
+  const {provider, fingerprint} = index()[key]
+  const md = readFileSync(join(dir, provider, key, `${fingerprint}.md`), 'utf8')
+  assert.match(md, /> 工具调用 3 次（失败 1 次）：`load_skill` · `exec_command` ×2/u)
+  assert.match(md, /仍保留这段正文\s+> 工具调用 1 次：`exec_command`/u)
+  assert.doesNotMatch(md, /RAW_STDOUT/u)
+  assert.deepEqual(snapshot(key).messages.flatMap(x => x.tool_calls ?? []).map(x => x.name),
+    ['load_skill','exec_command','exec_command','exec_command'])
+  assert.equal(run().unchanged, 1)
+})
