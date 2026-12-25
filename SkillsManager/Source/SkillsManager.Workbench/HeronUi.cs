@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -451,6 +452,20 @@ internal static class HeronUi
     /// </summary>
     internal static Control AgentIconControl(string agentName, double size = 16, bool active = true)
     {
+        try
+        {
+            var icon = TryCreateHeronAtlasIcon(agentName, size, active);
+            if (icon is not null) return icon;
+        }
+        catch (TypeLoadException) { }
+        catch (MissingMethodException) { }
+        catch (MissingFieldException) { }
+        return Icon(Glyph.PlugConnected, size, active ? "FgPrimaryBrush" : "FgMetaBrush");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Control? TryCreateHeronAtlasIcon(string agentName, double size, bool active)
+    {
         var lower = agentName.ToLowerInvariant();
         AIToolGlyph? glyph =
             lower.Contains("antigravity") || lower.Contains("agy") ? AIToolIcons.AGY :
@@ -465,23 +480,20 @@ internal static class HeronUi
             lower.Contains("agents") ? AIToolIcons.Agents :
             null;
 
-        if (glyph is not null)
+        if (glyph is null) return null;
+        var icon = new Border
         {
-            var icon = new Border
-            {
-                Width = size,
-                Height = size,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                OpacityMask = glyph.Mask
-            };
-            if (active && glyph.BrandColor is { } brand)
-                icon.Background = new SolidColorBrush(brand);
-            else
-                icon.Bind(Border.BackgroundProperty, new DynamicResourceExtension(active ? "FgPrimaryBrush" : "FgMetaBrush"));
-            return icon;
-        }
-        return Icon(Glyph.PlugConnected, size, active ? "FgPrimaryBrush" : "FgMetaBrush");
+            Width = size,
+            Height = size,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            OpacityMask = glyph.Mask
+        };
+        if (active && glyph.BrandColor is { } brand)
+            icon.Background = new SolidColorBrush(brand);
+        else
+            icon.Bind(Border.BackgroundProperty, new DynamicResourceExtension(active ? "FgPrimaryBrush" : "FgMetaBrush"));
+        return icon;
     }
 
     internal static Glyph FileIcon(SkillFileEntry entry)

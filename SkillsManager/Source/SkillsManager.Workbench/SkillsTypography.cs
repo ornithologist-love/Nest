@@ -5,12 +5,17 @@ using Semi.Avalonia;
 
 namespace SkillsManager;
 
-internal sealed class SkillsTypography : FontCollectionBase
+public sealed class SkillsTypography : FontCollectionBase
 {
     private const string Collection = "fonts:skills-manager";
-    internal static readonly FontFamily Latin = new(Collection + "#Google Sans");
-    internal static readonly FontFamily Chinese = new(Collection + "#Noto Sans SC");
+    private static readonly FontFamily BundledLatin = new(Collection + "#Google Sans");
+    private static readonly FontFamily BundledChinese = new(Collection + "#Noto Sans SC");
     private const string Families = Collection + "#Google Sans," + Collection + "#Noto Sans SC,Microsoft YaHei UI,Segoe UI";
+    private static bool _standaloneConfigured;
+
+    public static FontFamily Latin => ResolveLatin();
+    public static FontFamily Chinese => ResolveChinese();
+
     public override Uri Key { get; } = new(Collection);
 
     private SkillsTypography()
@@ -24,16 +29,17 @@ internal sealed class SkillsTypography : FontCollectionBase
         }
     }
 
-    internal static AppBuilder Configure(AppBuilder builder) => builder.With(new FontManagerOptions
+    public static AppBuilder Configure(AppBuilder builder) => builder.With(new FontManagerOptions
     {
         DefaultFamilyName = Families,
-        FontFallbacks = [new FontFallback { FontFamily = Chinese }, new FontFallback { FontFamily = new("Microsoft YaHei UI") }]
+        FontFallbacks = [new FontFallback { FontFamily = BundledChinese }, new FontFallback { FontFamily = new("Microsoft YaHei UI") }]
     }).AfterPlatformServicesSetup(_ =>
     {
         var manager = FontManager.Current;
         manager.AddFontCollection(new SkillsTypography());
-        Verify(manager, Latin, "Google Sans", 'A');
-        Verify(manager, Chinese, "Noto Sans SC", '技');
+        Verify(manager, BundledLatin, "Google Sans", 'A');
+        Verify(manager, BundledChinese, "Noto Sans SC", '技');
+        _standaloneConfigured = true;
     }).AfterSetup(_ =>
     {
         if (Application.Current is not { } app) return;
@@ -41,6 +47,20 @@ internal sealed class SkillsTypography : FontCollectionBase
         app.Resources["SemiFontFamilyRegular"] = family;
         foreach (var style in app.Styles.OfType<SemiTheme>()) style.Resources["SemiFontFamilyRegular"] = family;
     });
+
+    private static FontFamily ResolveLatin()
+    {
+        if (_standaloneConfigured) return BundledLatin;
+        if (Application.Current?.Resources.TryGetValue("SemiFontFamilyRegular", out var res) == true && res is FontFamily hostFamily)
+            return hostFamily;
+        return new FontFamily("Google Sans, Noto Sans SC, Microsoft YaHei UI, Segoe UI");
+    }
+
+    private static FontFamily ResolveChinese()
+    {
+        if (_standaloneConfigured) return BundledChinese;
+        return new FontFamily("Noto Sans SC, Microsoft YaHei UI, Segoe UI");
+    }
 
     private static void Verify(FontManager manager, FontFamily family, string expected, char glyph)
     {

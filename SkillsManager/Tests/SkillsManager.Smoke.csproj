@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../SkillStore.cs" Link="SkillStore.cs" />
-    <Compile Include="../MarkdownLayout.cs" Link="MarkdownLayout.cs" />
-    <Compile Include="../TextDiff.cs" Link="TextDiff.cs" />
+    <Compile Include="../Source/SkillsManager.Workbench/SkillStore.cs" Link="SkillStore.cs" />
+    <Compile Include="../Source/SkillsManager.Workbench/MarkdownLayout.cs" Link="MarkdownLayout.cs" />
+    <Compile Include="../Source/SkillsManager.Workbench/TextDiff.cs" Link="TextDiff.cs" />
     <PackageReference Include="Markdig" Version="0.41.3" />
   </ItemGroup>
 </Project>

@@ -1,7 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:semi="https://irihi.tech/semi"
-             xmlns:buttons="using:Heron.ClientControls.Buttons"
              x:Class="SkillsManager.App">
   <Application.Resources>
     <ResourceDictionary>
@@ -16,6 +15,6 @@
   <Application.Styles>
     <semi:SemiTheme Locale="zh-CN" />
     <StyleInclude Source="avares://Heron.ClientControls/Themes/HeronTheme.axaml" />
-    <StyleInclude Source="avares://SkillsManager/Workbench.axaml" />
+    <StyleInclude Source="avares://SkillsManager.Workbench/Workbench.axaml" />
   </Application.Styles>
 </Application>

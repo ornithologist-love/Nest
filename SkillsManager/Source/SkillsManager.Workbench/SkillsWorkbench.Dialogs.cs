@@ -11,7 +11,7 @@ using Glyph = FluentIcons.Common.Icon;
 
 namespace SkillsManager;
 
-internal sealed partial class MainWindow
+public sealed partial class SkillsWorkbench
 {
     private async Task<bool> ShowDialogAsync(
         string title,
@@ -80,11 +80,21 @@ internal sealed partial class MainWindow
         buttons.Margin = new Thickness(20, 12);
         HeronUi.SetRow(panel, buttons, 2);
         window.PageContent = panel;
+        window.Styles.Add(CreateWorkbenchStyle());
 
-        var owner = activeDialog;
+        var prevDialog = activeDialog;
+        var hostOwner = OwnerWindow;
         activeDialog = window;
-        try { return await window.ShowDialog<bool>(owner ?? this); }
-        finally { activeDialog = owner; }
+        try
+        {
+            if (hostOwner is not null)
+                return await window.ShowDialog<bool>(hostOwner);
+            var tcs = new TaskCompletionSource<bool>();
+            window.Closed += (_, _) => tcs.TrySetResult(false);
+            window.Show();
+            return await tcs.Task;
+        }
+        finally { activeDialog = prevDialog; }
     }
 
     private async Task<bool> ShowDiffReviewAsync(Skill incoming, Skill existing, string targetName, bool allowApprove)
@@ -562,10 +572,12 @@ internal sealed partial class MainWindow
         string? pickedExternal = null;
         browseExternal.Click += async (_, _) =>
         {
+            var provider = GetStorageProvider();
+            if (provider is null) return;
             var start = Directory.Exists(BackupRoot)
-                ? await (activeDialog ?? this).StorageProvider.TryGetFolderFromPathAsync(BackupRoot)
+                ? await provider.TryGetFolderFromPathAsync(BackupRoot)
                 : null;
-            var picked = await (activeDialog ?? this).StorageProvider.OpenFolderPickerAsync(new()
+            var picked = await provider.OpenFolderPickerAsync(new()
             {
                 Title = "选择备份中的具体技能文件夹",
                 SuggestedStartLocation = start
