@@ -9,10 +9,10 @@
 - **工具目录**：默认内置 7 个标准工具目录（Codex、Claude Code、CodeBuddy Code、Cursor、Heron、Antigravity (AGY)、`AGENTS`），也可在设置中自定义其他本地目录。不跟随符号链接，不自动拉取 Git，不运行技能内容。
 
 ```powershell
-# 在 Nest 根目录，默认使用相邻的 Heron checkout
+# 在 Nest 根目录，默认使用与 Nest 同级的 Ksf/Heron 子模块
 dotnet run --project SkillsManager/SkillsManager.csproj
 dotnet publish SkillsManager/SkillsManager.csproj -c Release -r win-x64 --self-contained true
 dotnet run --project SkillsManager/Tests/SkillsManager.Smoke.csproj
 ```
 
-若 Heron 不在相邻目录，可传 `-p:HeronSourceRoot=<Heron 仓根>`。发布产物位于 `Binaries/SkillsManager/`。 可在启动进程前将 `HERON_SKILLS_MANAGER_DATA_DIR` 设为绝对路径，隔离工作台配置、默认技能源和备份。工具目录仍按配置解析；验收时应把要写入的工具目录也指向测试路径。
+若需要使用其他 Heron 源码目录，可传 `-p:HeronSourceRoot=<Heron 仓根>`，打包插件时可向 `Build-Plugin.ps1` 传 `-HeronRoot`。发布产物位于 `Binaries/SkillsManager/`。 可在启动进程前将 `HERON_SKILLS_MANAGER_DATA_DIR` 设为绝对路径，隔离工作台配置、默认技能源和备份。工具目录仍按配置解析；验收时应把要写入的工具目录也指向测试路径。

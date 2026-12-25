@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Release','Debug')][string]$Configuration = 'Release',
-    [string]$HeronRoot = (Join-Path $PSScriptRoot '../../Heron'),
+    [string]$HeronRoot = (Join-Path $PSScriptRoot '../../Ksf/Heron'),
     [string]$OutputRoot = (Join-Path $PSScriptRoot '../Binaries')
 )
 $ErrorActionPreference = 'Stop'

@@ -5,7 +5,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../../../Heron</HeronSourceRoot>
+    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../../../Ksf/Heron</HeronSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Source/SkillsManager.Workbench/SkillsManager.Workbench.csproj" />

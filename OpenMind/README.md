@@ -32,11 +32,11 @@ OpenMind 是 Windows 本地脑图编辑器。大纲和画布同步选择、编�
 
 ## 运行
 
-从 Nest 根目录执行以下命令。需要 Windows x64、.NET 9 SDK 和 [Heron 源码](https://github.com/ornithologist-love/Heron)。默认使用与 Nest 同级的独立 `Heron/` 仓库。其他位置可通过 MSBuild 属性 `HeronSourceRoot` 指定。
+从 Nest 根目录执行以下命令。需要 Windows x64、.NET 9 SDK 和 [Heron 源码](https://github.com/ornithologist-love/Heron)。默认使用与 Nest 同级的 `Ksf/Heron` 子模块。其他源码位置可通过 MSBuild 属性 `HeronSourceRoot` 指定，打包插件时可向 `Build-Plugin.ps1` 传 `-HeronRoot`。
 
 ```powershell
-if (!(Test-Path ../Heron)) { git clone https://github.com/ornithologist-love/Heron.git ../Heron }
-dotnet publish OpenMind/OpenMind.csproj -c Release --self-contained true --configfile ../Heron/nuget.config
+git -C ../Ksf submodule update --init Heron
+dotnet publish OpenMind/OpenMind.csproj -c Release --self-contained true --configfile ../Ksf/Heron/nuget.config
 ./Binaries/OpenMind/OpenMind.exe
 ```
 

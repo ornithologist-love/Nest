@@ -4,7 +4,7 @@
     <RootNamespace>SkillsManager</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../../Heron</HeronSourceRoot>
+    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../../Ksf/Heron</HeronSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SkillsManager" />
