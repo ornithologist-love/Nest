@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../Heron</HeronSourceRoot>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PublishDir>$(MSBuildThisFileDirectory)../Binaries/SkillsManager/</PublishDir>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.3" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/Client.Controls/Heron.ClientControls.csproj" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Desktop/Heron.ClientFramework.Desktop.csproj" />
+    <Content Include="../OpenMind/Assets/Fonts/*.ttf;../OpenMind/Assets/Fonts/*-OFL.txt"
+             Link="Assets/Fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="Markdig" Version="0.41.3" />
+    <PackageReference Include="Semi.Avalonia" Version="12.1.0.1" />
+  </ItemGroup>
+</Project>
+

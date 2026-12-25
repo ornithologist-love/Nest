@@ -1,0 +1,21 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:semi="https://irihi.tech/semi"
+             xmlns:buttons="using:Heron.ClientControls.Buttons"
+             x:Class="SkillsManager.App">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Heron.ClientControls/Themes/Controls.axaml" />
+        <ResourceInclude Source="avares://AvaloniaEdit/Themes/Base.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <CornerRadius x:Key="ControlCornerRadius">0</CornerRadius>
+      <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <semi:SemiTheme Locale="zh-CN" />
+    <StyleInclude Source="avares://Heron.ClientControls/Themes/HeronTheme.axaml" />
+    <StyleInclude Source="avares://SkillsManager/Workbench.axaml" />
+  </Application.Styles>
+</Application>
