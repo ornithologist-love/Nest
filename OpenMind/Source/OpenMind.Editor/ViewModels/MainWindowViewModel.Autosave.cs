@@ -67,7 +67,7 @@ public partial class MainWindowViewModel
                 var path = needsFile ? NewLocalDocumentPath(root.Title) : tab.FilePath!;
                 var expected = needsFile ? DocumentFileStore.MissingVersion : tab.FileVersion
                     ?? throw new IOException("原文件版本未知，无法安全覆盖");
-                var write = MindMapDocumentCodec.CapturePackageWriter(root);
+                var write = MindMapDocumentCodec.CapturePackageWriter(root, path);
                 var revision = await Task.Run(() => DocumentFileStore.Save(path, expected, write));
                 tab.FileVersion = revision;
                 tab.CommittedVersion = editVersion;

@@ -20,7 +20,7 @@ internal static class MindMapNodeMenu
         Control anchor,
         Action<MindMapNode> editTitle,
         Action<MindMapNode> focusNode,
-        Action<MindMapNode> editNote, Action? inspect = null)
+        Action<MindMapNode> editNote, Action? inspect = null, Action<MindMapNode>? focusAfterDelete = null, Action? openReferences = null)
     {
         var menu = new MenuFlyout();
         var isRoot = controller.IsRoot(node);
@@ -52,6 +52,7 @@ internal static class MindMapNodeMenu
         }
         if (!multiple && !controller.IsPreview)
         {
+            if (openReferences != null) Add("外部引用…", null, true, openReferences);
             Add("编辑主题", "F2", true, () => editTitle(node));
             Add(string.IsNullOrWhiteSpace(node.Note) ? AddNoteText : "编辑备注", "Shift+F2", true, () => editNote(node));
             Add(AddChildText, "Tab", true, () => editTitle(controller.AddChild(node)));
@@ -78,7 +79,11 @@ internal static class MindMapNodeMenu
         Add(controller.BoundaryCommandText, "Ctrl+Shift+B", true, controller.ToggleBoundary);
         if (controller.CanResetPosition) Add("重置中心主题位置", null, true, controller.ResetPosition);
         menu.Items.Add(new Separator());
-        Add(DeleteNodeText, "Delete", canRemove, () => { controller.DeleteSelected(); RestoreFocus(); });
+        Add(DeleteNodeText, "Delete", canRemove, () =>
+        {
+            controller.DeleteSelected();
+            if (controller.SelectedNodes.FirstOrDefault() is { } target) (focusAfterDelete ?? focusNode)(target);
+        });
         return menu;
 
         void RestoreFocus()

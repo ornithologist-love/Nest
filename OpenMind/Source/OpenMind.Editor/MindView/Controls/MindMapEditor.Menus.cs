@@ -264,7 +264,7 @@ public partial class MindMapEditor
         Commands.DeleteSelected();
         _toolbarNode = null;
         UpdateToolbarVisibility();
-        FocusFrame(Commands.SelectedNodes.FirstOrDefault());
+        FocusFrame(Commands.SelectedNodes.FirstOrDefault(), reveal: false);
     }
 
     private void DeleteToolbarNode()

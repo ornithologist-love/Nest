@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenMind.MindView.Controls;
@@ -257,6 +260,159 @@ public sealed class MindMapTreeLayoutTests
         Rect[] Positions() => new[] { root, first, child, last }
             .Select(node => new Rect(node.X - root.X, node.Y - root.Y, node.ArrangedSize.Width, node.ArrangedSize.Height)).ToArray();
         static double CenterY(MindMapNode node) => node.Y + node.ArrangedSize.Height / 2;
+    }, CancellationToken.None);
+
+    // Anchor: OpenMind/manual.md — 分支和外框
+    [Theory]
+    [InlineData(MapArrangement.Right)]
+    [InlineData(MapArrangement.Left)]
+    [InlineData(MapArrangement.Up)]
+    [InlineData(MapArrangement.Down)]
+    public void BoundaryHeaderAndPaddingLeaveAdjacentBranchesClear(MapArrangement arrangement)
+    {
+        var leaf = new MindMapNode("leaf");
+        var branch = new MindMapNode("branch", leaf);
+        var previous = new MindMapNode("previous", new MindMapNode("peer leaf"));
+        var next = new MindMapNode("next", new MindMapNode("another peer leaf"));
+        var root = new MindMapNode("root", previous, branch, next) { Layout = new TopicLayout(Arrangement: arrangement) };
+        var before = MindMapTreeLayout.Plan(root, Measure);
+        branch.Layout = branch.Layout with { BoundaryId = 1 };
+        leaf.Layout = leaf.Layout with { BoundaryId = 1 };
+        var plan = MindMapTreeLayout.Plan(root, Measure);
+        var frame = BoundaryGeometry.Frame(plan[branch].Bounds.Union(plan[leaf].Bounds));
+        foreach (var peer in new[] { previous, previous.Children[0], next, next.Children[0] })
+            Assert.False(frame.Intersects(plan[peer].Bounds), peer.Title);
+        Assert.NotEqual(before[previous], plan[previous]);
+        branch.Layout = leaf.Layout = default;
+        var restored = MindMapTreeLayout.Plan(root, Measure);
+        foreach (var (node, placement) in before) Assert.Equal(placement, restored[node]);
+
+        static Size Measure(MindMapNode _) => new(120, 28);
+    }
+
+    // Anchor: OpenMind/manual.md — 分支和外框
+    [Fact]
+    public Task BoundaryCommentBelongsToTheGroupAndSurvivesHistoryAndSave() => EditorTestApplication.Session.Dispatch(() =>
+    {
+        var dir = Directory.CreateTempSubdirectory("openmind-boundary-");
+        try
+        {
+            var model = new MainWindowViewModel(null!, null!, dir.FullName);
+            var first = model.AddChild(model.Root, "first");
+            var second = model.AddChild(first, "second");
+            model.SelectNodes([first, second]);
+            model.ToggleBoundary();
+            var id = first.Layout.BoundaryId;
+            Assert.NotEqual(0, id);
+            const string text = "生态优化：Ork 试点";
+            model.SetBoundaryComment(id, text);
+            Assert.Equal(text, second.Layout.BoundaryComment);
+            Assert.Empty(first.Note);
+            model.Undo();
+            Assert.Null(first.Layout.BoundaryComment);
+            model.Redo();
+            model.SelectNodes([first]);
+            model.DeleteSelected();
+            model.Undo();
+            using var stream = new MemoryStream(MindMapDocumentCodec.ToPackage(model.Root));
+            var reopened = MindMapDocumentCodec.FromPackage(stream).Children[0];
+            Assert.Equal(text, reopened.Layout.BoundaryComment);
+            Assert.Equal(text, reopened.Children[0].Layout.BoundaryComment);
+            model.SelectNodes([model.Root.Children[0]]);
+            model.ToggleBoundary();
+            Assert.Null(model.Root.Children[0].Layout.BoundaryComment);
+            return true;
+        }
+        finally { dir.Delete(recursive: true); }
+    }, CancellationToken.None);
+
+    // Anchor: OpenMind/manual.md — 分支和外框
+    [Fact]
+    public Task DoubleClickBoundaryHeaderEditsTheCommentWithoutAddingANode() => EditorTestApplication.Session.Dispatch(async () =>
+    {
+        var dir = Directory.CreateTempSubdirectory("openmind-boundary-input-");
+        var model = new MainWindowViewModel(null!, null!, dir.FullName);
+        var child = model.AddChild(model.Root, "测试外框");
+        var editor = new MindMapEditor { Controller = model, Roots = model.Roots };
+        var window = new Window { Width = 1100, Height = 720, Content = editor };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            model.SelectNodes([child]);
+            model.ToggleBoundary();
+            Dispatcher.UIThread.RunJobs();
+            var label = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "添加注释…"));
+            var header = Assert.IsAssignableFrom<Border>(label.Parent);
+            var target = new Point(Canvas.GetLeft(header), Canvas.GetTop(header));
+            editor.CenterViewportAt(target);
+            window.UpdateLayout();
+            var point = label.TranslatePoint(new Rect(label.Bounds.Size).Center, window)!.Value;
+            Assert.True(new Rect(window.ClientSize).Contains(point), $"{point} outside {window.ClientSize}");
+            for (var i = 0; i < 2; i++)
+            {
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+            }
+            var input = Assert.IsType<MindMapTextBox>(window.FocusManager!.GetFocusedElement());
+            input.Text = "typing something";
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("typing something", child.Layout.BoundaryComment);
+            Assert.Single(model.Root.Children);
+            return true;
+        }
+        finally
+        {
+            await model.FlushAutomaticSavesAsync();
+            window.Close();
+            dir.Delete(recursive: true);
+        }
+    }, CancellationToken.None);
+
+    // Anchor: OpenMind/manual.md — 分支和外框
+    [Fact]
+    public Task DeletingAndUndoingALargeBranchKeepTheRootAtTheSameViewportPosition() => EditorTestApplication.Session.Dispatch(async () =>
+    {
+        var dir = Directory.CreateTempSubdirectory("openmind-delete-viewport-");
+        var model = new MainWindowViewModel(null!, null!, dir.FullName);
+        model.Root.Title = "root";
+        model.SetArrangement(MapArrangement.Left);
+        var remove = model.AddChild(model.Root, "remove");
+        model.AddChild(model.Root, "keep");
+        var node = remove;
+        for (var i = 0; i < 60; i++) node = model.AddChild(node, $"branch {i}");
+        var editor = new MindMapEditor { Controller = model, Roots = model.Roots };
+        var window = new Window { Width = 1100, Height = 720, Content = editor };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            editor.CenterViewportAt(Center());
+            Dispatcher.UIThread.RunJobs();
+            var expected = ScreenPosition();
+            model.SelectNodes([remove]);
+            model.DeleteSelected();
+            Dispatcher.UIThread.RunJobs();
+            AssertPosition();
+            model.Undo();
+            Dispatcher.UIThread.RunJobs();
+            AssertPosition();
+            model.Redo();
+            Dispatcher.UIThread.RunJobs();
+            AssertPosition();
+            return true;
+
+            Point Center() => new(model.Root.X + model.Root.ArrangedSize.Width / 2, model.Root.Y + model.Root.ArrangedSize.Height / 2);
+            Vector ScreenPosition() => Center() - editor.ViewportBounds.Position;
+            void AssertPosition() => Assert.InRange((ScreenPosition() - expected).Length, 0, 1);
+        }
+        finally
+        {
+            await model.FlushAutomaticSavesAsync();
+            window.Close();
+            dir.Delete(recursive: true);
+        }
     }, CancellationToken.None);
 
     private static void AssertNoOverlap(IReadOnlyDictionary<MindMapNode, MindMapTreeLayout.Placement> plan)

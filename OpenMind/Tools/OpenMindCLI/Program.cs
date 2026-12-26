@@ -48,7 +48,7 @@ internal static class Program
             {
                 if (command == "tree" && args.Length != 2 || command == "find" && (args.Length != 3 || string.IsNullOrWhiteSpace(args[2])))
                     throw new ArgumentException("tree 不需要查询词；find 需要一个非空查询词");
-                var (root, revision) = DocumentFileStore.Read(path, MindMapDocumentCodec.FromPackage);
+                var (root, revision) = DocumentFileStore.Read(path, stream => MindMapDocumentCodec.FromPackage(stream, path));
                 var nodes = Enumerate(root, "0").Select(item => Describe(item.Path, item.Node));
                 if (command == "find")
                     nodes = nodes.Where(node => node.Title.Contains(args[2], StringComparison.OrdinalIgnoreCase)
@@ -59,7 +59,7 @@ internal static class Program
 
             if (args.Length < 3) throw new ArgumentException("请指定节点路径");
             var options = EditOptions.Parse(args.AsSpan(3), command);
-            var (document, version) = DocumentFileStore.Read(path, MindMapDocumentCodec.FromPackage);
+            var (document, version) = DocumentFileStore.Read(path, stream => MindMapDocumentCodec.FromPackage(stream, path));
             if (!string.Equals(version, options.Expect, StringComparison.OrdinalIgnoreCase))
                 throw new DocumentVersionConflictException(path);
             var nodePath = args[2];
@@ -81,7 +81,7 @@ internal static class Program
             }
             var changed = before != after;
             if (changed && !options.DryRun)
-                version = DocumentFileStore.Save(path, version, MindMapDocumentCodec.CapturePackageWriter(document));
+                version = DocumentFileStore.Save(path, version, MindMapDocumentCodec.CapturePackageWriter(document, path));
             Write(output, new { version, dryRun = options.DryRun, changed, before, after });
             return 0;
         }

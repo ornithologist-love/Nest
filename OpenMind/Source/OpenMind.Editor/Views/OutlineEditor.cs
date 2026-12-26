@@ -433,6 +433,7 @@ public partial class OutlineEditor : UserControl
         };
         editor.IsReadOnly = ViewModel?.IsPreview == true;
         editor.PastePicture = picture => ViewModel?.PastePicture(node, picture);
+        editor.PasteTopicReference = text => ViewModel?.TryPasteTopicReference(node, text) == true;
         editor.ReportPasteFailure = message => ViewModel?.ShowMessage(message);
         editor.Classes.Add("mindMapTitleEditor");
         editor.Text = node.Title;

@@ -409,7 +409,7 @@ public partial class OpenMindWorkspace : UserControl
             }
 
             if (e.Key is Key.Z or Key.Y && e.Source is Visual visual
-                && visual.FindAncestorOfType<RenderAsEdit>() is not null) return;
+                && (visual.FindAncestorOfType<RenderAsEdit>() is not null || MindMap.IsEditingBoundary(e.Source))) return;
 
             if (e.Key is Key.Z or Key.Y)
             {
@@ -423,11 +423,11 @@ public partial class OpenMindWorkspace : UserControl
                     if (editor.IsFocused && editor.DataContext == node)
                         editor.CaretIndex = editor.Text?.Length ?? 0;
                     else if (outline is not null) outline.FocusNode(node);
-                    else MindMap.FocusNode(node);
+                    else MindMap.FocusNode(node, reveal: false);
                 }
                 else if (!IsTextInputSource(e))
                 {
-                    FocusTopics(viewModel, outline);
+                    FocusTopics(viewModel, outline, reveal: false);
                 }
                 return;
             }
@@ -452,6 +452,7 @@ public partial class OpenMindWorkspace : UserControl
 
     private void CommitPendingMarkdownEdits()
     {
+        MindMap.CommitBoundaryEdit();
         WorkspaceOutlineView.CommitPendingMarkdownEdit();
         _topicNoteEditor?.CommitPendingEdit();
     }

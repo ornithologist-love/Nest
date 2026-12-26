@@ -109,6 +109,12 @@ public partial class MindMapEditor
             ? MinCanvasHeight + verticalPadding
             : nodes.Max(node => node.Y + GetRenderedNodeSize(node).Height + verticalPadding);
 
+        if (nodes.Count != 0 && _boundaries.Count != 0)
+        {
+            var bounds = IncludeBoundaryFrames(DisplayBounds(nodes[0]));
+            width = Math.Max(width, bounds.Right + horizontalPadding);
+            height = Math.Max(height, bounds.Bottom + verticalPadding);
+        }
         _canvas.Width = Math.Max(MinCanvasWidth + horizontalPadding, width);
         _canvas.Height = Math.Max(MinCanvasHeight + verticalPadding, height);
     }

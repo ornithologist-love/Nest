@@ -98,12 +98,13 @@ public partial class MindMapEditor
             if (!selection.Contains(node)) SelectNode(node);
             _toolbarNode = null;
             UpdateToolbarVisibility();
-            MindMapNodeMenu.Create(Commands, node, frame, FocusNode, FocusFrame, ShowNoteEditor,
-                () => TopicInspectorRequested?.Invoke(Commands.SelectedNodes.Count != 1)).ShowAt(frame, true);
+            MindMapNodeMenu.Create(Commands, node, frame, n => FocusNode(n), n => FocusFrame(n), ShowNoteEditor,
+                () => TopicInspectorRequested?.Invoke(Commands.SelectedNodes.Count != 1), n => FocusFrame(n, reveal: false),
+                () => ReferenceEditorRequested?.Invoke(node)).ShowAt(frame, true);
             e.Handled = true;
             return;
         }
-        if (!IsLeftPointerPressed(props) || TopicLinkPreview.IsLinkPress(e) || FindVisualAncestor<TextBox>(e.Source)?.IsFocused == true) return;
+        if (!IsLeftPointerPressed(props) || TopicLinkPreview.IsLinkPress(e) || FindVisualAncestor<ReferenceAction>(e.Source) != null || FindVisualAncestor<TextBox>(e.Source)?.IsFocused == true) return;
 
         e.Handled = true;
         _showBoundaryAction = false;

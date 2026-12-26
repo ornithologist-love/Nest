@@ -64,8 +64,8 @@ public sealed class TopicInspectorTests
 
             workspace.OpenTopicInspector(style: true);
             Dispatcher.UIThread.RunJobs();
-            var shape = Assert.Single(peek.GetVisualDescendants().OfType<ComboBox>(), x => AutomationProperties.GetName(x) == "主题形状");
-            shape.SelectedIndex = 2;
+            var shape = Assert.Single(peek.GetVisualDescendants().OfType<Button>(), x => AutomationProperties.GetName(x) == "矩形");
+            shape.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(TopicShape.Rectangle, a.Layout.Style.Shape);
             Assert.Equal(TopicShape.Auto, b.Layout.Style.Shape);

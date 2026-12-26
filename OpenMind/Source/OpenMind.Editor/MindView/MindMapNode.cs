@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -59,16 +60,21 @@ public class MindMapNode : INotifyPropertyChanged
         get => _layout;
         set
         {
+            var references = _layout.References;
             var floating = _layout.Floating;
             var collapsed = IsCollapsed;
             var appearance = Appearance;
             if (!SetProperty(ref _layout, value)) return;
+            if (references != value.References)
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(References)));
             if (collapsed != IsCollapsed)
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCollapsed)));
             if (appearance != Appearance || floating != value.Floating)
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Appearance)));
         }
     }
+
+    public ImmutableArray<TopicReference> References => Layout.References;
 
     public (MapPalette Palette, BranchLine Line, int BranchSlot, TopicStyle Style) Appearance =>
         (Layout.Palette, Layout.Line, Layout.BranchSlot, Layout.Style);
@@ -144,7 +150,9 @@ public readonly record struct TopicLayout(
     TopicStyle Style = default,
     MapArrangement Arrangement = default,
     BranchAnchor? Anchor = null,
-    bool Floating = false)
+    bool Floating = false,
+    string? BoundaryComment = null,
+    ImmutableArray<TopicReference> References = default)
 {
     public bool HasOffset => !Floating && (Anchor != null || OffsetX != 0 || OffsetY != 0);
 
@@ -153,5 +161,6 @@ public readonly record struct TopicLayout(
     public bool IsValid => double.IsFinite(OffsetX) && double.IsFinite(OffsetY)
         && Math.Abs(OffsetX) <= 1_000_000 && Math.Abs(OffsetY) <= 1_000_000
         && BoundaryId >= 0 && BranchSlot >= 0 && Enum.IsDefined(Palette) && Enum.IsDefined(Line)
-        && Enum.IsDefined(Arrangement) && Anchor is not { IsValid: false } && Style.IsValid;
+        && Enum.IsDefined(Arrangement) && Anchor is not { IsValid: false } && Style.IsValid
+        && (References.IsDefault || (References.Length <= 32 && References.All(item => item is { IsValid: true })));
 }

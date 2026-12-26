@@ -21,10 +21,10 @@ public static partial class MindMapTreeLayout
         var top = padding?.Height ?? MindViewThemeResources.GetDouble(null, MindViewStyleKeys.DefaultRootYResource, 220);
         foreach (var root in roots)
         {
-            var plan = Plan(root, measured);
+            var plan = PlanCore(root, measured, default, null, default, out var bounds);
             var shift = new Vector(
-                Math.Max(48, left + root.Layout.OffsetX) - plan.Values.Min(p => p.Bounds.Left),
-                Math.Max(48, top + root.Layout.OffsetY) - plan.Values.Min(p => p.Bounds.Top));
+                Math.Max(48, left + root.Layout.OffsetX) - bounds.Left,
+                Math.Max(48, top + root.Layout.OffsetY) - bounds.Top);
             foreach (var (node, position) in plan)
             {
                 node.Direction = position.Direction;
@@ -32,14 +32,17 @@ public static partial class MindMapTreeLayout
                 node.X = position.Bounds.X + shift.X;
                 node.Y = position.Bounds.Y + shift.Y;
             }
-            top = shift.Y + plan.Values.Max(p => p.Bounds.Bottom) + MindMapLayoutMetrics.DefaultVerticalSpacing;
+            top = shift.Y + bounds.Bottom + MindMapLayoutMetrics.DefaultVerticalSpacing;
         }
     }
 
     // 拖动预览只给选中分支的顶层节点加一次位移。最后落笔仍走同一套测量和方向计算。
     internal static Dictionary<MindMapNode, Placement> Plan(MindMapNode root,
         Func<MindMapNode, Size>? measured, Point origin = default,
-        MindMapNode? moving = null, Vector delta = default)
+        MindMapNode? moving = null, Vector delta = default) => PlanCore(root, measured, origin, moving, delta, out _);
+
+    private static Dictionary<MindMapNode, Placement> PlanCore(MindMapNode root, Func<MindMapNode, Size>? measured,
+        Point origin, MindMapNode? moving, Vector delta, out Rect bounds)
     {
         var levelGap = MindMapLayoutMetrics.DefaultHorizontalSpacing;
         var siblingGap = MindMapLayoutMetrics.DefaultVerticalSpacing;
@@ -133,7 +136,7 @@ public static partial class MindMapTreeLayout
         }
         else PlaceChildren(center, root.VisibleChildren, primary);
 
-        return PackSubtrees(root, positions, siblingGap);
+        return PackSubtrees(root, positions, siblingGap, out bounds);
     }
 
     private static Rect Place(Rect parent, BranchDirection direction, Size size, double gap, double shift)

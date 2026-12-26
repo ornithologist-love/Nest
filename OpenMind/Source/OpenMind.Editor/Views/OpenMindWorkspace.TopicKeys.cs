@@ -8,11 +8,11 @@ namespace OpenMind.Views;
 
 public partial class OpenMindWorkspace
 {
-    private void FocusTopics(MainWindowViewModel vm, OutlineEditor? outline)
+    private void FocusTopics(MainWindowViewModel vm, OutlineEditor? outline, bool reveal = true)
     {
         if (vm.SelectedNode is not { } topic) MindMap.Focus();
         else if (outline != null) outline.FocusRow(topic);
-        else MindMap.FocusFrame(topic);
+        else MindMap.FocusFrame(topic, reveal);
     }
 
     // 框选结束时焦点在画布上。始终读取当前选择，不能把焦点所在的旧行当成选区。
@@ -122,7 +122,7 @@ public partial class OpenMindWorkspace
 
         e.Handled = true;
         if (DataContext == vm && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not TextBox)
-            FocusTopics(vm, outline);
+            FocusTopics(vm, outline, reveal: key != Key.Delete && (key, mods) != (Key.X, ctrl));
         return true;
     }
 }

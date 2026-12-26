@@ -124,7 +124,7 @@ public partial class MainWindowViewModel
         var x = node.X - Root.X + (node.ArrangedSize.Width - Root.ArrangedSize.Width) / 2;
         var y = node.Y - Root.Y + (node.ArrangedSize.Height - Root.ArrangedSize.Height) / 2;
         parent.Children.Remove(node);
-        node.Layout = node.Layout.Automatic() with { Floating = true, OffsetX = x, OffsetY = y, BoundaryId = 0 };
+        node.Layout = node.Layout.Automatic() with { Floating = true, OffsetX = x, OffsetY = y, BoundaryId = 0, BoundaryComment = null };
         Root.Children.Add(node);
         SelectedNode = node;
         RecordHistoryStep("转为独立主题");

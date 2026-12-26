@@ -23,6 +23,7 @@ public sealed class MindMapTextBox : TextBox
     private bool _pasting;
     private int _focusVersion;
     internal Action<PictureAsset>? PastePicture { get; set; }
+    internal Func<string, bool>? PasteTopicReference { get; set; }
     internal Action<string>? ReportPasteFailure { get; set; }
 
     private async void HandlePaste(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
@@ -40,7 +41,10 @@ public sealed class MindMapTextBox : TextBox
             if (!IsFocused || _focusVersion != focusVersion || IsReadOnly || IsComposing) return;
             if (picture is not null) paste(picture);
             else if (!string.IsNullOrEmpty(text) && editState == (Text, SelectionStart, SelectionEnd))
-                OnTextInput(new TextInputEventArgs { Text = text });
+            {
+                if (PasteTopicReference?.Invoke(text) == true) CaretIndex = Text?.Length ?? 0;
+                else OnTextInput(new TextInputEventArgs { Text = text });
+            }
         }
         catch (Exception ex)
         {

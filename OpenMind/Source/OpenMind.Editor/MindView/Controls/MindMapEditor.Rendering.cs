@@ -84,8 +84,9 @@ public partial class MindMapEditor
         StopCanvasPan();
     }
 
-    private void Rebuild()
+    private void Rebuild(bool atomic = false)
     {
+        EndBoundaryEdit(commit: false);
         CancelInteraction();
         _showBoundaryAction = false;
         _branchToggles.Clear();
@@ -107,6 +108,7 @@ public partial class MindMapEditor
         _titleEditors.Clear();
         _noteEditors.Clear();
         _noteFrames.Clear();
+        _referenceActions.Clear();
         _connectors.Clear();
         _hoverNode = null;
 
@@ -127,7 +129,7 @@ public partial class MindMapEditor
         }
 
         _isRebuildingVisuals = true;
-        RenderRebuildBatch(version, connectorWork, nodeWork, connectorIndex: 0, nodeIndex: 0);
+        RenderRebuildBatch(version, connectorWork, nodeWork, connectorIndex: 0, nodeIndex: 0, atomic);
     }
 
     private void CollectVisualWork(
@@ -148,14 +150,14 @@ public partial class MindMapEditor
         IReadOnlyList<ConnectorWorkItem> connectorWork,
         IReadOnlyList<MindMapNode> nodeWork,
         int connectorIndex,
-        int nodeIndex)
+        int nodeIndex, bool atomic)
     {
         if (version != _rebuildVersion)
         {
             return;
         }
 
-        var connectorLimit = Math.Min(connectorWork.Count, connectorIndex + RebuildConnectorBatchSize);
+        var connectorLimit = atomic ? connectorWork.Count : Math.Min(connectorWork.Count, connectorIndex + RebuildConnectorBatchSize);
         for (var i = connectorIndex; i < connectorLimit; i++)
         {
             AddConnector(connectorWork[i].Parent, connectorWork[i].Child);
@@ -164,7 +166,7 @@ public partial class MindMapEditor
         connectorIndex = connectorLimit;
         if (connectorIndex >= connectorWork.Count)
         {
-            var nodeLimit = Math.Min(nodeWork.Count, nodeIndex + RebuildNodeBatchSize);
+            var nodeLimit = atomic ? nodeWork.Count : Math.Min(nodeWork.Count, nodeIndex + RebuildNodeBatchSize);
             for (var i = nodeIndex; i < nodeLimit; i++)
             {
                 if (!_nodeFrames.ContainsKey(nodeWork[i])) AddNodeVisual(nodeWork[i]);
@@ -176,7 +178,7 @@ public partial class MindMapEditor
         if (connectorIndex < connectorWork.Count || nodeIndex < nodeWork.Count)
         {
             Dispatcher.UIThread.Post(
-                () => RenderRebuildBatch(version, connectorWork, nodeWork, connectorIndex, nodeIndex),
+                () => RenderRebuildBatch(version, connectorWork, nodeWork, connectorIndex, nodeIndex, atomic),
                 DispatcherPriority.Background);
             return;
         }
@@ -189,11 +191,7 @@ public partial class MindMapEditor
         _isRebuildingVisuals = false;
         ScheduleGeometryUpdate();
         UpdateToolbarVisibility();
-        UpdateConnectors();
         ApplySelectionState();
-        EnsureCanvasSize();
-        UpdateViewportBounds();
-        Dispatcher.UIThread.Post(TryFrameMap, DispatcherPriority.Loaded);
     }
 
     private void AlignTopicColumns()
@@ -352,6 +350,7 @@ public partial class MindMapEditor
         }
         titleBox.IsReadOnly = Commands.IsPreview;
         titleBox.PastePicture = picture => Commands.PastePicture(node, picture);
+        titleBox.PasteTopicReference = text => Commands.TryPasteTopicReference(node, text);
         titleBox.ReportPasteFailure = message => Commands.ShowMessage(message);
         titleBox.Classes.Add("mindMapTitleEditor");
         titleBox.Text = node.Title;
@@ -390,7 +389,9 @@ public partial class MindMapEditor
                 Child = image, ClipToBounds = true, CornerRadius = new CornerRadius(4),
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 5)
             });
-        content.Children.Add(TopicLabels.TitleRow(node.Layout.Style, new TopicText(titleBox, message => Commands.ShowMessage(message)), titleBox.FontSize, PaletteColors));
+        var title = TopicLabels.TitleRow(node.Layout.Style, new TopicText(titleBox, message => Commands.ShowMessage(message)),
+            titleBox.FontSize, PaletteColors);
+        content.Children.Add(CreateTitleWithReferences(node, title, titleBox.LineHeight, titleBox.TextAlignment == TextAlignment.Center));
         content.Children.Add(noteFrame);
         root.SetContent(content);
         _noteEditors[node] = noteBox;
@@ -529,9 +530,9 @@ public partial class MindMapEditor
             var arrangement = root.Layout.Arrangement;
             if (_displayedArrangement != null && _displayedArrangement != arrangement) _frameMapRequested = true;
             _displayedArrangement = arrangement;
+            var previousOffset = _scrollViewer.Offset;
             MindMapTreeLayout.Arrange(Roots, MeasureFrameSize,
                 new Size(GetCanvasHorizontalPadding(), GetCanvasVerticalPadding()));
-            _geometryPending = false;
             UpdateConnectors();
             EnsureCanvasSize();
             PositionNodeAddChildButton();
@@ -544,17 +545,15 @@ public partial class MindMapEditor
                 shift = DisplayBounds(anchor.Node).Center - anchor.Center;
             _mapOrigin = origin;
             _foldAnchor = null;
-            if (_frameMapRequested) Dispatcher.UIThread.Post(TryFrameMap, DispatcherPriority.Loaded);
-            else if (Math.Abs(shift.X) > 0.01 || Math.Abs(shift.Y) > 0.01)
+            if (!_frameMapRequested && (Math.Abs(shift.X) > 0.01 || Math.Abs(shift.Y) > 0.01))
             {
-                var offset = _scrollViewer.Offset + shift * _zoomScale;
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (_mapOrigin == origin && !_frameMapRequested)
-                        _scrollViewer.Offset = ClampScrollOffset(offset);
-                }, DispatcherPriority.Loaded);
+                // Update the scroll extent and compensate before the new geometry is displayed.
+                _scrollViewer.UpdateLayout();
+                _scrollViewer.Offset = ClampScrollOffset(previousOffset + shift * _zoomScale);
             }
-        }, DispatcherPriority.Render);
+            _geometryPending = false;
+            if (_frameMapRequested) Dispatcher.UIThread.Post(TryFrameMap, DispatcherPriority.Loaded);
+        }, DispatcherPriority.Normal);
     }
 
     private void HandleNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -571,6 +570,11 @@ public partial class MindMapEditor
         else if (e.PropertyName == nameof(MindMapNode.Appearance))
         {
             ScheduleAppearanceUpdate();
+        }
+        else if (e.PropertyName == nameof(MindMapNode.References))
+        {
+            UpdateReferenceActions(node);
+            ScheduleGeometryUpdate();
         }
         else if (e.PropertyName == nameof(MindMapNode.Layout))
         {
@@ -616,7 +620,8 @@ public partial class MindMapEditor
             ScheduleGeometryUpdate();
             return;
         }
-        Rebuild();
+        // Same-document edits must not draw a half rebuilt tree at estimated positions.
+        Rebuild(atomic: _mapOrigin != null);
     }
 
     private void SelectNode(MindMapNode node)
@@ -728,9 +733,9 @@ public partial class MindMapEditor
         Canvas.SetTop(button, center.Y - button.Height / 2);
     }
 
-    internal void FocusNode(MindMapNode? node)
+    internal void FocusNode(MindMapNode? node, bool reveal = true)
     {
-        if (Commands.IsPreview) { FocusFrame(node); return; }
+        if (Commands.IsPreview) { FocusFrame(node, reveal); return; }
         if (node is null)
         {
             return;
@@ -743,13 +748,14 @@ public partial class MindMapEditor
         editor.ApplyTemplate();
         editor.Focus();
         editor.CaretIndex = editor.Text?.Length ?? 0;
+        if (!reveal) return;
         Dispatcher.UIThread.Post(() =>
         {
             if (editor.IsFocused) EnsureNodeVisible(node);
         }, DispatcherPriority.Loaded);
     }
 
-    internal void FocusFrame(MindMapNode? node)
+    internal void FocusFrame(MindMapNode? node, bool reveal = true)
     {
         if (node is null)
         {
@@ -762,6 +768,7 @@ public partial class MindMapEditor
         if (_nodeFrames.TryGetValue(node, out var frame))
         {
             frame.Focus();
+            if (!reveal) return;
             Dispatcher.UIThread.Post(() =>
             {
                 if (frame.IsFocused && _nodeFrames.ContainsKey(node)) EnsureNodeVisible(node);

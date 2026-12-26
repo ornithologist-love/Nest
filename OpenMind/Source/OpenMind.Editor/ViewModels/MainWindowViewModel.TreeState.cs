@@ -94,7 +94,7 @@ public partial class MainWindowViewModel
 
     private void HandleNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_isRestoringHistory || IsPreview || sender is not MindMapNode node) return;
+        if (_isRestoringHistory || _pastingReference || IsPreview || sender is not MindMapNode node) return;
         if (e.PropertyName is nameof(MindMapNode.Title) or nameof(MindMapNode.Note))
         {
             if (IsMarkdownMode) SyncMarkdownFromTree();

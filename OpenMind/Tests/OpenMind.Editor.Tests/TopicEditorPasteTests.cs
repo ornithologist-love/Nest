@@ -94,6 +94,47 @@ public sealed class TopicEditorPasteTests
         }, CancellationToken.None);
     }
 
+    // Anchor: OpenMind/manual.md#外部引用
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public Task PastePathIntoBlankTitleCreatesOneUndoableReference(bool outline, bool quoted) =>
+        EditorTestApplication.Session.Dispatch(async () =>
+        {
+            using var directory = new TemporaryDirectory();
+            var model = new MainWindowViewModel(null!, null!, directory.Info.FullName);
+            var node = model.AddChild(model.Root, "");
+            var owner = CreateEditor(model, outline);
+            var window = new Window { Width = 1000, Height = 680, Content = owner };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                var input = Assert.Single(owner.GetVisualDescendants().OfType<MindMapTextBox>(),
+                    box => ReferenceEquals(box.DataContext, node) && !box.AcceptsReturn);
+                Assert.True(input.Focus());
+                var path = Path.Join(directory.Info.FullName, "VSM 检查工具.OMIND");
+                await window.Clipboard!.SetTextAsync(quoted ? $"\"{path}\"" : path);
+                window.KeyPressQwerty(PhysicalKey.V, RawInputModifiers.Control);
+                window.KeyReleaseQwerty(PhysicalKey.V, RawInputModifiers.Control);
+                await WaitForAsync(() => node.Title == "VSM 检查工具");
+                Assert.Equal(path, Assert.Single(node.References).Target);
+                Assert.Equal("VSM 检查工具", input.Text);
+                model.Undo();
+                Assert.Empty(node.Title);
+                Assert.True(node.References.IsDefaultOrEmpty);
+                model.Redo();
+                Assert.Equal(path, Assert.Single(node.References).Target);
+                return true;
+            }
+            finally
+            {
+                await model.FlushAutomaticSavesAsync();
+                await window.Clipboard!.ClearAsync();
+                window.Close();
+            }
+        }, CancellationToken.None);
+
     private static Control CreateEditor(MainWindowViewModel model, bool outline)
     {
         Binding Bind(string property, BindingMode mode = BindingMode.OneWay) => new(property) { Source = model, Mode = mode };

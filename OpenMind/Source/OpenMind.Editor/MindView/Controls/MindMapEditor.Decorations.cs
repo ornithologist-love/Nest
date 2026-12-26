@@ -5,13 +5,17 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Interactivity;
 
 namespace OpenMind.MindView.Controls;
 
 public partial class MindMapEditor
 {
     private readonly Dictionary<MindMapNode, Button> _branchToggles = [];
-    private readonly Dictionary<int, Border> _boundaries = [];
+    private readonly Dictionary<int, BoundaryControls> _boundaries = [];
+    private sealed record BoundaryControls(Border Frame, BoundaryHeader Header, TextBlock Label);
+    private sealed class BoundaryHeader : Border;
+    private (int Id, MindMapTextBox Input, IMindMapEditorController Owner)? _boundaryEdit;
     private readonly StackPanel _selectionActions = new()
     {
         Orientation = Orientation.Horizontal,
@@ -47,7 +51,7 @@ public partial class MindMapEditor
         _deleteSelection.Click += (_, _) =>
         {
             Commands.DeleteSelected();
-            FocusFrame(Commands.SelectedNodes.FirstOrDefault());
+            FocusFrame(Commands.SelectedNodes.FirstOrDefault(), reveal: false);
         };
     }
 
@@ -98,7 +102,7 @@ public partial class MindMapEditor
             BranchDirection.Up => VerticalAlignment.Bottom,
             _ => VerticalAlignment.Center
         };
-        return bounds.Union(new Rect(center.X - 7, center.Y - 7, 14, 14));
+        return BoundaryGeometry.WithToggle(bounds, center);
     }
 
     private Button CreateBranchToggle(MindMapNode node)
@@ -177,7 +181,7 @@ public partial class MindMapEditor
     private void RebuildBranch(MindMapNode node)
     {
         _foldAnchor = (node, DisplayBounds(node).Center);
-        Rebuild();
+        Rebuild(atomic: _mapOrigin != null);
     }
 
     private IBrush AccentTint(double opacity) => GetSelectionBrush() is ISolidColorBrush brush
@@ -187,6 +191,7 @@ public partial class MindMapEditor
     private void UpdateDecorations()
     {
         var boundsByGroup = new Dictionary<int, (Rect Bounds, TopicInk? Ink)>();
+        var comments = new Dictionary<int, string>();
         var styles = new Dictionary<int, OpenMind.Formats.XMind.BoundaryVisual>();
         Rect IncludeDescendants(MindMapNode node, Rect rect)
         {
@@ -207,7 +212,8 @@ public partial class MindMapEditor
             var id = node.Layout.BoundaryId;
             if (id == 0) continue;
             if (node.Layout.Style.Visual?.Boundary is { } style) styles[id] = style;
-            if (node.Layout.Floating || node.Layout.Style.Visual?.Boundary != null)
+            if (!string.IsNullOrWhiteSpace(node.Layout.BoundaryComment)) comments.TryAdd(id, node.Layout.BoundaryComment);
+            if (BoundaryGeometry.IncludesDescendants(node))
             {
                 bounds = IncludeDescendants(node, bounds);
             }
@@ -219,16 +225,18 @@ public partial class MindMapEditor
 
         foreach (var stale in _boundaries.Keys.Where(id => !boundsByGroup.ContainsKey(id)).ToArray())
         {
-            _canvas.Children.Remove(_boundaries[stale]);
+            if (_boundaryEdit?.Id == stale) EndBoundaryEdit(commit: false);
+            _canvas.Children.Remove(_boundaries[stale].Frame);
+            _canvas.Children.Remove(_boundaries[stale].Header);
             _boundaries.Remove(stale);
         }
         foreach (var (id, (rect, ink)) in boundsByGroup)
         {
             var group = ink ?? PaletteColors.Center(Design.Palette);
-            if (!_boundaries.TryGetValue(id, out var frame))
+            if (!_boundaries.TryGetValue(id, out var controls))
             {
                 styles.TryGetValue(id, out var custom);
-                frame = new TopicFrame
+                var frame = new TopicFrame
                 {
                     CornerRadius = new CornerRadius(10),
                     BorderThickness = new Thickness(custom == null ? 1.25 : 0),
@@ -237,16 +245,92 @@ public partial class MindMapEditor
                     IsHitTestVisible = false,
                     ZIndex = -1
                 };
-                ((TopicFrame)frame).SetContent();
-                _boundaries.Add(id, frame);
+                frame.SetContent();
+                var label = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                var header = new BoundaryHeader { Child = label, Padding = new Thickness(7, 0),
+                    Background = Brushes.Transparent, ZIndex = 2 };
+                header.PointerPressed += (_, e) =>
+                {
+                    if (e.ClickCount != 2 || !e.GetCurrentPoint(header).Properties.IsLeftButtonPressed || Commands.IsPreview) return;
+                    e.Handled = true;
+                    BeginBoundaryEdit(id);
+                };
+                controls = new BoundaryControls(frame, header, label);
+                _boundaries.Add(id, controls);
                 _canvas.Children.Add(frame);
+                _canvas.Children.Add(header);
             }
-            frame.BorderBrush = group.Edge;
-            frame.Background = styles.TryGetValue(id, out var boundary) && MindMapColors.Brush(boundary.Fill) is { } fill
+            controls.Frame.BorderBrush = group.Edge;
+            controls.Frame.Background = styles.TryGetValue(id, out var boundary) && MindMapColors.Brush(boundary.Fill) is { } fill
                 ? fill : group.Boundary;
-            PlaceRectangle(frame, rect.Inflate(new Thickness(10, 10)));
+            var frameBounds = BoundaryGeometry.Frame(rect);
+            var headerBounds = BoundaryGeometry.Header(frameBounds);
+            PlaceRectangle(controls.Frame, frameBounds);
+            PlaceRectangle(controls.Header, headerBounds);
+            var comment = comments.GetValueOrDefault(id);
+            controls.Header.IsHitTestVisible = !Commands.IsPreview;
+            controls.Header.Cursor = Commands.IsPreview ? Cursor.Default : new Cursor(StandardCursorType.Ibeam);
+            controls.Label.Text = comment ?? (Commands.IsPreview ? null : "添加注释…");
+            controls.Label.Foreground = comment == null ? GetSecondaryTextBrush() : GetPrimaryTextBrush();
+            ToolTip.SetTip(controls.Header, comment ?? (Commands.IsPreview ? null : "双击编辑外框注释"));
+            if (_boundaryEdit is { } edit && edit.Id == id) PlaceRectangle(edit.Input, headerBounds);
         }
         UpdateBoundaryAction();
+    }
+
+    private void BeginBoundaryEdit(int id)
+    {
+        if (Commands.IsPreview || _boundaryEdit?.Id == id || !_boundaries.TryGetValue(id, out var controls)) return;
+        EndBoundaryEdit(commit: true);
+        var input = new MindMapTextBox
+        {
+            Text = _nodeFrames.Keys.FirstOrDefault(n => n.Layout.BoundaryId == id
+                && !string.IsNullOrWhiteSpace(n.Layout.BoundaryComment))?.Layout.BoundaryComment,
+            FontSize = 13, Padding = new Thickness(6, 0), MinWidth = 0, MinHeight = 0,
+            VerticalContentAlignment = VerticalAlignment.Center, ZIndex = 4
+        };
+        global::Avalonia.Automation.AutomationProperties.SetName(input, "外框注释");
+        _boundaryEdit = (id, input, Commands);
+        input.LostFocus += (_, _) =>
+        {
+            if (_boundaryEdit?.Input == input) EndBoundaryEdit(commit: true);
+        };
+        input.EditorKeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Enter or Key.Escape)) return;
+            e.Handled = true;
+            EndBoundaryEdit(commit: e.Key == Key.Enter);
+            Focus();
+        };
+        _canvas.Children.Add(input);
+        PlaceRectangle(input, new Rect(Canvas.GetLeft(controls.Header), Canvas.GetTop(controls.Header),
+            controls.Header.Width, controls.Header.Height));
+        input.ApplyTemplate();
+        input.Focus();
+        input.SelectAll();
+    }
+
+    internal bool IsEditingBoundary(object? source) => _boundaryEdit is { } edit && ReferenceEquals(edit.Input, source);
+
+    internal void CommitBoundaryEdit() => EndBoundaryEdit(commit: true);
+
+    private void EndBoundaryEdit(bool commit)
+    {
+        if (_boundaryEdit is not { } edit) return;
+        _boundaryEdit = null;
+        _canvas.Children.Remove(edit.Input);
+        if (commit) edit.Owner.SetBoundaryComment(edit.Id, edit.Input.Text);
+    }
+
+    private Rect IncludeBoundaryFrames(Rect area)
+    {
+        foreach (var controls in _boundaries.Values)
+        {
+            var frame = controls.Frame;
+            area = area.Union(new Rect(Canvas.GetLeft(frame), Canvas.GetTop(frame), frame.Width, frame.Height));
+        }
+        return area;
     }
 
     private static void PlaceRectangle(Control control, Rect bounds)

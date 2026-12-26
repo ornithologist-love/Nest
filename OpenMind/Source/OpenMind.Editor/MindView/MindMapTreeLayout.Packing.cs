@@ -15,6 +15,9 @@ public static partial class MindMapTreeLayout
         internal Placement Preferred { get; } = preferred;
         internal Rect Frame { get; } = new(preferred.Bounds.Size);
         internal Rect Bounds { get; set; } = new(preferred.Bounds.Size);
+        internal Rect? OwnBoundaryMember { get; set; }
+        internal Rect AttachedBounds { get; set; } = new(preferred.Bounds.Size);
+        internal Dictionary<int, Rect> Boundaries { get; } = [];
         internal Vector Offset { get; set; }
         internal List<Subtree> Children { get; } = [];
     }
@@ -22,11 +25,13 @@ public static partial class MindMapTreeLayout
     // 先算出原本要放的位置，再从叶子向上按实际子树包围盒留位，最后一次性写出坐标。
     // 避让是派生布局，不写回独立主题的手动位置；改文字、折叠或再拖动时可以重新计算。
     private static Dictionary<MindMapNode, Placement> PackSubtrees(MindMapNode root,
-        Dictionary<MindMapNode, Placement> preferred, double gap)
+        Dictionary<MindMapNode, Placement> preferred, double gap, out Rect bounds)
     {
         var align = root.Layout.Style.Visual?.AlignLevels == true;
         var tree = Build(root);
-        Write(tree, tree.Preferred.Bounds.Position - default(Point));
+        var origin = tree.Preferred.Bounds.Position - default(Point);
+        bounds = tree.Bounds.Translate(origin);
+        Write(tree, origin);
         return preferred;
 
         Subtree Build(MindMapNode node)
@@ -34,20 +39,39 @@ public static partial class MindMapTreeLayout
             var tree = new Subtree(node, preferred[node]);
             var spacing = node != root && align ? Math.Min(gap, 12) : gap;
             var children = node.VisibleChildren.Select(Build).ToArray();
+            if (node.Layout.BoundaryId != 0)
+            {
+                var member = tree.Frame;
+                if (node.HasBranches)
+                {
+                    var flow = children.FirstOrDefault(child => !child.Node.Layout.Floating)?.Preferred.Direction
+                        ?? tree.Preferred.Direction;
+                    member = BoundaryGeometry.WithToggle(member, flow.Anchor(member, BranchGeometry.ToggleDistance));
+                }
+                tree.OwnBoundaryMember = member;
+            }
+
             foreach (var group in children.Where(child => !child.Node.Layout.Floating)
                          .GroupBy(child => child.Preferred.Direction).OrderBy(group => group.Key.IsVertical()))
                 PackDirection(tree, group.Key, group, spacing);
 
+            if (tree.OwnBoundaryMember is { } own)
+            {
+                if (BoundaryGeometry.IncludesDescendants(node)) own = own.Union(tree.AttachedBounds);
+                IncludeBoundary(tree, node.Layout.BoundaryId, own);
+            }
+
             if (children.Any(child => child.Node.Layout.Floating))
             {
-                var occupied = new List<Rect>();
-                CollectFrames(tree, default, occupied);
+                var frames = new List<Rect>();
+                CollectNodeFrames(tree, default, frames);
                 foreach (var child in children.Where(child => child.Node.Layout.Floating))
                 {
                     var wanted = child.Preferred.Bounds.Position - tree.Preferred.Bounds.Position;
+                    var occupied = frames.Concat(tree.Boundaries.Values.Select(BoundaryGeometry.Frame));
                     child.Offset = AvoidFloatingCollisions(child.Bounds, wanted, occupied, spacing);
                     Add(tree, child);
-                    CollectFrames(child, child.Offset, occupied);
+                    CollectNodeFrames(child, child.Offset, frames);
                 }
             }
             return tree;
@@ -96,6 +120,9 @@ public static partial class MindMapTreeLayout
         {
             var (child, wanted) = items[i];
             var depth = Math.Max(Project(wanted), FarEdge(parent.Frame) + BranchGeometry.ToggleDistance * 2 - NearEdge(child.Bounds));
+            if (parent.OwnBoundaryMember is { } own && !BoundaryGeometry.IncludesDescendants(parent.Node)
+                && !child.Boundaries.ContainsKey(parent.Node.Layout.BoundaryId))
+                depth = Math.Max(depth, FarEdge(BoundaryGeometry.Frame(own)) + gap - NearEdge(child.Bounds));
             var cross = centers[i] - (CrossStart(child.Bounds) + CrossEnd(child.Bounds)) / 2;
             var across = crossAxis * (cross + crossShift);
             var box = child.Bounds.Translate(across);
@@ -112,15 +139,27 @@ public static partial class MindMapTreeLayout
     {
         parent.Children.Add(child);
         parent.Bounds = parent.Bounds.Union(child.Bounds.Translate(child.Offset));
+        if (!child.Node.Layout.Floating)
+            parent.AttachedBounds = parent.AttachedBounds.Union(child.AttachedBounds.Translate(child.Offset));
+        foreach (var (id, bounds) in child.Boundaries)
+            IncludeBoundary(parent, id, bounds.Translate(child.Offset));
     }
 
-    private static void CollectFrames(Subtree tree, Vector offset, List<Rect> frames)
+    // Keep the raw member union separate so padding and the header are applied only once.
+    private static void IncludeBoundary(Subtree tree, int id, Rect member)
+    {
+        var bounds = tree.Boundaries.TryGetValue(id, out var previous) ? previous.Union(member) : member;
+        tree.Boundaries[id] = bounds;
+        tree.Bounds = tree.Bounds.Union(BoundaryGeometry.Frame(bounds));
+    }
+
+    private static void CollectNodeFrames(Subtree tree, Vector offset, List<Rect> frames)
     {
         frames.Add(tree.Frame.Translate(offset));
-        foreach (var child in tree.Children) CollectFrames(child, offset + child.Offset, frames);
+        foreach (var child in tree.Children) CollectNodeFrames(child, offset + child.Offset, frames);
     }
 
-    private static Vector AvoidFloatingCollisions(Rect bounds, Vector wanted, List<Rect> occupied, double gap)
+    private static Vector AvoidFloatingCollisions(Rect bounds, Vector wanted, IEnumerable<Rect> occupied, double gap)
     {
         var box = bounds.Translate(wanted);
         if (!occupied.Any(rect => rect.Inflate(gap).Intersects(box))) return wanted;

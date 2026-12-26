@@ -15,12 +15,12 @@ public static partial class MindMapDocumentCodec
         string Title, string? Note, string? AccentColor, TopicLayout Layout, PackageTopic[]? Children);
 
     // 在编辑线程获取不可变快照。打包时不再读取仍可编辑的节点集合。
-    private static (PackageDocument Document, Dictionary<string, PictureAsset> Images) CapturePackage(MindMapNode root)
+    private static (PackageDocument Document, Dictionary<string, PictureAsset> Images) CapturePackage(MindMapNode root, string? document = null)
     {
         var images = new Dictionary<string, PictureAsset>(StringComparer.Ordinal);
         PackageTopic Capture(MindMapNode node)
         {
-            var layout = node.Layout;
+            var layout = document == null ? node.Layout : TopicReference.AtDocument(node.Layout, document, saving: true);
             if (!layout.IsValid) throw new InvalidDataException("节点样式无效，无法保存脑图。");
             if (layout.Style.Picture != null)
             {
@@ -47,13 +47,13 @@ public static partial class MindMapDocumentCodec
 
     public static Task SavePackageAsync(string filePath, MindMapNode root)
     {
-        var write = CapturePackageWriter(root);
+        var write = CapturePackageWriter(root, filePath);
         return Task.Run(() => DocumentFileStore.Save(filePath, null, write));
     }
 
-    internal static Action<Stream> CapturePackageWriter(MindMapNode root)
+    internal static Action<Stream> CapturePackageWriter(MindMapNode root, string? filePath = null)
     {
-        var (document, images) = CapturePackage(root);
+        var (document, images) = CapturePackage(root, filePath);
         return output => WritePackage(output, document, images);
     }
 
@@ -76,7 +76,9 @@ public static partial class MindMapDocumentCodec
         }
     }
 
-    public static MindMapNode FromPackage(Stream stream)
+    public static MindMapNode FromPackage(Stream stream) => FromPackage(stream, null);
+
+    internal static MindMapNode FromPackage(Stream stream, string? documentPath)
     {
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         var document = ReadPackageDocument(archive);
@@ -86,7 +88,7 @@ public static partial class MindMapDocumentCodec
         {
             if (topic?.Title is null || !topic.Layout.IsValid)
                 throw new InvalidDataException("脑图节点数据损坏。");
-            var layout = topic.Layout;
+            var layout = documentPath == null ? topic.Layout : TopicReference.AtDocument(topic.Layout, documentPath, saving: false);
             if (layout.Style.Picture is { } path)
             {
                 if (!images.TryGetValue(path, out var image))

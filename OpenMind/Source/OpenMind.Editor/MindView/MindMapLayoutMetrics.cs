@@ -105,6 +105,7 @@ public static class MindMapLayoutMetrics
 
         if (style.Emoji is not null) contentWidth += 24;
         if (style.Badge is not null) contentWidth += Math.Min(72, EstimateMaxLineWidth(style.Badge, 11)) + 20;
+        if (!node.References.IsDefaultOrEmpty) contentWidth += Math.Min(node.References.Length, 3) * 20 + 16;
         if (style.Picture is not null)
         {
             contentWidth = Math.Max(contentWidth, 160);

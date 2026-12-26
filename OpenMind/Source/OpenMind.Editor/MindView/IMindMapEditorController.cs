@@ -18,6 +18,7 @@ public interface IMindMapEditorController
     Task CopySelectedAsync();
     Task CutSelectedAsync();
     Task PasteTopicsAsync();
+    internal bool TryPasteTopicReference(MindMapNode node, string text) => false;
     internal void PastePicture(MindMapNode node, PictureAsset picture)
     {
         if (SelectedNodes.Count == 1 && SelectedNodes.Contains(node))
@@ -38,6 +39,7 @@ public interface IMindMapEditorController
     void ShowMessage(string message);
     string BoundaryCommandText { get; }
     void ToggleBoundary();
+    void SetBoundaryComment(int id, string? comment) { }
     bool CanResetPosition { get; }
     void ResetPosition();
     void MoveOnCanvas(MindMapNode node, double deltaX, double deltaY);

@@ -68,7 +68,7 @@ public partial class MindMapEditor
                 if (!IsRootNode(node) && node.Children.Count == 0 && node.Note.Length == 0
                     && node.Layout.Style is { Picture: null, Emoji: null, Badge: null })
                 {
-                    FocusNode(Commands.DeleteNode(node));
+                    FocusNode(Commands.DeleteNode(node), reveal: false);
                     e.Handled = true;
                 }
                 return;
@@ -134,7 +134,7 @@ public partial class MindMapEditor
         {
             case MindMapKeyboardAction.DeleteSelected:
                 Commands.DeleteSelected();
-                FocusFrame(Commands.SelectedNodes.FirstOrDefault());
+                FocusFrame(Commands.SelectedNodes.FirstOrDefault(), reveal: false);
                 e.Handled = true;
                 return;
 
@@ -731,6 +731,8 @@ public partial class MindMapEditor
         var area = bounds;
         foreach (var node in _nodeFrames.Keys) area = area.Union(DisplayBounds(node));
 
+        area = IncludeBoundaryFrames(area);
+
         // 取景时避开上下悬浮工具条，并给节点外框留白。
         const double dockInset = 72;
         if ((root.Layout.Style.Visual != null || root.Children.Any(n => n.Layout.Floating)) && viewport.Width > 80 && viewport.Height > 2 * dockInset)
@@ -809,7 +811,7 @@ public partial class MindMapEditor
 
         for (var current = visual; current is not null; current = current.GetVisualParent())
         {
-            if (current is TextBox or Button or ScrollBar or Thumb)
+            if (current is TextBox or Button or ScrollBar or Thumb or BoundaryHeader)
             {
                 return false;
             }

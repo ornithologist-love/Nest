@@ -276,7 +276,7 @@ public partial class MainWindowViewModel
         LoadedMindMapDocument document;
         if (format == MindMapFileFormat.OpenMind)
         {
-            var native = await Task.Run(() => DocumentFileStore.Read(filePath, MindMapDocumentCodec.FromPackage));
+            var native = await Task.Run(() => DocumentFileStore.Read(filePath, stream => MindMapDocumentCodec.FromPackage(stream, filePath)));
             version = native.Version;
             document = new(native.Content, MindMapDocumentCodec.ToMarkdown(native.Content, includeLayout: false));
         }
@@ -400,7 +400,7 @@ public partial class MainWindowViewModel
             }
             EndTyping();
             var revision = tab.EditVersion;
-            var writer = MindMapDocumentCodec.CapturePackageWriter(Root);
+            var writer = MindMapDocumentCodec.CapturePackageWriter(Root, targetPath);
             string savedVersion;
             try
             {
@@ -415,7 +415,7 @@ public partial class MainWindowViewModel
             }
             if (tab.IsPreview)
             {
-                var copy = await Task.Run(() => DocumentFileStore.Read(targetPath, MindMapDocumentCodec.FromPackage));
+                var copy = await Task.Run(() => DocumentFileStore.Read(targetPath, stream => MindMapDocumentCodec.FromPackage(stream, targetPath)));
                 OpenTab(copy.Content, "转为 OpenMind", path: targetPath, fileVersion: copy.Version);
                 await AddRecentFileAsync(targetPath);
                 await AddFileToFileListAsync(targetPath);

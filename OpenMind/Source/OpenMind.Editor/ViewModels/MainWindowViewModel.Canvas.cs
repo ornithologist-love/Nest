@@ -172,7 +172,7 @@ public partial class MainWindowViewModel
                 if (node.Layout.BoundaryId == selected)
                 {
                     var style = node.Layout.Style;
-                    node.Layout = node.Layout with { BoundaryId = 0,
+                    node.Layout = node.Layout with { BoundaryId = 0, BoundaryComment = null,
                         Style = style.Visual == null ? style : style with { Visual = style.Visual with { Boundary = null } } };
                 }
             RecordLayout("移除外框");
@@ -182,8 +182,23 @@ public partial class MainWindowViewModel
         var ids = _observedNodes.Select(n => n.Layout.BoundaryId).ToHashSet();
         var id = 1;
         while (ids.Contains(id)) id++;
-        foreach (var node in SelectedNodes) node.Layout = node.Layout with { BoundaryId = id };
+        foreach (var node in SelectedNodes) node.Layout = node.Layout with { BoundaryId = id, BoundaryComment = null };
         RecordLayout("添加外框");
+    }
+
+    public void SetBoundaryComment(int id, string? comment)
+    {
+        if (IsPreview || id <= 0) return;
+        var text = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        var changed = false;
+        // Each member carries the group text so partial copies and deleting members preserve it.
+        foreach (var node in _observedNodes)
+        {
+            if (node.Layout.BoundaryId != id || node.Layout.BoundaryComment == text) continue;
+            node.Layout = node.Layout with { BoundaryComment = text };
+            changed = true;
+        }
+        if (changed) RecordLayout("修改外框注释");
     }
 
     public void MoveOnCanvas(MindMapNode node, double deltaX, double deltaY)
