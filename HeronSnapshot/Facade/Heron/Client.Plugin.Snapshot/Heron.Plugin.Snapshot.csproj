@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <AssemblyName>Heron.Plugin.Snapshot</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
+    <Compile Include="../../../../DesktopTools/DesktopToolModule.cs" Link="DesktopToolModule.cs" />
+    <Compile Include="../../../App/Capture/CaptureOutputPath.cs" Link="CaptureOutputPath.cs" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../App/Assets/navigation.png" Link="navigation.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../App/Assets/HeronSnapshot.png" Link="icon.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

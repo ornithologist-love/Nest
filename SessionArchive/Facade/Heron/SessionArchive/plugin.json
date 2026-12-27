@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "heron.session-archive",
   "display_name": "会话归档",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "host_api": "4.3",
   "update_mode": "restart_required",
   "modules": [

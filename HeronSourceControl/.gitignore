@@ -1,0 +1,9 @@
+/target/
+**/obj/
+**/bin/
+*.user
+.vs/
+/artifacts/
+/dist/
+/.work/
+/ThirdParty/UAssetAPI/NativeAot/

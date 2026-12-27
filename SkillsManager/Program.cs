@@ -38,6 +38,7 @@ public sealed class App : Application
                         values.ThemeVariant == Avalonia.Platform.PlatformThemeVariant.Dark ? "dark" : "light"));
             }
             ApplyTheme(ThemeService.Current);
+            Heron.ClientFramework.Shell.ShellBranding.Configure(new Uri("avares://SkillsManager/Assets/SkillsManager.ico"));
             desktop.MainWindow = new MainWindow();
         }
         base.OnFrameworkInitializationCompleted();

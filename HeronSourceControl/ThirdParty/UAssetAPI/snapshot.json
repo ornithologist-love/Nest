@@ -1,0 +1,21 @@
+{
+  "upstream": "https://github.com/atenfyr/UAssetAPI",
+  "tag": "v1.1.0",
+  "commit": "73530811a9d91ffa8959a1a4cb74cc3b9c5c6bed",
+  "target_framework": "net8.0",
+  "origin": "Built from pinned upstream source with .NET SDK 8.0.300; Nullable=disable to preserve upstream warnings",
+  "files": [
+    {
+      "name": "UAssetAPI.dll",
+      "sha256": "1ff425643f7e838b3278a11ceea6dff3014f69dd6b4df3e0b8985c0190119040"
+    },
+    {
+      "name": "Newtonsoft.Json.dll",
+      "sha256": "22c649f75fce5be7c7ccda8880473b634ef69ecf33f5d1ab8ad892caf47d5a07"
+    },
+    {
+      "name": "ZstdSharp.dll",
+      "sha256": "5d597fb07c93f99bcbbcf1265bfc60de1f1f8fc070a3acc36f0371a86c326b16"
+    }
+  ]
+}

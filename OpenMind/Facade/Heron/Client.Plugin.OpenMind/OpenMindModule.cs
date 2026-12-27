@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using Heron.ClientFramework.Abstractions;
 using Heron.ClientFramework.Shell;
@@ -89,8 +88,10 @@ public sealed class OpenMindModule : IClientPluginModule
             WindowStartupLocation = WindowStartupLocation.CenterScreen, TitleContent = workspace.Header,
             PageContent = workspace, ShowThemeButton = false
         };
-        using var icon = AssetLoader.Open(new Uri("avares://OpenMind.Editor/Assets/OpenMind.ico"));
-        window.TitleIcon = new Bitmap(icon);
+        using var icon = File.OpenRead(Path.Combine(Path.GetDirectoryName(typeof(OpenMindModule).Assembly.Location)!, "icon.png"));
+        var logo = new Bitmap(icon);
+        window.Icon = new WindowIcon(logo);
+        window.TitleIcon = logo;
         workspace.InitializeSession(DataDirectory, ShowEditorWindow, window.Close, rememberWorkspace: false);
         window.SizeChanged += (_, _) => workspace.Header.MaxWidth = Math.Max(260, window.ClientSize.Width - 190);
         window.AddHandler(InputElement.KeyDownEvent, workspace.RouteStandaloneHeaderKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -110,7 +111,11 @@ public sealed class OpenMindModule : IClientPluginModule
             }
             finally { confirming = false; }
         };
-        window.Closed += (_, _) => _windows.Remove(window);
+        window.Closed += (_, _) =>
+        {
+            _windows.Remove(window);
+            logo.Dispose();
+        };
         _windows.Add(window, workspace);
         window.Show();
     }

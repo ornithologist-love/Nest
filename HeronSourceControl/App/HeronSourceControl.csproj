@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeIdentifiers Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-x64</RuntimeIdentifiers>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+    <AssemblyName>HeronSourceControl</AssemblyName>
+    <Product>HeronSourceControl</Product>
+    <RootNamespace>GitDeck.Desktop</RootNamespace>
+    <Version>0.1.5</Version>
+    <ApplicationIcon>Assets/HeronSourceControl.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CoreProfile Condition="'$(Configuration)' == 'Release'">release</CoreProfile>
+    <CoreProfile Condition="'$(CoreProfile)' == ''">debug</CoreProfile>
+    <CargoProfile Condition="'$(CoreProfile)' == 'release'">release</CargoProfile>
+    <CargoProfile Condition="'$(CoreProfile)' == 'debug'">dev</CargoProfile>
+    <CoreOutput>../target/$(CoreProfile)</CoreOutput>
+    <CoreLibrary Condition="$([MSBuild]::IsOSPlatform('Windows'))">gitdeck_core.dll</CoreLibrary>
+    <CoreLibrary Condition="$([MSBuild]::IsOSPlatform('OSX'))">libgitdeck_core.dylib</CoreLibrary>
+    <CoreLibrary Condition="$([MSBuild]::IsOSPlatform('Linux'))">libgitdeck_core.so</CoreLibrary>
+    <Bindgen>../target/tools/bin/uniffi-bindgen-cs</Bindgen>
+    <Bindgen Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(Bindgen).exe</Bindgen>
+    <CargoExecutable Condition="'$(CargoExecutable)' == '' and '$(HeronSyntaxCargo)' != ''">$(HeronSyntaxCargo)</CargoExecutable>
+    <CargoExecutable Condition="'$(CargoExecutable)' == ''">cargo</CargoExecutable>
+    <HeronBuildNativeSyntax Condition="'$(HeronBuildNativeSyntax)' == ''">true</HeronBuildNativeSyntax>
+  </PropertyGroup>
+  <Import Project="$(HeronSourceRoot)/Source/Syntax.Native/Build.targets" />
+
+  <ItemGroup>
+    <ProjectReference Include="../P4/HeronSourceControl.P4.csproj"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;RuntimeFrameworkVersion" />
+    <PackageReference Include="FluentIcons.Avalonia" />
+    <EmbeddedResource Include="I18n/Localizable.xcstrings" LogicalName="Localizable.xcstrings" />
+    <EmbeddedResource Include="Assets/FileIcons/*.png;Assets/FileIcons/icons.tsv" LogicalName="FileIcons.%(Filename)%(Extension)" />
+    <Content Include="Assets/FileIcons/LICENSE.*.txt" Link="licenses/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <AvaloniaResource Include="Assets/HeronSourceControl.ico;Assets/HeronSourceControl.png" />
+    <None Update="Assets/Fonts/ClientUi/*.ttf;Assets/Fonts/ClientUi/*-OFL.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <CoreSource Include="../Core/src/**/*.rs;../Core/Cargo.toml;../Core/uniffi.toml;../Cargo.toml;../Cargo.lock" />
+    <Compile Include="$(CoreOutput)/bindings/gitdeck_core.cs" Link="Generated/gitdeck_core.cs" />
+    <None Include="$(CoreOutput)/$(CoreLibrary)" Link="$(CoreLibrary)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="BuildGitDeckCore" BeforeTargets="PrepareForBuild"
+          Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(CoreSource)"
+          Outputs="$(CoreOutput)/$(CoreLibrary);$(CoreOutput)/bindings/gitdeck_core.cs">
+    <Error Condition="'$(CoreLibrary)' == ''" Text="Build GitDeck on Windows, Linux or macOS." />
+    <Exec Command="&quot;$(CargoExecutable)&quot; build --locked --manifest-path ../Cargo.toml -p gitdeck-core --profile $(CargoProfile)" />
+    <Exec Condition="!Exists('$(Bindgen)')" Command="&quot;$(CargoExecutable)&quot; install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.11.1+v0.31.0 uniffi-bindgen-cs --root ../target/tools --locked" />
+    <MakeDir Directories="$(CoreOutput)/bindings" />
+    <Exec Command="&quot;$(Bindgen)&quot; --library &quot;$(CoreOutput)/$(CoreLibrary)&quot; --no-format --config ../Core/uniffi.toml --out-dir &quot;$(CoreOutput)/bindings&quot;" />
+  </Target>
+</Project>

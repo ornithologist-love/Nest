@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Heron'))</HeronSourceRoot>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>13.0</LangVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>HeronUAssetDiff</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HeronSourceControl" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Desktop/Heron.ClientFramework.Desktop.csproj"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <AvaloniaResource Include="Assets/P4V/p4v_*.png" />
+    <Content Include="../ThirdParty/UAssetAPI/LICENSE.*;../ThirdParty/UAssetAPI/NOTICE.UAssetAPI.md;Assets/LICENSE.DiffPlex.txt"
+             Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="../AssetCore/HeronUAssetDiff.Core.csproj" />
+    <ProjectReference Include="../P4.Core/SourceControl.P4.Core.csproj"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;RuntimeFrameworkVersion" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" />
+    <PackageReference Include="DiffPlex" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Semi.Avalonia" />
+    <PackageReference Include="Semi.Avalonia.DataGrid" />
+  </ItemGroup>
+</Project>

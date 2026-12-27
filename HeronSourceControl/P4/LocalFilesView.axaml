@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:HeronUAssetDiff"
+             x:Class="HeronUAssetDiff.LocalFilesView"
+             x:CompileBindings="True">
+  <UserControl.Styles>
+    <Style Selector="ListBox.folders ListBoxItem">
+      <Setter Property="Padding" Value="2,1" />
+      <Setter Property="MinHeight" Value="29" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Folder}" x:DataType="local:WorkspaceFolderRow" />
+    </Style>
+    <Style Selector="ListBox.folders ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem">
+      <Setter Property="Padding" Value="9,3" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Description}" x:DataType="local:LocalFileRow" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+    </Style>
+    <Style Selector="TextBlock.synced"><Setter Property="Foreground" Value="{DynamicResource FgMetaBrush}" /></Style>
+    <Style Selector="TextBlock.behind"><Setter Property="Foreground" Value="{DynamicResource TextWarningBrush}" /></Style>
+    <Style Selector="TextBlock.open"><Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" /></Style>
+    <Style Selector="TextBlock.blocked"><Setter Property="Foreground" Value="{DynamicResource TextDangerBrush}" /></Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,5,10,6" RowSpacing="5">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,1.1*,Auto,Auto" ColumnSpacing="5" x:Name="Navigation">
+      <StackPanel Orientation="Horizontal" Spacing="3">
+        <Button x:Name="TreeButton" Classes="contentButton buttonQuiet buttonSmall" Content="目录"
+                ToolTip.Tip="显示或隐藏工作区目录" Click="OnToggleTree" />
+        <Button x:Name="BackButton" Classes="contentButton buttonQuiet buttonSmall" Content="←"
+                ToolTip.Tip="后退 (Alt+←)" AutomationProperties.Name="后退" Click="OnTravel" />
+        <Button x:Name="ForwardButton" Classes="contentButton buttonQuiet buttonSmall" Content="→"
+                ToolTip.Tip="前进 (Alt+→)" AutomationProperties.Name="前进" Click="OnTravel" />
+        <Button x:Name="BookmarkButton" Classes="contentButton buttonQuiet buttonSmall" Content="书签"
+                ToolTip.Tip="当前工作区的文件和目录书签 (Ctrl+B)" Click="OnBookmarks" />
+        <Button x:Name="RootButton" Classes="contentButton buttonQuiet buttonSmall" Content="根目录" Click="OnRoot" />
+      </StackPanel>
+      <Button x:Name="UpButton" Grid.Column="1" Classes="contentButton buttonQuiet buttonSmall" Content="上一级"
+              ToolTip.Tip="上一级目录 (Alt+↑)" Click="OnUp" />
+      <TextBox x:Name="Location" Grid.Column="2" KeyDown="OnLocationKey"
+               AutomationProperties.Name="工作区路径" ToolTip.Tip="粘贴本地路径或 //Depot/文件#版本号，按 Enter 定位 (Ctrl+L)" />
+      <ComboBox x:Name="Filter" Grid.Column="3" MinWidth="112" SelectedIndex="0" AutomationProperties.Name="文件状态筛选">
+        <ComboBoxItem Content="全部状态"/>
+        <ComboBoxItem Content="待拉新"/>
+        <ComboBoxItem Content="我已签出"/>
+        <ComboBoxItem Content="他人签出"/>
+        <ComboBoxItem Content="仅在本地"/>
+        <ComboBoxItem Content="未签出修改"/>
+        <ComboBoxItem Content="待解决"/>
+      </ComboBox>
+      <TextBox x:Name="Search" Grid.Column="4" PlaceholderText="搜索此目录及子目录的本地文件，回车查找"
+               KeyDown="OnSearchKey" AutomationProperties.Name="搜索本地文件" />
+      <Button x:Name="SearchButton" Grid.Column="5" Classes="contentButton buttonSecondary buttonSmall"
+              Content="搜索" Click="OnSearch" />
+      <Button x:Name="ViewButton" Grid.Column="6" Classes="contentButton buttonSecondary buttonSmall"
+              Content="缩略图" Click="OnToggleThumbnails" ToolTip.Tip="切换列表或大缩略图" />
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+      <WrapPanel x:Name="Commands" ItemSpacing="5" LineSpacing="4" VerticalAlignment="Center">
+        <Button x:Name="SyncButton" Classes="contentButton buttonPrimary buttonSmall" Content="拉新…"
+                ToolTip.Tip="预览并获取最新版本 (Ctrl+Shift+G)" Click="OnSync" />
+        <Button x:Name="CheckoutButton" Classes="contentButton buttonSecondary buttonSmall" Content="签出"
+                ToolTip.Tip="签出到右侧选定的 CL (Ctrl+E)" Click="OnCheckout" />
+        <Button x:Name="OccupancyButton" Classes="contentButton buttonQuiet buttonSmall" Content="签出人 / 锁"
+                Click="OnOccupancy" ToolTip.Tip="查看当前签出人、工作区、待提交单和锁" IsVisible="False" />
+        <Button x:Name="AddButton" Classes="contentButton buttonSecondary buttonSmall" Content="添加"
+                ToolTip.Tip="把新文件加入选定的待提交列表" Click="OnAdd" />
+        <Button x:Name="ReconcileButton" Classes="contentButton buttonQuiet buttonSmall" Content="离线改动…"
+                ToolTip.Tip="扫描所选范围的新增、未签出修改、缺失和改名，勾选后加入待提交列表" Click="OnReconcile" />
+        <Button x:Name="RepairButton" Classes="contentButton buttonQuiet buttonSmall" Content="补回缺失…"
+                ToolTip.Tip="找回磁盘上丢失的已同步文件，保留本地新增和修改" Click="OnRepair" />
+        <Button x:Name="RevertButton" Classes="contentButton buttonQuiet buttonSmall" Content="还原…"
+                ToolTip.Tip="还原所选已打开文件 (Ctrl+R)" Click="OnRevert" />
+        <Button x:Name="HistoryButton" Classes="contentButton buttonQuiet buttonSmall" Content="历史 / 取旧版"
+                ToolTip.Tip="查看谁改了什么，可选择一个版本拉到本地 (Ctrl+T)" Click="OnHistory" />
+        <Button x:Name="CompareButton" Classes="contentButton buttonQuiet buttonSmall" Content="对比"
+                ToolTip.Tip="本地文件与已同步版本对比 (Ctrl+D)" Click="OnCompare" />
+        <Button x:Name="ResolveButton" Classes="contentButton buttonPrimary buttonSmall" Content="解决冲突…"
+                ToolTip.Tip="自动合并无冲突的更改，或选择保留哪一份" Click="OnResolve" />
+      </WrapPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <TextBlock Text="签出到" Classes="textMeta" VerticalAlignment="Center" />
+        <ComboBox x:Name="Target" MinWidth="112" MaxWidth="196" AutomationProperties.Name="签出或添加到 CL">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="local:LocalChangeChoice">
+              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" MaxWidth="260" ToolTip.Tip="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button x:Name="SubmitButton" Classes="contentButton buttonSecondary buttonSmall" Content="打开提交页…"
+                ToolTip.Tip="核对勾选范围，再打开项目提交页 (Ctrl+S)" Click="OnSubmit" />
+      </StackPanel>
+    </Grid>
+    <Grid x:Name="Browser" Grid.Row="2" Grid.RowSpan="2" ColumnDefinitions="222,5,*" RowDefinitions="Auto,*">
+      <Border Grid.RowSpan="2" x:Name="TreePanel" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,1,0">
+        <Grid RowDefinitions="Auto,*">
+          <Border Padding="10,6" Background="{DynamicResource BgSurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,0,1">
+            <TextBlock Classes="textMeta" Text="工作区目录" />
+          </Border>
+          <ListBox x:Name="Folders" Grid.Row="1" Classes="folders" Background="Transparent" BorderThickness="0"
+                   AutoScrollToSelectedItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   Tapped="OnFolderTapped" AutomationProperties.Name="工作区目录">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:WorkspaceFolderRow">
+                <Grid ColumnDefinitions="21,16,*" ColumnSpacing="3" Margin="{Binding Indent}"
+                      Background="Transparent" ToolTip.Tip="{Binding Folder}">
+                  <Button Classes="contentButton buttonQuiet buttonSmall" Padding="0" Width="21" MinWidth="0" MinHeight="22"
+                          IsEnabled="{Binding CanExpand}" Content="{Binding Arrow}" Focusable="False" Click="OnExpandFolder"
+                          AutomationProperties.Name="展开或收起子目录" />
+                  <Image Grid.Column="1" Source="{Binding Icon}" Width="16" Height="16" />
+                  <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+      <GridSplitter Grid.Column="1" Grid.RowSpan="2" x:Name="TreeSplitter" ResizeDirection="Columns"
+                    HorizontalAlignment="Stretch" Background="Transparent" />
+    <Border x:Name="FileHeader" Grid.Column="2" Padding="10,6,10,6" Background="{DynamicResource BgSurfaceSubtleBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1">
+      <Grid ColumnDefinitions="*,130,104,0.55*,94" ColumnSpacing="8">
+        <TextBlock Classes="textMeta" Text="文件" />
+        <TextBlock Classes="textMeta" Grid.Column="1" Text="状态" />
+        <TextBlock Classes="textMeta" Grid.Column="2" Text="本地 / 最新" />
+        <TextBlock Classes="textMeta" Grid.Column="3" Text="签出人 / 锁" />
+        <TextBlock Classes="textMeta" Grid.Column="4" Text="待提交 CL" />
+      </Grid>
+    </Border>
+    <ListBox Grid.Column="2" Grid.Row="1" x:Name="Files" Classes="files" Background="Transparent" BorderThickness="0"
+             SelectionMode="Multiple" AutoScrollToSelectedItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+             DoubleTapped="OnDoubleTapped" AutomationProperties.Name="工作区文件">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:LocalFileRow">
+          <Grid ColumnDefinitions="*,130,104,0.55*,94" ColumnSpacing="8" VerticalAlignment="Center"
+                ToolTip.Placement="Top" ToolTip.VerticalOffset="-4" ToolTip.Tip="{Binding Description}" Background="Transparent">
+            <Grid ColumnDefinitions="18,*" ColumnSpacing="6">
+              <Image Source="{Binding Icon}" Width="16" Height="16" />
+              <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="PrefixCharacterEllipsis" />
+            </Grid>
+            <TextBlock Grid.Column="1" Text="{Binding State}" Classes.behind="{Binding File.NeedsSync}"
+                       Classes.open="{Binding File.Open}" Classes.synced="{Binding Synced}" Classes.blocked="{Binding Alert}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" Text="{Binding Versions}" />
+            <TextBlock Grid.Column="3" Text="{Binding Occupied}" Classes.blocked="{Binding File.Locked}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="4" Text="{Binding Change}" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Grid Grid.Column="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" x:Name="GridHeader" IsVisible="False">
+      <TextBlock Classes="textMeta" Text="仅预览本地图片。多选后按 Ctrl+S 核对提交范围。" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" />
+      <Button x:Name="PreviousPage" Grid.Column="1" Content="上一页" Classes="contentButton buttonQuiet buttonSmall" Click="OnPage" />
+      <TextBlock x:Name="PageNumber" Grid.Column="2" Classes="textMeta" VerticalAlignment="Center" />
+      <Button x:Name="NextPage" Grid.Column="3" Content="下一页" Classes="contentButton buttonQuiet buttonSmall" Click="OnPage" />
+    </Grid>
+    <ListBox x:Name="Tiles" Grid.Column="2" Grid.Row="1" Classes="files" IsVisible="False" Background="Transparent" BorderThickness="0"
+             SelectionMode="Multiple" AutoScrollToSelectedItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+             DoubleTapped="OnDoubleTapped" AutomationProperties.Name="文件缩略图">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:LocalFileRow">
+          <Grid Width="164" RowDefinitions="128,Auto,Auto" RowSpacing="4" Margin="0,5" Background="Transparent"
+                ToolTip.Placement="Top" ToolTip.VerticalOffset="-4" ToolTip.Tip="{Binding Description}">
+            <Border Background="{DynamicResource BgSurfaceSubtleBrush}" Padding="4">
+              <local:LocalThumbnail Stretch="Uniform" />
+            </Border>
+            <TextBlock Grid.Row="1" Text="{Binding Name}" TextTrimming="PrefixCharacterEllipsis" HorizontalAlignment="Center" />
+            <TextBlock Grid.Row="2" Classes="textMeta" Text="{Binding State}" HorizontalAlignment="Center"
+                       Classes.behind="{Binding File.NeedsSync}" Classes.open="{Binding File.Open}" Classes.blocked="{Binding Alert}" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock x:Name="Empty" Grid.Column="2" Grid.Row="1" Classes="textSecondary" HorizontalAlignment="Center"
+               VerticalAlignment="Center" IsHitTestVisible="False" Text="此目录为空" />
+    </Grid>
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" MinHeight="26">
+      <TextBlock x:Name="Message" Classes="textMeta" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                 ToolTip.Tip="{Binding #Message.Text}" AutomationProperties.Name="文件操作结果" />
+      <ProgressBar x:Name="Progress" Grid.Column="1" IsVisible="False" IsIndeterminate="True"
+                   VerticalAlignment="Center" Width="100" Height="3" />
+      <Button x:Name="Cancel" Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" IsVisible="False"
+              Content="取消" Click="OnCancel" />
+      <TextBlock x:Name="Count" Grid.Column="3" Classes="textMeta" VerticalAlignment="Center" />
+    </Grid>
+  </Grid>
+</UserControl>

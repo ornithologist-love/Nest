@@ -36,8 +36,9 @@ try {
     $runtimes = Join-Path $staging 'runtimes'
     if (Test-Path $runtimes) {
         Get-ChildItem $runtimes -Directory | Where-Object Name -ne 'win-x64' | Remove-Item -Recurse
+        Get-ChildItem -LiteralPath $runtimes -File -Recurse -Filter '*.pdb' | Remove-Item
     }
-    foreach ($file in 'plugin.json', 'Heron.Plugin.OpenMind.dll', 'Heron.Plugin.OpenMind.deps.json', 'OpenMind.Editor.dll', 'SkiaSharp.dll', 'runtimes/win-x64/native/libSkiaSharp.dll') {
+    foreach ($file in 'plugin.json', 'navigation.png', 'icon.png', 'Heron.Plugin.OpenMind.dll', 'Heron.Plugin.OpenMind.deps.json', 'OpenMind.Editor.dll', 'SkiaSharp.dll', 'runtimes/win-x64/native/libSkiaSharp.dll') {
         if (!(Test-Path (Join-Path $staging $file) -PathType Leaf)) { throw "Missing plugin payload: $file" }
     }
     New-Item -ItemType Directory -Path (Split-Path $output) -Force | Out-Null

@@ -9,7 +9,7 @@ $zip = Join-Path $output "$($manifest.id)-$($manifest.version).zip"
 $package = Join-Path $output 'plugin'
 [IO.Directory]::CreateDirectory($package) | Out-Null
 # Ship the CLI dependency closure. Avalonia and the plugin SDK come from the host.
-$assets = @('plugin.json','Heron.Plugin.SessionArchive.dll','Heron.Plugin.SessionArchive.deps.json',
+$assets = @('plugin.json','navigation.png','icon.png','Heron.Plugin.SessionArchive.dll','Heron.Plugin.SessionArchive.deps.json',
     'Heron.SessionArchive.runtimeconfig.json','Heron.SessionArchive.deps.json','e_sqlite3.dll','recall.py','worker.py')
 $deps = Get-Content -Raw -LiteralPath (Join-Path $publish 'Heron.SessionArchive.deps.json') | ConvertFrom-Json -AsHashtable
 foreach ($library in $deps.targets[$deps.runtimeTarget.name].Values) {

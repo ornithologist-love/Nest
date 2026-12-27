@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Platform>x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>HeronSnapshot.Tray</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <CopyOutputSymbolsToPublishDirectory Condition="'$(Configuration)' == 'Release'">false</CopyOutputSymbolsToPublishDirectory>
+    <CopyDebugSymbolFilesFromPackages>false</CopyDebugSymbolFilesFromPackages>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>../app.manifest</ApplicationManifest>
+    <ApplicationIcon>../Assets/HeronSnapshot.ico</ApplicationIcon>
+    <RootNamespace>Snap</RootNamespace>
+    <StartupObject>Snap.CaptureTray</StartupObject>
+    <DefineConstants>$(DefineConstants);CAPTURELAB_TRAY</DefineConstants>
+    <Title>HeronSnapshot</Title>
+    <Product>HeronSnapshot</Product>
+    <Description>HeronSnapshot tray and global shortcuts</Description>
+    <Version>0.1.8</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../CaptureTray.cs" Link="CaptureTray.cs" />
+    <Compile Include="../TrayMemoryBudget.cs" Link="TrayMemoryBudget.cs" />
+    <Compile Include="../CaptureFeatures.cs" Link="CaptureFeatures.cs" />
+    <Compile Include="../CaptureSettings.cs" Link="CaptureSettings.cs" />
+    <Compile Include="../SnapshotHotkeys.cs" Link="SnapshotHotkeys.cs" />
+    <Compile Include="../Capture/CaptureOutputPath.cs" Link="Capture/CaptureOutputPath.cs" />
+    <Compile Include="../Interop/CaptureHotkey.cs" Link="Interop/CaptureHotkey.cs" />
+    <Compile Include="../Interop/CaptureHotkeys.cs" Link="Interop/CaptureHotkeys.cs" />
+    <Compile Include="../Interop/NativeMethods.cs" Link="Interop/NativeMethods.cs" />
+    <Compile Include="../Interop/NativeTray.cs" Link="Interop/NativeTray.cs" />
+    <Compile Include="../SnapshotPaths.cs" Link="SnapshotPaths.cs" />
+  </ItemGroup>
+  <Target Name="ExcludeTrayDevelopmentFilesFromRelease" AfterTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb' or '%(ResolvedFileToPublish.Extension)' == '.lib'" />
+    </ItemGroup>
+  </Target>
+</Project>

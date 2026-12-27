@@ -1,0 +1,11 @@
+Nest 桌面工具  /  Windows x64
+
+请先完整解压，再运行对应目录中的 EXE。无需安装 Heron 宿主或 .NET。
+
+HeronSnapshot\HeronSnapshot.exe
+首次打开可设置截图和录屏快捷键。启动托盘后即可使用，中文和英文 OCR 模型已包含。
+如果另一个截图工具占用了快捷键，请在设置里换一个组合。
+
+HeronSourceControl\HeronSourceControl.exe
+可以直接查看文件和对比两个版本。使用 Git 时需要本机 Git。使用 P4 时请先安装 p4.exe，并在本机配置服务器、账号和工作区。
+包内不含登录信息、工作区或个人设置。P4V 集成按需在应用中开启。

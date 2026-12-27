@@ -1,0 +1,656 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:HeronUAssetDiff"
+        xmlns:controls="using:Heron.ClientControls.Buttons"
+        x:Class="HeronUAssetDiff.DiffSessionView"
+        x:CompileBindings="True"
+        Background="{DynamicResource BgContentBrush}" DragDrop.AllowDrop="True">
+  <UserControl.Styles>
+    <!-- Badges carry information, so they stay frameless in both themes; the 1px frame is reserved for actions. -->
+    <Style Selector="Border.diffBadge">
+      <Setter Property="Background" Value="{DynamicResource NeutralStatusBgBrush}" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.diffBadgeAction:pointerover Border.diffBadge">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+    </Style>
+    <Style Selector="Button.diffBadgeAction:pressed Border.diffBadge">
+      <Setter Property="Background" Value="{DynamicResource BgPressedBrush}" />
+    </Style>
+    <Style Selector="WrapPanel.diffToolbar > Button, WrapPanel.diffToolbar > ToggleButton, WrapPanel.diffToolbar > TextBox">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+    <!-- Toolbar controls share one boxed shape: 1px frame, small corners, filled only when active. -->
+    <Style Selector="Button.diffBox, ToggleButton.diffBox">
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Padding" Value="9,3" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource TextDefaultBrush}" />
+    </Style>
+    <Style Selector="Button.diffBox:pointerover, ToggleButton.diffBox:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.diffBox:checked">
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSelectedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.diffBox:checked:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleHoverBrush}" />
+    </Style>
+    <Style Selector="Button.diffBox:disabled, ToggleButton.diffBox:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <!-- Key hints make the shortcut discoverable without hovering for the tooltip.
+         They sit inside an already framed button, so they carry a fill instead of a second border. -->
+    <Style Selector="Border.diffKeyHint">
+      <Setter Property="Background" Value="{DynamicResource NeutralStatusBgBrush}" />
+      <Setter Property="Padding" Value="4,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.diffKeyHint TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource FgMetaBrush}" />
+      <Setter Property="FontSize" Value="10" />
+    </Style>
+    <!-- Layout mode is a three-way choice, so all options stay visible instead of hiding behind a dropdown. -->
+    <Style Selector="Border.layoutSegment">
+      <Setter Property="Background" Value="{DynamicResource BgContentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.layoutSegmentBtn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.layoutSegmentBtn:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.layoutSegmentBtn.active">
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSelectedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="DataGrid.diffTable DataGridColumnHeader">
+      <Setter Property="Background" Value="{DynamicResource BgSurfaceSubtleBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="MinHeight" Value="29" />
+      <Setter Property="Padding" Value="7,3" />
+      <Setter Property="SeparatorBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="DataGrid.diffTable DataGridCell">
+      <Setter Property="MinHeight" Value="26" />
+    </Style>
+    <!-- 元数据抖动（GUID、时间戳、重保存）整格压暗，让实质改动先被看到。 -->
+    <Style Selector="StackPanel.diffCell.noise">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <!-- Semi draws selection and focus on parts inside the row and cell templates. -->
+    <Style Selector="DataGrid.diffTable DataGridRow /template/ Border#BackgroundBorder">
+      <Setter Property="Background" Value="{DynamicResource BgSurfaceBrush}" />
+    </Style>
+    <Style Selector="DataGrid.diffTable DataGridRow:pointerover /template/ Border#BackgroundBorder">
+      <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+    </Style>
+    <Style Selector="DataGrid.diffTable DataGridRow:selected /template/ Border#BackgroundBorder,
+                     DataGrid.diffTable DataGridRow:selected:pointerover /template/ Border#BackgroundBorder,
+                     DataGrid.diffTable DataGridRow:selected:focus /template/ Border#BackgroundBorder,
+                     DataGrid.diffTable DataGridRow:selected:pointerover:focus /template/ Border#BackgroundBorder">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+    </Style>
+    <Style Selector="DataGrid.diffTable DataGridCell:current /template/ Rectangle#CurrencyVisual,
+                     DataGrid.diffTable DataGridCell:focus /template/ Panel#FocusVisual > Rectangle">
+      <Setter Property="Stroke" Value="{DynamicResource NavIndicatorBrush}" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HeaderTemplate">
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" Classes="textFieldLabel" TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+        </DataTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem /template/ ContentPresenter#PART_HeaderPresenter">
+      <Setter Property="Padding" Value="0,2,5,2" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem:selected /template/ Border#PART_LayoutRoot,
+                     TreeView.diffNavigation TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgPressedBrush}" />
+    </Style>
+    <Style Selector="Button.diffDisclosure">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.diffDisclosure /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.diffDisclosure:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+    </Style>
+    <Style Selector="Button.diffDisclosure:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource BgPressedBrush}" />
+    </Style>
+    <Style Selector="Button.diffDisclosure:focus-visible /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderFocusBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox.pathInvalid">
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderBrush}" />
+    </Style>
+    <Style Selector="TextBlock.rowState">
+      <Setter Property="Foreground" Value="{DynamicResource TextLinkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.rowState.added">
+      <Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" />
+    </Style>
+    <Style Selector="TextBlock.rowState.removed">
+      <Setter Property="Foreground" Value="{DynamicResource TextDangerBrush}" />
+    </Style>
+    <Style Selector="TextBlock.rowState.unavailable">
+      <Setter Property="Foreground" Value="{DynamicResource TextWarningBrush}" />
+    </Style>
+    <Style Selector="TextBlock.unifiedValueCaption.before">
+      <Setter Property="Foreground" Value="{DynamicResource DangerFgBrush}" />
+    </Style>
+    <Style Selector="TextBlock.unifiedValueCaption.after">
+      <Setter Property="Foreground" Value="{DynamicResource SuccessFgBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="ComparisonValueTemplate" x:DataType="local:ComparisonValue">
+      <Border Padding="7,3" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4" ToolTip.Tip="{Binding Tooltip}">
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding Label}" IsVisible="{Binding HasLabel}" Classes="textMeta" TextWrapping="Wrap" />
+          <TextBlock IsVisible="{Binding IsEmpty}" Classes="textMeta" Text="〈空值〉" />
+          <DockPanel IsVisible="{Binding !IsEmpty}" LastChildFill="True">
+            <CheckBox DockPanel.Dock="Left" IsVisible="{Binding IsBoolean}" IsChecked="{Binding BooleanValue, Mode=OneWay}"
+                      IsHitTestVisible="False" Focusable="False" IsTabStop="False"
+                      MinHeight="0" MinWidth="0" Padding="0" Margin="0,0,5,0" VerticalAlignment="Center" />
+            <local:InlineDiffText Value="{Binding}" Classes="textCode" VerticalAlignment="Center"
+                                  TextWrapping="Wrap" MaxHeight="116" />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid x:Name="RootGrid" RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="12,8,12,6" RowSpacing="6">
+    <Border x:Name="HeaderBorder" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,6">
+      <Grid RowDefinitions="Auto,Auto" RowSpacing="2">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <!-- The title shrinks only when the badges and actions leave less room; UpdateTitleMaxWidth caps it. -->
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+            <SelectableTextBlock x:Name="AssetTitle" Classes="textSectionTitle" Text="选择两份文件" TextTrimming="CharacterEllipsis"
+                       MaxWidth="560" VerticalAlignment="Center" ToolTip.Tip="{Binding #AssetTitle.Text}" />
+            <WrapPanel x:Name="AssetBadges" Grid.Column="1" ItemSpacing="4" LineSpacing="4" VerticalAlignment="Center" />
+          </Grid>
+          <StackPanel x:Name="HeaderActions" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <!-- IconButton's ControlTheme outranks page styles, so its frame and size are set inline.
+                 Background is left to buttonQuiet: a local value would also suppress the hover feedback. -->
+            <Button x:Name="HistoryToggle" Classes="diffBox" Content="版本 / 历史"
+                    Click="OnHistoryToggle" ToolTip.Tip="查看版本历史 (Ctrl+T)" IsVisible="False" />
+            <Button x:Name="OpenDiagnostics" Classes="diffBox" Content="查看引擎诊断" Click="OnOpenDiagnostics" />
+            <controls:IconButton x:Name="Swap" Classes="buttonQuiet buttonSmall" Text="交换左右" Click="OnSwap"
+                                 BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
+                                 MinHeight="28" Padding="9,3" />
+            <controls:IconButton x:Name="Reload" Classes="buttonQuiet buttonSmall" Text="刷新" Click="OnReload"
+                                 BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
+                                 MinHeight="28" Padding="9,3" />
+            <controls:IconButton x:Name="CopyInfo" Classes="buttonQuiet buttonSmall" Text="复制信息" Click="OnCopyInfo"
+                                 BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
+                                 MinHeight="28" Padding="9,3" />
+          </StackPanel>
+        </Grid>
+        <DockPanel x:Name="SummaryBar" Grid.Row="1" LastChildFill="True">
+          <Border DockPanel.Dock="Left" Classes="diffBadge" Margin="0,0,6,0" MaxWidth="260">
+            <SelectableTextBlock x:Name="Headline" Classes="textMeta" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding #Headline.Text}" />
+          </Border>
+          <WrapPanel x:Name="SummaryEntries" ItemSpacing="4" LineSpacing="4" />
+        </DockPanel>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="1" x:Name="HistoryPanel" IsVisible="False" Padding="8,6"
+            Background="{DynamicResource BgSurfaceSubtleBrush}">
+      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="5">
+        <Grid ColumnDefinitions="*,Auto,0.56*,Auto" ColumnSpacing="6">
+          <CheckBox x:Name="FollowHistory" Grid.Column="3" Content="差异摘要" VerticalAlignment="Center"
+                    ToolTip.Tip="跟随选中版本，比较前后改动。选两版可直接比较它们。" />
+          <TextBox x:Name="HistoryDepotInput" PlaceholderText="//depot/文件路径 或 //depot/文件路径#版本号"
+                   AutomationProperties.Name="历史文件 Depot 路径" KeyDown="OnHistoryPathKeyDown" TextChanged="OnHistoryAddressChanged"
+                   ToolTip.Tip="支持完整 Depot 路径、带版本的路径或当前文件的 #版本号。Enter 查询，Esc 返回当前文件。" />
+          <Button Grid.Column="1" x:Name="ReadHistory" Classes="contentButton buttonQuiet buttonSmall"
+                  Content="查询历史" Click="OnReadHistory" />
+          <TextBox Grid.Column="2" x:Name="HistoryFilter" PlaceholderText="筛选版本、提交人或说明"
+                   AutomationProperties.Name="筛选已加载历史" TextChanged="OnHistoryFilter"
+                   KeyDown="OnHistoryFilterKey" ToolTip.Tip="Ctrl+F 筛选已加载的版本。输入 #版本号并按 Enter 可定位到更早的版本。" />
+        </Grid>
+        <Grid x:Name="HistoryPair" Grid.Row="1" ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
+          <ComboBox x:Name="HistoryLeft" HorizontalAlignment="Stretch" MinWidth="0" PlaceholderText="选择左侧版本"
+                    AutomationProperties.Name="左侧 P4 版本" SelectionChanged="OnHistorySelectionChanged" />
+          <ComboBox Grid.Column="1" x:Name="HistoryRight" HorizontalAlignment="Stretch" MinWidth="0" PlaceholderText="选择右侧版本"
+                    AutomationProperties.Name="右侧 P4 版本" SelectionChanged="OnHistorySelectionChanged" />
+          <Button Grid.Column="2" x:Name="ApplyHistoryPair" Classes="contentButton buttonPrimary buttonSmall"
+                  Content="比较左右" Click="OnApplyHistoryPair" />
+        </Grid>
+        <WrapPanel x:Name="HistoryCompareActions" Grid.Row="2" ItemSpacing="5" LineSpacing="4">
+          <Button x:Name="CompareToPrevious" Classes="contentButton buttonQuiet buttonSmall" Content="与前一版对比"
+                  ToolTip.Tip="Ctrl+D 对比前一版和选中版，选两版时按旧到新对比。" Click="OnCompareToPrevious" />
+          <Button x:Name="CompareToNext" Classes="contentButton buttonQuiet buttonSmall" Content="与下一版对比"
+                  ToolTip.Tip="按实际版本号比较，不跳过被筛掉的下一版。" Click="OnCompareToNext" />
+          <Button x:Name="CompareHistoryEnds" Classes="contentButton buttonQuiet buttonSmall" IsVisible="False"
+                  ToolTip.Tip="只比较选中版本中最早和最新的两版。" Click="OnCompareHistoryEnds" />
+          <Button x:Name="CompareToLocal" Classes="contentButton buttonQuiet buttonSmall" Content="与本地对比"
+                  ToolTip.Tip="Local · 比较工作区磁盘文件，包括已保存但未提交的修改。" Click="OnCompareToLocal" />
+          <Button x:Name="CompareToHave" Classes="contentButton buttonQuiet buttonSmall" Content="与已同步版对比"
+                  ToolTip.Tip="Have · 比较工作区上次同步的版本，不含本地修改。" Click="OnCompareToHave" />
+          <Button x:Name="CompareToHead" Classes="contentButton buttonQuiet buttonSmall" Content="与最新版对比"
+                  ToolTip.Tip="Head · 比较服务器最新提交的版本。" Click="OnCompareToHead" />
+          <Button x:Name="InspectHistory" Classes="contentButton buttonQuiet buttonSmall" Content="只读预览"
+                  ToolTip.Tip="双击或按 Enter 预览，不修改本地文件。" Click="OnInspectHistory" />
+        </WrapPanel>
+        <Grid x:Name="HistoryListArea" Grid.Row="3" RowDefinitions="*,0,0">
+        <ListBox x:Name="HistoryRows" Height="145" SelectionMode="Multiple" DoubleTapped="OnHistoryDoubleTap"
+                 AutomationProperties.Name="提交版本历史（最新在前）" SelectionChanged="OnHistorySelectionChanged">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:P4HistoryRevision">
+              <Grid ColumnDefinitions="*,Auto,Auto" ToolTip.Tip="{Binding Label}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
+                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="已同步" IsVisible="{Binding IsHave}" Margin="6,0,0,0"
+                           FontWeight="SemiBold" Foreground="{DynamicResource TextSuccessBrush}" />
+                <TextBlock Grid.Column="2" Text="最新" IsVisible="{Binding IsHead}" Margin="6,0,0,0"
+                           FontWeight="SemiBold" Foreground="{DynamicResource TextLinkBrush}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <GridSplitter Grid.Row="1" x:Name="HistorySplitter" ResizeDirection="Rows" VerticalAlignment="Stretch" IsVisible="False" />
+        <local:P4DiffSummary Grid.Row="2" x:Name="HistorySummary" IsVisible="False" />
+        </Grid>
+        <StackPanel Grid.Row="4" Spacing="4">
+        <WrapPanel ItemSpacing="5" LineSpacing="4">
+          <Button x:Name="GetSelectedRevision" Classes="contentButton buttonSecondary buttonSmall" Content="获取此版本到本地…"
+                  Click="OnGetRevision" IsVisible="False" ToolTip.Tip="Ctrl+Alt+G 获取选中版本。只更新当前工作区，团队最新版保持不变。" />
+          <Button x:Name="GetLatestHistory" Classes="contentButton buttonQuiet buttonSmall" Content="拉新…"
+                  Click="OnHistoryLatest" IsVisible="False" ToolTip.Tip="Ctrl+Shift+G 拉新当前文件。预览时可检查本地修改和更新范围。" />
+          <Button x:Name="JumpHistory" Classes="contentButton buttonQuiet buttonSmall" Content="指定版本…"
+                  Click="OnJumpHistory" ToolTip.Tip="Ctrl+G 按版本号定位或获取，无需逐页加载。" />
+          <Button x:Name="ShowChange" Classes="contentButton buttonQuiet buttonSmall" Content="查看整单" Click="OnShowChange" />
+          <Button x:Name="ShowTimeline" Classes="contentButton buttonQuiet buttonSmall" Content="时间轴 / 作者" Click="OnTimeline" />
+          <Button x:Name="RestoreHistory" Classes="contentButton buttonQuiet buttonSmall" Content="回到原始比较" Click="OnRestoreHistory" IsVisible="False" />
+          <Button x:Name="HistoryExtraToggle" Classes="contentButton buttonQuiet buttonSmall" Content="更多 ▾"
+                  ToolTip.Tip="设为左侧或右侧、撤销与更正、改名前后历史" Click="OnHistoryExtra" />
+        </WrapPanel>
+        <WrapPanel x:Name="HistoryExtraActions" IsVisible="False" ItemSpacing="5" LineSpacing="4">
+          <Button x:Name="SetHistoryLeft" Classes="contentButton buttonQuiet buttonSmall" Content="设为左侧" Click="OnSetHistoryLeft" />
+          <Button x:Name="SetHistoryRight" Classes="contentButton buttonQuiet buttonSmall" Content="设为右侧" Click="OnSetHistoryRight" />
+          <Button x:Name="UndoSelected" Classes="contentButton buttonQuiet buttonSmall" Content="撤销这一版…"
+                  ToolTip.Tip="只撤销这一版的改动，保存为待提交更正" Click="OnUndoSelected" />
+          <Button x:Name="RestoreSelected" Classes="contentButton buttonQuiet buttonSmall" Content="用此版生成更正…"
+                  ToolTip.Tip="保留历史，撤销此版之后的所有修改，保存到待提交列表" Click="OnUndoSelected" />
+          <Button x:Name="FollowRename" Classes="contentButton buttonQuiet buttonSmall" Content="查看改名前历史" Click="OnFollowRename" />
+          <Button x:Name="FollowNewName" Classes="contentButton buttonQuiet buttonSmall" Content="查看改名后历史" Click="OnFollowNewName" />
+        </WrapPanel>
+        </StackPanel>
+        <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBlock x:Name="HistoryStatus" Classes="textMeta" TextWrapping="Wrap" MaxLines="3"
+                     VerticalAlignment="Center" ToolTip.Tip="{Binding #HistoryStatus.Text}" />
+          <Button x:Name="MoreHistory" Grid.Column="1" Classes="contentButton buttonQuiet buttonSmall"
+                  Content="加载更早版本" Click="OnMoreHistory" />
+        </Grid>
+      </Grid>
+    </Border>
+
+    <Grid x:Name="HistoryImages" Grid.Row="2" Grid.RowSpan="3" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="4">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+        <TextBlock x:Name="ImageStatus" Classes="textMeta" VerticalAlignment="Center" IsVisible="False"
+                   Text="{Binding #HistoryStatus.Text}" ToolTip.Tip="{Binding #HistoryStatus.Text}"
+                   TextTrimming="CharacterEllipsis" />
+        <Button x:Name="GetDisplayedImage" Grid.Column="1" Classes="contentButton buttonPrimary buttonSmall"
+                IsVisible="False" Click="OnGetRevision" ToolTip.Tip="只取回正在预览的这张图。确认前可检查文件和版本。" />
+        <Button x:Name="ToggleImageHistory" Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall"
+                Content="放大预览" Click="OnToggleImageHistory" />
+      </Grid>
+      <Grid Grid.Row="1" x:Name="ImagePair" ColumnDefinitions="*,*" ColumnSpacing="8">
+      <Grid RowDefinitions="Auto,*" RowSpacing="5">
+        <TextBlock x:Name="BeforeCaption" Classes="textMeta" TextTrimming="PrefixCharacterEllipsis" />
+        <Border Grid.Row="1" Background="{DynamicResource BgSurfaceSubtleBrush}">
+          <Image x:Name="BeforeImage" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+        </Border>
+      </Grid>
+      <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="5">
+        <TextBlock x:Name="AfterCaption" Classes="textMeta" TextTrimming="PrefixCharacterEllipsis" />
+        <Border Grid.Row="1" Background="{DynamicResource BgSurfaceSubtleBrush}">
+          <Image x:Name="AfterImage" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+        </Border>
+      </Grid>
+      </Grid>
+    </Grid>
+    <WrapPanel x:Name="ComparisonToolbar" Grid.Row="2" Classes="diffToolbar" VerticalAlignment="Center" ItemSpacing="8" LineSpacing="4">
+      <Button x:Name="Previous" Classes="diffBox" Click="OnPrevious"
+              ToolTip.Tip="上一处差异（Shift+F7）" AutomationProperties.Name="上一处差异">
+        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+          <PathIcon Data="M6,3 L10,8 L2,8 Z" Width="9" Height="9" VerticalAlignment="Center" />
+          <TextBlock Text="上一处" VerticalAlignment="Center" />
+          <Border Classes="diffKeyHint"><TextBlock Text="⇧F7" /></Border>
+        </StackPanel>
+      </Button>
+      <Button x:Name="Next" Classes="diffBox" Click="OnNext"
+              ToolTip.Tip="下一处差异（F7）" AutomationProperties.Name="下一处差异">
+        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+          <PathIcon Data="M6,9 L10,4 L2,4 Z" Width="9" Height="9" VerticalAlignment="Center" />
+          <TextBlock Text="下一处" VerticalAlignment="Center" />
+          <Border Classes="diffKeyHint"><TextBlock Text="F7" /></Border>
+        </StackPanel>
+      </Button>
+      <Border x:Name="DifferenceBadge" Classes="diffBadge" IsVisible="False">
+        <TextBlock x:Name="DifferencePosition" Classes="textMeta" VerticalAlignment="Center" />
+      </Border>
+      <ToggleButton x:Name="ChangesOnly" Classes="diffBox" Content="仅显示差异" IsChecked="True"
+                    IsCheckedChanged="OnFiltersChanged" AutomationProperties.Name="仅显示差异" />
+      <ToggleButton x:Name="TextChangesOnly" Classes="diffBox" Content="折叠相同内容" IsVisible="False" IsChecked="True"
+                    IsCheckedChanged="OnFiltersChanged" AutomationProperties.Name="折叠相同内容" />
+      <Border x:Name="LayoutChoice" Classes="layoutSegment" IsVisible="False">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button x:Name="LayoutAuto" Classes="layoutSegmentBtn" Click="OnLayoutAuto"
+                  ToolTip.Tip="自动：根据对比区域宽度切换单栏和双栏" AutomationProperties.Name="自动布局">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="M1.5,2 L5.5,2 L5.5,10 L1.5,10 Z M6.5,2 L10.5,2 L10.5,3.8 L6.5,3.8 Z M6.5,5.1 L10.5,5.1 L10.5,6.9 L6.5,6.9 Z M6.5,8.2 L10.5,8.2 L10.5,10 L6.5,10 Z"
+                        Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock Text="自动" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="LayoutSingle" Classes="layoutSegmentBtn" Click="OnLayoutSingle"
+                  ToolTip.Tip="单栏：左右值合并成一栏" AutomationProperties.Name="单栏布局">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="M2,2 L10,2 L10,10 L2,10 Z" Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock Text="单栏" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="LayoutDouble" Classes="layoutSegmentBtn" Click="OnLayoutDouble"
+                  ToolTip.Tip="双栏：左右值并排对照" AutomationProperties.Name="双栏布局">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="M1.5,2 L5.5,2 L5.5,10 L1.5,10 Z M6.5,2 L10.5,2 L10.5,10 L6.5,10 Z"
+                        Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock Text="双栏" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+      <!-- The font is a rare choice, so it stays compact and icon-led instead of reading as a form field. -->
+      <StackPanel x:Name="TextFontPicker" IsVisible="False" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <PathIcon Data="M3,2 L9,2 L9,3.4 L6.7,3.4 L6.7,10 L5.3,10 L5.3,3.4 L3,3.4 Z" Width="12" Height="12"
+                  Foreground="{DynamicResource FgMetaBrush}" VerticalAlignment="Center" />
+        <ComboBox x:Name="TextFontChoice" Width="124" MinHeight="28" Padding="7,3"
+                  ToolTip.Tip="文本对比字体" AutomationProperties.Name="文本对比字体" SelectionChanged="OnTextFontChanged" />
+      </StackPanel>
+      <ToggleButton x:Name="Exact" Classes="diffBox" Content="精确数值" IsCheckedChanged="OnExactChanged"
+                    AutomationProperties.Name="精确数值" />
+      <Button x:Name="Graphs" Classes="diffBox" IsVisible="False" Click="OnGraphs" AutomationProperties.Name="蓝图与依赖"
+              ToolTip.Tip="查看蓝图节点、引脚连线、资产直接依赖和阴影 / VSM 相关设置">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <PathIcon Width="13" Height="13" Data="M1,5 H6 V7 H8 V2 H11 V1 H15 V5 H11 V3.5 H9.5 V12.5 H11 V11 H15 V15 H11 V14 H8 V8.5 H6 V10 H1 Z" />
+          <TextBlock Text="蓝图与依赖" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <TextBox x:Name="Search" Width="180" VerticalContentAlignment="Center" PlaceholderText="搜索对象、属性或值" TextChanging="OnSearchChanged" AutomationProperties.Name="搜索对象、属性或值" />
+    </WrapPanel>
+
+    <Grid x:Name="ComparisonContent" Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*">
+      <Border x:Name="NavigationPane" Grid.Column="0" Width="215" Background="{DynamicResource BgSurfaceSubtleBrush}">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto" Margin="12,8,6,2" ColumnSpacing="4">
+            <TextBlock Classes="textFieldLabel" Text="对象导航" VerticalAlignment="Center" />
+            <Button Grid.Column="1" x:Name="CollapseNavigation" Classes="contentButton buttonQuiet buttonSmall"
+                    Content="&#x276E;" FontSize="11" Padding="6,0" MinWidth="0" ToolTip.Tip="收起对象导航（Ctrl+B）"
+                    AutomationProperties.Name="收起对象导航" Click="OnToggleNavigation" />
+          </Grid>
+          <Border Grid.Row="1" Height="1" Margin="12,0,12,0" Background="{DynamicResource DividerBrush}" />
+          <Grid Grid.Row="2" RowDefinitions="*,Auto">
+            <TreeView x:Name="Objects" Classes="diffNavigation" SelectionChanged="OnBusinessObjectSelected" AutoScrollToSelectedItem="False"
+                      Padding="4,4,4,8" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      AutomationProperties.Name="业务对象" />
+            <Expander x:Name="DiagnosticsExpander" Grid.Row="1" Header="引擎诊断" IsExpanded="False"
+                      HorizontalAlignment="Stretch" Padding="0" Margin="0,0,0,4"
+                      Expanded="OnDiagnosticsExpanded" Collapsed="OnDiagnosticsExpanded"
+                      AutomationProperties.Name="引擎诊断">
+              <TreeView x:Name="DiagnosticObjects" Classes="diffNavigation" MaxHeight="260" SelectionChanged="OnDiagnosticObjectSelected"
+                        AutoScrollToSelectedItem="False" Padding="4,0,4,8" Background="Transparent" BorderThickness="0"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        AutomationProperties.Name="引擎诊断树" />
+            </Expander>
+          </Grid>
+        </Grid>
+      </Border>
+      <Border x:Name="NavigationRail" Grid.Column="1" Width="28" IsVisible="False"
+              Background="{DynamicResource BgSurfaceSubtleBrush}">
+        <Button x:Name="ExpandNavigation" Classes="contentButton buttonQuiet buttonSmall" Content="&#x276F;"
+                FontSize="11" Padding="6,0" MinWidth="0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="0,8,0,0" ToolTip.Tip="展开对象导航（Ctrl+B）"
+                AutomationProperties.Name="展开对象导航" Click="OnToggleNavigation" />
+      </Border>
+      <Panel x:Name="NavigationSplitterColumn" Grid.Column="2" Width="6">
+        <Border Width="1" HorizontalAlignment="Center" Background="{DynamicResource BorderSubtleBrush}" IsHitTestVisible="False" />
+        <GridSplitter x:Name="NavigationSplitter" Background="Transparent" HorizontalAlignment="Stretch"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" />
+      </Panel>
+      <Grid x:Name="DetailsGrid" Grid.Column="3" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="6" Margin="10,0,0,0">
+        <Border x:Name="PathHeaderBorder" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+          <Grid x:Name="PathHeaderGrid" ColumnDefinitions="220,*,*" ColumnSpacing="16">
+            <TextBlock x:Name="RevisionHeader" IsVisible="False" Text="比较版本" Classes="textFieldLabel"
+                VerticalAlignment="Center" Margin="9,0" />
+            <Button x:Name="ComparePaths" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0"
+                Classes="contentButton buttonSecondary buttonSmall" Content="比较"
+                Click="OnComparePaths" ToolTip.Tip="比较左右文件（在路径框内按 Enter）" />
+            <Border x:Name="LeftPathPane" Grid.Column="1" Padding="0,6">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="5" RowSpacing="3">
+                <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                  <TextBlock Classes="textFieldLabel" Text="左侧文件" />
+                  <SelectableTextBlock x:Name="LeftFileName" Grid.Column="1" Classes="textMeta" TextTrimming="CharacterEllipsis" />
+                </Grid>
+                <TextBox x:Name="LeftPathInput" Grid.Row="1" MinWidth="0" FontSize="11"
+                    Foreground="{DynamicResource TextSecondaryBrush}" PlaceholderText="粘贴本地文件路径"
+                    TextChanged="OnPathEdited" AutomationProperties.Name="左侧文件路径"
+                    ToolTip.Tip="{Binding #LeftPathInput.Text}" />
+                <Button x:Name="OpenLeft" Grid.Row="1" Grid.Column="1" Classes="diffBox"
+                    ToolTip.Tip="浏览左侧文件" AutomationProperties.Name="浏览左侧文件" Click="OnOpenLeft">
+                  <PathIcon Data="M1,3 L4.2,3 L5.4,4.4 L11,4.4 L11,10 L1,10 Z" Width="12" Height="12" />
+                </Button>
+                <TextBlock x:Name="LeftPathError" Grid.Row="2" Grid.ColumnSpan="2" Classes="textMeta"
+                    Foreground="{DynamicResource TextDangerBrush}" IsVisible="False" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+            <Border x:Name="RightPathPane" Grid.Column="2" Padding="0,6">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="5" RowSpacing="3">
+                <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                  <TextBlock Classes="textFieldLabel" Text="右侧文件" />
+                  <SelectableTextBlock x:Name="RightFileName" Grid.Column="1" Classes="textMeta" TextTrimming="CharacterEllipsis" />
+                </Grid>
+                <TextBox x:Name="RightPathInput" Grid.Row="1" MinWidth="0" FontSize="11"
+                    Foreground="{DynamicResource TextSecondaryBrush}" PlaceholderText="粘贴本地文件路径"
+                    TextChanged="OnPathEdited" AutomationProperties.Name="右侧文件路径"
+                    ToolTip.Tip="{Binding #RightPathInput.Text}" />
+                <Button x:Name="OpenRight" Grid.Row="1" Grid.Column="1" Classes="diffBox"
+                    ToolTip.Tip="浏览右侧文件" AutomationProperties.Name="浏览右侧文件" Click="OnOpenRight">
+                  <PathIcon Data="M1,3 L4.2,3 L5.4,4.4 L11,4.4 L11,10 L1,10 Z" Width="12" Height="12" />
+                </Button>
+                <TextBlock x:Name="RightPathError" Grid.Row="2" Grid.ColumnSpan="2" Classes="textMeta"
+                    Foreground="{DynamicResource TextDangerBrush}" IsVisible="False" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+        <Grid x:Name="ObjectDetailsHeader" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="4,0">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button x:Name="BackToOverview" Classes="diffBox" Content="返回总览" Click="OnBackToOverview" IsVisible="False" />
+            <SelectableTextBlock x:Name="DetailsTitle" Classes="textFieldLabel" Text="左右对照" VerticalAlignment="Center"
+                TextTrimming="CharacterEllipsis" MaxWidth="330" />
+            <SelectableTextBlock x:Name="ObjectClass" Classes="textMeta" VerticalAlignment="Center"
+                TextTrimming="CharacterEllipsis" MaxWidth="260" ToolTip.Tip="{Binding #ObjectClass.Text}" />
+          </StackPanel>
+          <WrapPanel x:Name="CompactNavigationBar" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+              ItemSpacing="4" LineSpacing="4" IsVisible="False" />
+          <ToggleButton x:Name="HideNoise" Grid.Column="2" Classes="diffBox" Content="只看实质变更" IsVisible="False"
+              IsCheckedChanged="OnHideNoiseChanged" VerticalAlignment="Center"
+              ToolTip.Tip="隐藏 GUID、时间戳与重保存产生的元数据抖动"
+              AutomationProperties.Name="只看实质变更" />
+        </Grid>
+
+        <!-- Visual Preview Card: Embedded Thumbnail + MaterialInstance / Texture Semantic Facts -->
+        <Border x:Name="VisualPreviewCard" Grid.Row="2" IsVisible="False"
+                Background="{DynamicResource BgSurfaceSubtleBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                Padding="10,8">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+            <StackPanel x:Name="ThumbnailHost" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" />
+            <StackPanel x:Name="VisualFactsHost" Grid.Column="1" Spacing="5" VerticalAlignment="Center">
+              <TextBlock x:Name="VisualSectionTitle" Classes="textFieldLabel" />
+              <WrapPanel x:Name="VisualFactsList" ItemSpacing="8" LineSpacing="6" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="3" x:Name="EmptyDetails" Classes="textSecondary" TextWrapping="Wrap"
+            Text="打开两份文件开始比较。" Margin="8,16" />
+        <DataGrid Grid.Row="3" x:Name="ComparisonTable" Classes="diffTable" IsVisible="False" IsReadOnly="True" AutoGenerateColumns="False"
+            SelectionMode="Single" HeadersVisibility="Column" ColumnHeaderHeight="29" CanUserReorderColumns="False" CanUserSortColumns="False"
+            CanUserResizeColumns="True" GridLinesVisibility="Horizontal" BorderThickness="0"
+            Background="{DynamicResource BgSurfaceBrush}" HorizontalGridLinesBrush="{DynamicResource BorderSubtleBrush}"
+            SelectionChanged="OnRowSelected" AutomationProperties.Name="左右属性对照">
+          <DataGrid.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="复制字段路径" Click="OnCopyField" />
+              <MenuItem Header="复制左侧原值" Click="OnCopyLeftValue" />
+              <MenuItem Header="复制右侧原值" Click="OnCopyRightValue" />
+            </ContextMenu>
+          </DataGrid.ContextMenu>
+          <DataGrid.Columns>
+            <DataGridTemplateColumn Header="属性 / 来源" Width="220" MinWidth="160">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="local:ComparisonRow">
+                  <Border ToolTip.Tip="{Binding Path}">
+                    <DockPanel Margin="{Binding Indent}" LastChildFill="True">
+                      <Panel DockPanel.Dock="Left" Width="18">
+                        <Button Content="{Binding Disclosure}" IsVisible="{Binding CanExpand}" Classes="diffDisclosure"
+                            Click="OnToggleGroup" Width="18" Height="22" MinWidth="0" MinHeight="0" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Top" />
+                      </Panel>
+                      <StackPanel Classes="diffCell" Classes.noise="{Binding IsNoise}" Margin="5,3,7,3" Spacing="2">
+                        <!-- 状态图标放在字段名之前；字段名仍要换行，所以用 DockPanel 让它拿到剩余宽度。 -->
+                        <DockPanel LastChildFill="True">
+                          <!-- 状态用图标：+ 新增 / − 删除 / 铅笔 修改 / 空心圈 未覆盖 / 圆点 仅底层数据变化。
+                               文字退到 tooltip，行内不再堆中文状态词。 -->
+                          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="3" Margin="0,3,5,0"
+                              VerticalAlignment="Top" IsVisible="{Binding HasStateLabel}"
+                              ToolTip.Tip="{Binding StateLabel}" AutomationProperties.Name="{Binding StateLabel}">
+                            <PathIcon Width="11" Height="11" IsVisible="{Binding IsAdded}"
+                                Foreground="{DynamicResource TextSuccessBrush}"
+                                Data="M5.2,1.5 h1.6 v3.7 h3.7 v1.6 h-3.7 v3.7 h-1.6 v-3.7 h-3.7 v-1.6 h3.7 z" />
+                            <PathIcon Width="11" Height="11" IsVisible="{Binding IsRemoved}"
+                                Foreground="{DynamicResource TextDangerBrush}"
+                                Data="M1.5,5.2 h9 v1.6 h-9 z" />
+                            <PathIcon Width="11" Height="11" IsVisible="{Binding IsModified}"
+                                Foreground="{DynamicResource TextLinkBrush}"
+                                Data="M8.6,1.4 L10.6,3.4 L4.2,9.8 L1.6,10.4 L2.2,7.8 Z" />
+                            <PathIcon Width="11" Height="11" IsVisible="{Binding IsUnavailable}"
+                                Foreground="{DynamicResource TextWarningBrush}"
+                                Data="M6,1.5 A4.5,4.5 0 1 0 6,10.5 A4.5,4.5 0 1 0 6,1.5 Z M6,3.2 A2.8,2.8 0 1 1 6,8.8 A2.8,2.8 0 1 1 6,3.2 Z" />
+                            <PathIcon Width="11" Height="11" IsVisible="{Binding IsOpaqueOnly}"
+                                Foreground="{DynamicResource TextWarningBrush}"
+                                Data="M6,2 A4,4 0 1 0 6,10 A4,4 0 1 0 6,2 Z" />
+                          </StackPanel>
+                          <TextBlock Text="{Binding Label}" Classes="textFieldLabel" TextWrapping="Wrap"
+                              TextTrimming="CharacterEllipsis" MaxLines="3" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" Classes="textMeta" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="左侧值" Width="*" MinWidth="120">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="local:ComparisonRow">
+                  <ContentControl Content="{Binding Left}" ContentTemplate="{StaticResource ComparisonValueTemplate}"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="右侧值" Width="*" MinWidth="120">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="local:ComparisonRow">
+                  <ContentControl Content="{Binding Right}" ContentTemplate="{StaticResource ComparisonValueTemplate}"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="值" Width="*" MinWidth="120" IsVisible="False">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="local:ComparisonRow">
+                  <ItemsControl ItemsSource="{Binding UnifiedValues}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="local:UnifiedValue">
+                        <Grid ColumnDefinitions="Auto,*">
+                          <TextBlock Text="{Binding Caption}" IsVisible="{Binding HasCaption}"
+                                     Classes="textMeta unifiedValueCaption" Classes.before="{Binding IsBefore}"
+                                     Classes.after="{Binding IsAfter}" Margin="7,4,0,0" VerticalAlignment="Top" />
+                          <ContentControl Grid.Column="1" Content="{Binding Value}" ContentTemplate="{StaticResource ComparisonValueTemplate}"
+                                          HorizontalContentAlignment="Stretch" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <Border x:Name="TextDiffSlot" Grid.Row="3" IsVisible="False" ClipToBounds="True" />
+
+      </Grid>
+    </Grid>
+
+    <ContentControl x:Name="GraphHost" Grid.Row="2" Grid.RowSpan="3" IsVisible="False"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <Grid x:Name="ComparisonFooter" Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <SelectableTextBlock x:Name="Status" Classes="textMeta" TextTrimming="CharacterEllipsis" />
+      <ProgressBar x:Name="Progress" Grid.Column="1" Width="100" Height="5" IsIndeterminate="True" IsVisible="False" />
+    </Grid>
+  </Grid>
+</UserControl>

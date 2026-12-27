@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:HeronUAssetDiff"
+             x:Class="HeronUAssetDiff.P4DiffSummary" x:CompileBindings="True">
+  <UserControl.Styles>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="MinHeight" Value="21" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="TextBlock.insertion"><Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" /></Style>
+    <Style Selector="TextBlock.removal"><Setter Property="Foreground" Value="{DynamicResource TextDangerBrush}" /></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource FgMetaBrush}" /></Style>
+  </UserControl.Styles>
+  <Border Background="{DynamicResource BgSurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+          BorderThickness="1" Padding="9,6">
+    <Grid RowDefinitions="Auto,Auto,*,*" RowSpacing="5">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBlock x:Name="Caption" FontWeight="SemiBold" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center"
+                   ToolTip.Tip="{Binding #Caption.Text}" />
+        <Button Grid.Column="1" x:Name="FullDiff" Classes="contentButton buttonQuiet buttonSmall"
+                Content="完整对比" Click="OnFull" ToolTip.Tip="打开选中文件的完整对比" />
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="Detail" Classes="textMeta" TextWrapping="Wrap" MaxLines="3" ToolTip.Tip="{Binding #Detail.Text}" />
+        <ProgressBar x:Name="Working" Grid.Column="1" Width="72" Height="3" IsIndeterminate="True" IsVisible="False" />
+      </Grid>
+      <ListBox x:Name="Lines" Grid.Row="2" IsVisible="False" Background="Transparent" BorderThickness="0"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="差异摘要内容">
+        <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="local:P4SummaryRow">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" ToolTip.Tip="{Binding Hint}">
+              <TextBlock Width="{Binding LabelWidth}" Text="{Binding Label}" Classes="textMeta" TextAlignment="Right"
+                         TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1" Text="{Binding Text}" Classes.insertion="{Binding Added}" Classes.removal="{Binding Removed}"
+                         Classes.muted="{Binding Folded}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <Button Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" Content="还原此段…"
+                      IsVisible="{Binding CanRestore}" Click="OnRestore" ToolTip.Tip="核对行号后，只还原当前差异块，保留其他改动和签出状态" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Grid Grid.Row="2" x:Name="Images" ColumnDefinitions="*,*" RowDefinitions="*,Auto" RowSpacing="4" ColumnSpacing="6" IsVisible="False">
+        <TextBlock x:Name="FirstLabel" Grid.Row="1" Classes="textMeta" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="SecondLabel" Grid.Row="1" Grid.Column="1" Classes="textMeta" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="NoThumbnail" IsVisible="False" Text="此版无可用缩略图" Classes="textMeta"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+        <Image x:Name="First" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+        <Image Grid.Column="1" x:Name="Second" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

@@ -1,0 +1,395 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:HeronUAssetDiff"
+             x:Class="HeronUAssetDiff.ChangelistSessionView"
+             x:CompileBindings="True">
+  <UserControl.Styles>
+    <!-- desc 的展开/收起入口是文本动作，不占按钮的边框与内边距。 -->
+    <Style Selector="Button.descriptionToggle">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,1" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource FgMetaBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.descriptionToggle:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource FgDefaultBrush}" />
+    </Style>
+    <!-- 正文 = quote：竖线 + 缩进，保留原始换行。 -->
+    <Style Selector="Border.quoteFrame">
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+      <Setter Property="Margin" Value="2,1,0,3" />
+      <Setter Property="Padding" Value="9,0,0,0" />
+    </Style>
+    <Style Selector="TextBlock.quoteText">
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Border.viewModeSegment">
+      <Setter Property="Background" Value="{DynamicResource BgContentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.segmentBtn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource FgMetaBrush}" />
+    </Style>
+    <Style Selector="Button.segmentBtn:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.segmentBtn.active">
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSelectedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem:selected /template/ ContentPresenter,
+                     ListBox.clFilesList ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.clFileCard">
+      <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="8,5" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem:pointerover Border.clFileCard">
+      <Setter Property="Background" Value="{DynamicResource BgSurfaceSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem:selected Border.clFileCard,
+                     ListBox.clFilesList ListBoxItem:selected:pointerover Border.clFileCard">
+      <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSelectedBrush}" />
+    </Style>
+    <Style Selector="Border.clFileRow">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="6,1" />
+    </Style>
+    <!-- 目录行是分组标题：没有选中态，点击只切换折叠。 -->
+    <Style Selector="Border.clDirRow">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.clDirRow:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+    </Style>
+    <!-- 状态底色只盖文件名那一行：这一行展开后还带着内嵌对象导航，整行铺底会把半个左栏
+         涂成一块色板，和右侧对比区形成明显色差。 -->
+    <Style Selector="Border.clFileLine">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem:pointerover Border.clFileLine">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem:selected Border.clFileLine,
+                     ListBox.clFilesList ListBoxItem:selected:pointerover Border.clFileLine">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+    </Style>
+    <!-- 选中指示沿用树里 nav-indicator 的做法：3×12 的短圆角条，只标文件名这一行，
+         不拉通整块内嵌导航（那会变成一根贯穿到底的绿线）。 -->
+    <Style Selector="Border.rowIndicator">
+      <Setter Property="Width" Value="3" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="Background" Value="{DynamicResource NavIndicatorBrush}" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.clFilesList ListBoxItem:selected Border.rowIndicator">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.clFileBadge">
+      <Setter Property="Background" Value="{DynamicResource NeutralStatusBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NeutralStatusBorderBrush}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource QuietContainerFrameThickness}" />
+      <Setter Property="Padding" Value="4,1" />
+    </Style>
+    <Style Selector="Border.clFileBadge TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource NeutralStatusFgBrush}" />
+    </Style>
+    <Style Selector="Border.clFileBadge PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource NeutralStatusFgBrush}" />
+    </Style>
+    <Style Selector="Border.clFileBadge.added PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" />
+    </Style>
+    <Style Selector="Border.clFileBadge.added TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" />
+    </Style>
+    <Style Selector="Border.clFileBadge.removed PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource TextDangerBrush}" />
+    </Style>
+    <Style Selector="Border.clFileBadge.removed TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextDangerBrush}" />
+    </Style>
+    <!-- 内嵌导航是这一行的内容，不是卡片：不给底色和边框，只靠缩进归属到文件名下。 -->
+    <Style Selector="Border.clEmbeddedNav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,2,0,0" />
+      <Setter Property="Margin" Value="0,2,0,1" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HeaderTemplate">
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+        </DataTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem /template/ Border#PART_LayoutRoot">
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem /template/ ContentPresenter#PART_HeaderPresenter">
+      <Setter Property="Padding" Value="2,1,6,1" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
+      <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+    </Style>
+    <!-- 选中只靠底色和字色，不再加粗、不再画指示条：这块的颜色已经够多了。 -->
+    <Style Selector="TreeView.diffNavigation TreeViewItem:selected">
+      <Setter Property="Foreground" Value="{DynamicResource NavSelectedFgBrush}" />
+    </Style>
+    <Style Selector="TreeView.diffNavigation TreeViewItem:selected /template/ Border#PART_LayoutRoot,
+                     TreeView.diffNavigation TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+    </Style>
+    <Style Selector="Expander.clDiagExpander">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="24" />
+    </Style>
+    <Style Selector="Expander.clDiagExpander /template/ ToggleButton#ExpanderHeader">
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource FgMetaBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Expander.clDiagExpander /template/ ToggleButton#ExpanderHeader:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="344" MinWidth="200" MaxWidth="480" />
+      <ColumnDefinition Width="8" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="6" Margin="8,8,4,8">
+      <!-- 头部压成三行：标识行 / desc 摘要 / 筛选 + 视图切换。文件列表是主界面，其余信息不与它争高度。 -->
+      <StackPanel Spacing="4" Margin="6,0">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
+          <TextBlock x:Name="ChangeTitle" Classes="textFieldLabel" VerticalAlignment="Center" />
+          <TextBlock x:Name="ChangeFileCount" Grid.Column="1" Classes="textMeta" VerticalAlignment="Center" />
+          <TextBlock x:Name="ChangeTotalStat" Grid.Column="2" Classes="textCode" FontSize="11"
+                     HorizontalAlignment="Right" VerticalAlignment="Center" />
+          <!-- 改动量是分页懒算的：没算完时明确标出进度，免得把部分和当成总量。 -->
+          <TextBlock x:Name="ChangeStatProgress" Grid.Column="3" Classes="textMeta" FontSize="10.5"
+                     VerticalAlignment="Center" IsVisible="False"
+                     ToolTip.Tip="文本文件的改动量按可见范围分页预取，滚动或筛选后继续统计；资产文件不统计。" />
+        </Grid>
+
+        <!-- desc：首个空行之前为摘要，其余为正文（quote）。不解析任何前缀。 -->
+        <Grid x:Name="DescriptionRow" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
+          <TextBlock x:Name="ChangeSummary" Classes="textMeta" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #ChangeSummary.Text}" />
+          <Button x:Name="DescriptionToggle" Grid.Column="1" Classes="descriptionToggle" Content="▸ 详情"
+                  Click="OnDescriptionToggle" IsVisible="False" AutomationProperties.Name="展开提交说明" />
+        </Grid>
+        <Grid x:Name="DescriptionQuoteHost" IsVisible="False" RowDefinitions="Auto,Auto">
+          <Border x:Name="DescriptionQuoteClip" Grid.Row="0">
+            <Grid>
+              <Border Classes="quoteFrame">
+                <TextBlock x:Name="ChangeQuote" Classes="textMeta quoteText" TextWrapping="Wrap" />
+              </Border>
+              <Border x:Name="DescriptionFade" VerticalAlignment="Bottom" Height="30" IsVisible="False"
+                      IsHitTestVisible="False">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Offset="0" Color="Transparent" />
+                    <GradientStop Offset="0.82" Color="Transparent" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+            </Grid>
+          </Border>
+          <Button x:Name="DescriptionFold" Grid.Row="1" Classes="descriptionToggle" HorizontalAlignment="Left"
+                  Content="⋯ 展开全部" Click="OnDescriptionFold" IsVisible="False"
+                  AutomationProperties.Name="展开全部正文" />
+        </Grid>
+
+        <TextBlock x:Name="ChangeWarning" Classes="textMeta" IsVisible="False" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextWarningBrush}" />
+      </StackPanel>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="4,0">
+        <TextBox x:Name="AssetFilter" PlaceholderText="筛选本 CL 文件 (Ctrl+F)" KeyDown="OnAssetFilterKey"
+                 TextChanged="OnAssetFilterChanged" AutomationProperties.Name="筛选当前提交单文件" />
+        <Border x:Name="ViewModeSwitch" Grid.Column="1" Classes="viewModeSegment" IsVisible="False">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button x:Name="TreeModeButton" Classes="segmentBtn" Click="OnTreeModeClick"
+                    AutomationProperties.Name="树形视图" ToolTip.Tip="按目录分组">
+              <PathIcon Data="M1,1.2 L4.4,1.2 L4.4,3.6 L1,3.6 Z M5.4,4.4 L10.8,4.4 L10.8,6.6 L5.4,6.6 Z M5.4,7.8 L10.8,7.8 L10.8,10 L5.4,10 Z"
+                        Width="12" Height="12" />
+            </Button>
+            <Button x:Name="ListModeButton" Classes="segmentBtn" Click="OnListModeClick"
+                    AutomationProperties.Name="列表视图" ToolTip.Tip="平铺列表">
+              <PathIcon Data="M1,1.6 L11,1.6 L11,3.5 L1,3.5 Z M1,5.1 L11,5.1 L11,7 L1,7 Z M1,8.6 L11,8.6 L11,10.5 L1,10.5 Z"
+                        Width="12" Height="12" />
+            </Button>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <WrapPanel x:Name="CategoryFilters" Grid.Row="2" Margin="4,0" ItemSpacing="4" LineSpacing="4" IsVisible="False" />
+
+      <Border Grid.Row="3" Background="{DynamicResource BgSurfaceSubtleBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="3">
+        <ListBox x:Name="AssetList" Classes="clFilesList" Background="Transparent" BorderThickness="0"
+                 SelectionChanged="OnSelectionChanged" AutoScrollToSelectedItem="False"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="当前提交单的文件">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.DataTemplates>
+            <DataTemplate DataType="local:ChangelistDirRow" x:DataType="local:ChangelistDirRow">
+              <Border Classes="clDirRow" PointerPressed="OnDirectoryRowPressed" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4" ToolTip.Tip="{Binding Tooltip}">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4" Margin="{Binding Indent}"
+                      VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Chevron}" FontSize="10" VerticalAlignment="Center"
+                             Foreground="{DynamicResource FgMetaBrush}" />
+                  <Image Grid.Column="1" Source="{Binding Icon}" Width="13" Height="13" VerticalAlignment="Center"
+                         RenderOptions.BitmapInterpolationMode="HighQuality" />
+                  <TextBlock Grid.Column="2" Text="{Binding Name}" Classes="textMeta" FontSize="11.5"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="3" Text="{Binding CountLabel}" Classes="textMeta" FontSize="10.5"
+                             VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+            <DataTemplate DataType="local:ChangelistFileRow" x:DataType="local:ChangelistFileRow">
+              <Border Classes="clFileRow" ToolTip.Tip="{Binding RowTooltip}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
+                <Grid RowDefinitions="Auto,Auto" Margin="{Binding Indent}">
+                  <!-- 单行：P4 动作图标 + 文件名 + 路径（仅列表模式） + 改动量。
+                       文件名优先：路径放不下就整段不显示，完整路径走 tooltip。 -->
+                  <Border Classes="clFileLine">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="6" Height="24">
+                      <Border Classes="rowIndicator" />
+                      <Image Grid.Column="1" Source="{Binding ActionIcon}" Width="14" Height="14" VerticalAlignment="Center"
+                             RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="5" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding PrimaryLabel}" Foreground="{DynamicResource FgPrimaryBrush}"
+                                   FontWeight="Medium" FontSize="12" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{Binding ListPath}" Classes="textMeta" FontSize="10.5"
+                                   VerticalAlignment="Center" IsVisible="{Binding ShowListPath}"
+                                   TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                      <TextBlock Grid.Column="3" Text="{Binding ShortHash}" Classes="textCode" FontSize="10.5"
+                                 VerticalAlignment="Center" IsVisible="{Binding HasDisplayName}"
+                                 Foreground="{DynamicResource FgMetaBrush}" />
+                      <TextBlock Grid.Column="4" Text="{Binding StatsLabel}" Classes="textCode" FontSize="10.5"
+                                 VerticalAlignment="Center" IsVisible="{Binding ShowStats}" />
+                    </Grid>
+                  </Border>
+                  <Border Grid.Row="1" Classes="clEmbeddedNav" IsVisible="{Binding ShowEmbeddedNavigation}">
+                    <StackPanel Spacing="1">
+                      <TreeView Classes="diffNavigation"
+                                ItemsSource="{Binding BusinessTreeItems}"
+                                SelectedItem="{Binding SelectedBusinessItem, Mode=TwoWay}"
+                                AutoScrollToSelectedItem="False"
+                                Padding="0" Background="Transparent" BorderThickness="0"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                AutomationProperties.Name="业务对象" />
+                      <Border Height="1" Margin="2,3,2,1" Background="{DynamicResource BorderSubtleBrush}" />
+                      <Expander Classes="clDiagExpander"
+                                IsExpanded="{Binding IsDiagnosticsExpanded, Mode=TwoWay}"
+                                ToolTip.Tip="{Binding DiagnosticsTooltip}"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.Name="引擎诊断">
+                        <Expander.Header>
+                          <TextBlock Text="引擎诊断" FontSize="11" FontWeight="Medium"
+                                     Foreground="{DynamicResource FgMetaBrush}" VerticalAlignment="Center" />
+                        </Expander.Header>
+                        <TreeView Classes="diffNavigation"
+                                  ItemsSource="{Binding DiagnosticTreeItems}"
+                                  SelectedItem="{Binding SelectedDiagnosticItem, Mode=TwoWay}"
+                                  MaxHeight="220" AutoScrollToSelectedItem="False"
+                                  Padding="0,2,0,0" Background="Transparent" BorderThickness="0"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  AutomationProperties.Name="引擎诊断树" />
+                      </Expander>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.DataTemplates>
+        </ListBox>
+      </Border>
+    </Grid>
+
+    <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Margin="0,8" IsHitTestVisible="False"
+            Background="{DynamicResource BorderSubtleBrush}" />
+    <GridSplitter Grid.Column="1" Background="Transparent" HorizontalAlignment="Stretch"
+                  ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" />
+    <Grid Grid.Column="2">
+      <ContentControl x:Name="ComparisonHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      <StackPanel x:Name="LoadPanel" Spacing="6" Margin="12" VerticalAlignment="Top">
+        <TextBlock x:Name="LoadStatus" Classes="textFieldLabel" TextWrapping="Wrap" />
+        <ProgressBar x:Name="LoadProgress" Height="3" Width="180" HorizontalAlignment="Left"
+                     IsIndeterminate="True" IsVisible="False" />
+        <ScrollViewer x:Name="LoadErrorPanel" IsVisible="False" MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
+          <SelectableTextBlock x:Name="LoadError" Classes="textSecondary" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextDangerBrush}" />
+        </ScrollViewer>
+        <Button x:Name="Retry" Classes="contentButton buttonSecondary buttonSmall" Content="重试"
+                HorizontalAlignment="Left" IsVisible="False" Click="OnRetry" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

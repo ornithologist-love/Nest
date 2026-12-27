@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PublishAot Condition="'$(Configuration)' == 'Release'">true</PublishAot>
+    <CopyOutputSymbolsToPublishDirectory Condition="'$(Configuration)' == 'Release'">false</CopyOutputSymbolsToPublishDirectory>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>HeronSnapshot</AssemblyName>
+    <Platform>x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>Snap</RootNamespace>
+    <ApplicationIcon>Assets\HeronSnapshot.ico</ApplicationIcon>
+    <Title>HeronSnapshot</Title>
+    <Product>HeronSnapshot</Product>
+    <Description>Simple screenshots and screen recording for Windows.</Description>
+    <Version>0.1.8</Version>
+    <StartupObject>Snap.CaptureTray</StartupObject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tray/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <!-- Snap UI and desktop capture imported from amixmon/snap-windows at c0d2192 (MIT). -->
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/HeronSnapshot.png" />
+    <None Update="LICENSE;THIRD-PARTY.txt;APACHE-2.0.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Semi.Avalonia" />
+    <PackageReference Include="System.Drawing.Common" />
+    <PackageReference Include="RapidOcrNet" ExcludeAssets="build" GeneratePathProperty="true" />
+    <None Include="$(PkgRapidOcrNet)/models/v5/ch_PP-OCRv5_mobile_det.onnx;$(PkgRapidOcrNet)/models/v5/ch_ppocr_mobile_v2.0_cls_infer.onnx"
+          Link="models/v5/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="models/ch/ch_PP-OCRv5_rec_mobile.onnx;models/ch/ppocrv5_dict.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/Client.Controls/Heron.ClientControls.csproj"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="Tray/HeronSnapshot.Tray.csproj" ReferenceOutputAssembly="false" Private="false"
+                      Condition="'$(PublishAot)' == 'true'" />
+  </ItemGroup>
+  <Target Name="ExcludeDevelopmentFilesFromRelease" AfterTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb' or '%(ResolvedFileToPublish.Extension)' == '.lib'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="PublishCaptureTray" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true'">
+    <MSBuild Projects="Tray/HeronSnapshot.Tray.csproj" Targets="Publish"
+             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);Version=$(Version);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" />
+  </Target>
+</Project>

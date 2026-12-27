@@ -13,6 +13,8 @@
     <PackageReference Include="Markdig" Version="0.41.3" GeneratePathProperty="true" />
     <EmbeddedResource Include="plugin.json" LogicalName="SkillsManager.PluginManifest.json" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../Assets/navigation.png" Link="navigation.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../Assets/SkillsManager.png" Link="icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="PublishPortableMarkdig" AfterTargets="Publish">
     <!-- Use the API-equivalent asset that doesn't require Immutable 8 by assembly identity. -->

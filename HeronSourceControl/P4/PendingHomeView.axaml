@@ -1,0 +1,403 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:HeronUAssetDiff"
+             xmlns:overlays="using:Heron.ClientControls.Overlays"
+             x:Class="HeronUAssetDiff.PendingHomeView"
+             x:CompileBindings="True">
+  <UserControl.Styles>
+    <Style Selector="Border.pendingToolbar">
+      <Setter Property="Background" Value="{DynamicResource BgSurfaceSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="Border.viewModeSegment">
+      <Setter Property="Background" Value="{DynamicResource BgContentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="2" />
+    </Style>
+    <Style Selector="Button.segmentBtn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.segmentBtn:pointerover">
+      <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.segmentBtn.active">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource NavSelectedFgBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="ListBox.pendingTree ListBoxItem">
+      <Setter Property="Padding" Value="4,1" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" x:DataType="local:PendingTreeNode" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ListBox.pendingTree ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+    </Style>
+    <Style Selector="ListBox.pendingTree ListBoxItem:selected /template/ ContentPresenter, ListBox.pendingTree ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+    </Style>
+    <Style Selector="ListBox.pendingTree Border.nav-indicator">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="ListBox.pendingTree ListBoxItem:selected Border.nav-indicator">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="Rectangle.dragTargetFrame">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Stroke" Value="{DynamicResource TextSuccessBrush}" />
+      <Setter Property="StrokeThickness" Value="1" />
+    </Style>
+    <Style Selector="ListBox.pendingTree.dragging ListBoxItem.dropTarget Rectangle.dragTargetFrame">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="StrokeDashArray" Value="3,2" />
+    </Style>
+    <Style Selector="ListBox.pendingTree.dragging ListBoxItem.activeTarget Rectangle.dragTargetFrame">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Fill" Value="{DynamicResource TextSuccessBrush}" />
+      <Setter Property="Opacity" Value="0.22" />
+    </Style>
+    <Style Selector="ListBox.pendingTree.dragging ListBoxItem.dragSource">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="ListBox.pendingTree.dragging Grid.pendingRow, Button.dropTarget">
+      <Setter Property="ToolTip.ServiceEnabled" Value="False" />
+    </Style>
+    <Style Selector="Button.dropTarget">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextSuccessBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.activeTarget">
+      <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" />
+    </Style>
+    <Style Selector="TextBlock#DragHint">
+      <Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" />
+    </Style>
+    <Style Selector="TextBlock#DragHint.blocked">
+      <Setter Property="Foreground" Value="{DynamicResource TextWarningBrush}" />
+    </Style>
+    <Style Selector="Border.pendingPill">
+      <Setter Property="Background" Value="{DynamicResource NeutralStatusBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NeutralStatusBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="5,1" />
+    </Style>
+    <Style Selector="Border.pendingPill TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource NeutralStatusFgBrush}" />
+    </Style>
+    <Style Selector="Border.pendingPill.added TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextSuccessBrush}" />
+    </Style>
+    <Style Selector="Border.pendingPill.removed TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextDangerBrush}" />
+    </Style>
+    <Style Selector="Border.pendingPill.shelf TextBlock, Border.pendingPill.locked TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextLinkBrush}" />
+    </Style>
+    <Style Selector="Border.pendingPill.attention TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextWarningBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.pendingChevron">
+      <Setter Property="Foreground" Value="{DynamicResource FgMetaBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.pendingChevron:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*">
+    <!-- Toolbar -->
+    <Border x:Name="WorkspaceToolbar" Classes="pendingToolbar">
+      <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+        <!-- Workspace Selector -->
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Border Classes="viewModeSegment" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button x:Name="FilesMode" Classes="segmentBtn active" Content="本地文件" Click="OnFilesMode" ToolTip.Tip="本地文件 (Ctrl+0)" />
+              <Button x:Name="PendingMode" Classes="segmentBtn" Content="待提交" Click="OnPendingMode" ToolTip.Tip="待提交 (Ctrl+1) · 可从本地文件、缩略图或资源管理器拖到这里" />
+              <Button x:Name="SubmittedMode" Classes="segmentBtn" Content="已提交" Click="OnSubmittedMode" ToolTip.Tip="查工作区提交 (Ctrl+2)" />
+            </StackPanel>
+          </Border>
+          <ComboBox x:Name="WorkspacePicker" MinWidth="160" MaxWidth="245"
+                    SelectionChanged="OnWorkspaceSelectionChanged"
+                    AutomationProperties.Name="P4 工作区选择">
+            <ComboBox.SelectionBoxItemTemplate>
+              <DataTemplate x:DataType="local:P4WorkspaceRecord">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+              </DataTemplate>
+            </ComboBox.SelectionBoxItemTemplate>
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="local:P4WorkspaceRecord">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Root}" Classes="textMeta" FontSize="11"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button x:Name="RefreshButton" Classes="contentButton buttonQuiet buttonSmall"
+                  Content="刷新" ToolTip.Tip="刷新工作区 (F5)"
+                  Click="OnRefreshClick" VerticalAlignment="Center" />
+        </StackPanel>
+
+
+        <Grid x:Name="PendingActions" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBox x:Name="FilterInput" MinWidth="80"
+                 HorizontalAlignment="Stretch" PlaceholderText="筛选 CL、说明、路径或状态…"
+                 TextChanged="OnFilterChanged" KeyDown="OnPendingFilterKey" VerticalAlignment="Center"
+                 ToolTip.Tip="按编号、说明、路径或状态筛选，如「需拉新」「待解决」「我已锁定」。用 // 开头的 Depot 路径精确定位文件或目录 (Ctrl+F)"
+                 AutomationProperties.Name="筛选待提交文件" />
+        <Button Grid.Column="1" x:Name="SearchShelvesButton" IsVisible="False" VerticalAlignment="Center"
+                Classes="contentButton buttonQuiet buttonSmall" Content="查搁置" Click="OnSearchShelves"
+                ToolTip.Tip="读取当前工作区还没展开的搁置单，用上面的条件查找文件" />
+        <Button Grid.Column="2" x:Name="ClearPendingFilter" IsVisible="False" VerticalAlignment="Center"
+                Classes="contentButton buttonQuiet buttonSmall" Content="清除" ToolTip.Tip="清除筛选 (Esc)"
+                AutomationProperties.Name="清除待提交筛选" Click="OnClearPendingFilter" />
+        </Grid>
+
+        <!-- Tree / List Toggle -->
+        <Border Grid.Column="1" Classes="viewModeSegment" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button x:Name="TreeModeButton" Classes="segmentBtn active" Content="树形"
+                    ToolTip.Tip="按公共路径前缀合并的树形视图" Click="OnTreeModeClick" />
+            <Button x:Name="ListModeButton" Classes="segmentBtn" Content="列表"
+                    ToolTip.Tip="平铺路径列表视图（同 P4V）" Click="OnListModeClick" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <Button x:Name="ExpandAllButton" Classes="contentButton buttonQuiet buttonSmall"
+                  Content="展开" ToolTip.Tip="全部展开" Click="OnExpandAllClick" />
+          <Button x:Name="CollapseAllButton" Classes="contentButton buttonQuiet buttonSmall"
+                  Content="折叠" ToolTip.Tip="全部折叠" Click="OnCollapseAllClick" />
+        </StackPanel>
+        </Grid>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button x:Name="NewChangelistButton" Classes="contentButton buttonSecondary buttonSmall"
+                  Content="新建 CL" ToolTip.Tip="新建待提交单，或把签出文件、搁置文件拖到这里"
+                  IsEnabled="{Binding #WorkspacePicker.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Click="OnNewChangelistClick" VerticalAlignment="Center" />
+          <Button x:Name="DepotHistoryButton" Classes="contentButton buttonQuiet buttonSmall"
+                  Content="按路径查历史" ToolTip.Tip="按 Depot 路径查历史，文件无需在待提交列表"
+                  IsEnabled="{Binding #WorkspacePicker.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Click="OnDepotHistoryClick" />
+          <Button x:Name="PendingSubmit" Classes="contentButton buttonSecondary buttonSmall" IsEnabled="False"
+                  Content="打开提交页…" Click="OnPendingSubmit" ToolTip.Tip="核对文件并保存，或继续打开项目提交页 (Ctrl+S)" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Sub-bar: workspace filter info & status -->
+    <Border Grid.Row="1" Padding="12,4" Background="{DynamicResource BgContentBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+        <StackPanel x:Name="PendingTools" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="False">
+          <Button x:Name="MovePendingButton" Classes="contentButton buttonQuiet buttonSmall" Content="移单…"
+                  ToolTip.Tip="移动到其他待提交单 (Ctrl+M)" />
+          <Button x:Name="ShelvePendingButton" Classes="contentButton buttonSecondary buttonSmall" Content="搁置…"
+                  ToolTip.Tip="搁置选中的工作稿 (Ctrl+H)" />
+          <Button x:Name="UnshelvePendingButton" Classes="contentButton buttonSecondary buttonSmall" Content="取回…"
+                  ToolTip.Tip="取回选中的搁置文件 (Ctrl+Shift+H)" />
+          <Button x:Name="SharedShelfButton" Classes="contentButton buttonQuiet buttonSmall" Content="按单号取回…"
+                  ToolTip.Tip="输入同事的搁置单号，核对后取回" />
+          <Button x:Name="RevertPendingButton" Classes="contentButton buttonQuiet buttonSmall" Content="还原…"
+                  ToolTip.Tip="先看差异，再还原勾选的文件 (Ctrl+R)" />
+        </StackPanel>
+        <Button x:Name="CancelSync" Grid.Column="3" Content="取消更新" IsVisible="False" Classes="contentButton buttonQuiet buttonSmall" />
+        <CheckBox x:Name="FollowDiff" Grid.Column="4" Content="差异摘要" VerticalAlignment="Center"
+                  ToolTip.Tip="选文件、目录或整单查看差异。已签出的普通文本可按段还原。" />
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+          <TextBlock x:Name="WorkspaceMetaText" Classes="textMeta" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #WorkspaceMetaText.Text}" />
+          <ProgressBar x:Name="LoadingBar" Grid.Column="1" Width="96" Height="3" IsIndeterminate="True"
+                       IsVisible="False" VerticalAlignment="Center" />
+        </Grid>
+        <TextBlock x:Name="SummaryText" Grid.Column="2" Classes="textMeta" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" MaxWidth="420" ToolTip.Tip="{Binding #SummaryText.Text}"
+                   Text="Ctrl+D 打开 CL Diff" />
+        <TextBlock x:Name="DragHint" Grid.Column="1" Grid.ColumnSpan="4" IsVisible="False" IsHitTestVisible="False"
+                   Background="{DynamicResource BgContentBrush}" TextTrimming="CharacterEllipsis"
+                   FontWeight="SemiBold" AutomationProperties.Name="拖动文件的目标和范围" />
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="2" x:Name="SubmitNotice" IsVisible="False" Padding="12,5"
+            Background="{DynamicResource BgSurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+        <TextBlock x:Name="SubmitResult" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="3"
+                   ToolTip.Tip="{Binding #SubmitResult.Text}" AutomationProperties.Name="P4V 提交核对结果" />
+        <Button Grid.Column="1" x:Name="ViewResult" Content="查看整单" Classes="contentButton buttonSecondary buttonSmall" Click="OnViewResult" />
+        <Button Grid.Column="2" x:Name="FindRemaining" Content="定位仍签出的文件" Classes="contentButton buttonSecondary buttonSmall" Click="OnFindRemaining" />
+        <Button Grid.Column="3" x:Name="CheckResult" Content="重新核对" Classes="contentButton buttonQuiet buttonSmall" Click="OnCheckSubmitResult" />
+        <Button Grid.Column="4" x:Name="DismissResult" Content="关闭" Classes="contentButton buttonQuiet buttonSmall" Click="OnDismissSubmitResult" />
+      </Grid>
+    </Border>
+
+    <!-- Main Pending Tree/List -->
+    <Grid x:Name="HomeContent" Grid.Row="3" ColumnDefinitions="*,0,0" ClipToBounds="True">
+      <Border x:Name="PendingList" Margin="10,8" Background="{DynamicResource BgSurfaceSubtleBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}"
+              BorderThickness="1" Padding="6,4">
+        <ListBox x:Name="PendingTree" Classes="pendingTree"
+                  Background="Transparent" BorderThickness="0"
+                  AutoScrollToSelectedItem="False"
+                  SelectionMode="Multiple"
+                  DragDrop.AllowDrop="True"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  AutomationProperties.Name="待提交更改列表">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:PendingTreeNode">
+              <Grid Classes="pendingRow" Margin="{Binding Indent}" ColumnDefinitions="Auto,18,Auto,*,Auto,Auto" ColumnSpacing="6"
+                    VerticalAlignment="Center" ToolTip.Tip="{Binding Tooltip}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4"
+                    Background="Transparent">
+                <!-- Selection Pill Indicator -->
+                <Border Classes="nav-indicator" Width="3" Height="14"
+                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                        IsHitTestVisible="False" Background="{DynamicResource NavIndicatorBrush}" />
+
+                <Button Grid.Column="1" Classes="pendingChevron" Content="{Binding Chevron}" IsVisible="{Binding CanExpand}"
+                        Width="18" VerticalAlignment="Center"
+                        Focusable="False" Click="OnRowToggleClick"
+                        AutomationProperties.Name="{Binding ExpandLabel}" />
+
+                <!-- Use the same P4V icon set for changelists, folders and files. -->
+                <Grid Grid.Column="2" Width="16" Height="16" VerticalAlignment="Center">
+                  <Image Source="{Binding Icon}" Width="15" Height="15"
+                         IsVisible="{Binding HasIcon}"
+                         VerticalAlignment="Center" HorizontalAlignment="Center"
+                         RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+                </Grid>
+
+                <!-- Main Text -->
+                <Grid Grid.Column="3" VerticalAlignment="Center">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsChangelist}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource FgPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Subtitle}"
+                               IsVisible="{Binding HasSubtitle}"
+                               Classes="textMeta"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                             FontSize="12"
+                             FontWeight="Medium"
+                             IsVisible="{Binding IsDirectory}"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                             FontSize="12"
+                             FontWeight="SemiBold"
+                             IsVisible="{Binding IsShelf}"
+                             Foreground="{DynamicResource FgPrimaryBrush}"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                             FontSize="12"
+                             IsVisible="{Binding IsFile}"
+                             Foreground="{DynamicResource FgPrimaryBrush}"
+                             VerticalAlignment="Center" />
+                  <Button Content="{Binding Title}" IsVisible="{Binding IsMore}" Padding="4,0"
+                          Classes="contentButton buttonQuiet buttonSmall"
+                          HorizontalAlignment="Left"
+                          Focusable="False" Click="OnRowToggleClick" />
+                </Grid>
+
+                <!-- Secondary Badge (User or #rev <type>) -->
+                <TextBlock Grid.Column="4" Text="{Binding SecondaryBadgeText}"
+                           IsVisible="{Binding HasSecondaryBadge}"
+                           Classes="textMeta" FontSize="11"
+                           VerticalAlignment="Center" Margin="6,0,0,0" />
+
+                <!-- Primary Pill Badge (file count or action) -->
+                <Border Grid.Column="5" Classes="pendingPill"
+                        Classes.added="{Binding IsAdded}"
+                        Classes.removed="{Binding IsRemoved}"
+                        Classes.shelf="{Binding ShowShelfBadge}"
+                        Classes.locked="{Binding HasSubmitLock}"
+                        Classes.attention="{Binding NeedsAttention}"
+                        IsVisible="{Binding HasBadge}"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding BadgeText}" FontSize="11.5" VerticalAlignment="Center" />
+                </Border>
+
+                <Rectangle Grid.ColumnSpan="6" Classes="dragTargetFrame" IsHitTestVisible="False" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <!-- Empty / Error Overlay -->
+      <StackPanel x:Name="StatusOverlay" IsVisible="False" Spacing="10"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
+        <TextBlock x:Name="StatusTitle" Classes="textPageTitle" HorizontalAlignment="Center" />
+        <TextBlock x:Name="StatusDetail" Classes="textSecondary" TextWrapping="Wrap" TextAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button x:Name="StatusRetryButton" Content="重试" Classes="contentButton buttonSecondary buttonMedium"
+                  Click="OnRefreshClick" />
+          <Button x:Name="StatusDiscoverButton" Content="重新扫描工作区" Classes="contentButton buttonQuiet buttonMedium"
+                  Click="OnDiscoverWorkspacesClick" />
+        </StackPanel>
+      </StackPanel>
+      <local:LocalFilesView x:Name="LocalFiles" IsVisible="False" />
+      <local:SubmittedView x:Name="Submitted" IsVisible="False" />
+      <GridSplitter Grid.Column="1" x:Name="SummarySplitter" ResizeDirection="Columns" HorizontalAlignment="Stretch" IsVisible="False" />
+      <Grid Grid.Column="2" x:Name="SummaryDock" RowDefinitions="Auto,*" Margin="6,7,10,7" IsVisible="False">
+        <Grid ColumnDefinitions="*,Auto" Margin="3,0,3,4">
+          <TextBlock x:Name="SummaryCount" Classes="textMeta" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <CheckBox x:Name="SummaryAll" Grid.Column="1" Content="单内全部" IsVisible="False"
+                    ToolTip.Tip="显示这次提交中所有符合文件筛选的改动" />
+        </Grid>
+        <local:P4DiffSummary Grid.Row="1" x:Name="FileSummary" />
+        <ListBox Grid.Row="1" x:Name="SummaryCards" IsVisible="False" Background="Transparent" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="所选文件的差异摘要">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.Styles>
+            <Style Selector="ListBox#SummaryCards > ListBoxItem">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+              <Setter Property="Padding" Value="0,0,0,6" />
+            </Style>
+          </ListBox.Styles>
+        </ListBox>
+      </Grid>
+      <!-- Non-modal side peek: list and toolbar remain interactive. -->
+      <overlays:SidePeek Grid.ColumnSpan="3" x:Name="Peek" AutomationProperties.Name="文件侧边预览"
+                         Closing="OnPeekClosing" Closed="OnPeekClosed">
+        <overlays:SidePeek.HeaderActions>
+          <Button x:Name="PeekOpenFull" Classes="contentButton buttonQuiet buttonSmall"
+                  Content="打开 CL Diff" Click="OnPeekOpenFullClick" VerticalAlignment="Center" />
+        </overlays:SidePeek.HeaderActions>
+      </overlays:SidePeek>
+    </Grid>
+  </Grid>
+</UserControl>

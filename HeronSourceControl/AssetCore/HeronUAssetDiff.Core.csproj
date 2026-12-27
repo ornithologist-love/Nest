@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="UAssetAPI" HintPath="../ThirdParty/UAssetAPI/UAssetAPI.dll" />
+    <Reference Include="Newtonsoft.Json" HintPath="../ThirdParty/UAssetAPI/Newtonsoft.Json.dll" />
+    <Reference Include="ZstdSharp" HintPath="../ThirdParty/UAssetAPI/ZstdSharp.dll" />
+  </ItemGroup>
+</Project>

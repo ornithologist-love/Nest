@@ -79,6 +79,10 @@ public sealed class SkillsManagerModule : IClientPluginModule
             PageContent = workbench
         };
         window.Styles.Add(SkillsWorkbench.CreateWorkbenchStyle());
+        using var icon = File.OpenRead(Path.Combine(Path.GetDirectoryName(typeof(SkillsManagerModule).Assembly.Location)!, "icon.png"));
+        var logo = new Avalonia.Media.Imaging.Bitmap(icon);
+        window.Icon = new WindowIcon(logo);
+        window.TitleIcon = logo;
 
         var confirmed = false;
         var confirming = false;
@@ -100,7 +104,11 @@ public sealed class SkillsManagerModule : IClientPluginModule
             finally { confirming = false; }
         };
         window.Opened += async (_, _) => await workbench.RefreshAsync();
-        window.Closed += (_, _) => _windows.Remove(window);
+        window.Closed += (_, _) =>
+        {
+            _windows.Remove(window);
+            logo.Dispose();
+        };
         _windows.Add(window, workbench);
         window.Show();
     }

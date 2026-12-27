@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "heron.source-control",
+  "display_name": "HeronSourceControl",
+  "version": "0.1.0",
+  "host_api": "4.1",
+  "update_mode": "restart_required",
+  "modules": [
+    {
+      "name": "SourceControl",
+      "assembly": "Heron.Plugin.SourceControl.dll",
+      "entry_type": "Heron.Plugins.SourceControl.SourceControlModule",
+      "load": "startup"
+    }
+  ]
+}

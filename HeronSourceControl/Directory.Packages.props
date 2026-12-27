@@ -1,0 +1,6 @@
+<Project>
+  <Import Project="$(HeronSourceRoot)/Directory.Packages.props" />
+  <ItemGroup>
+    <PackageVersion Include="DiffPlex" Version="1.9.0" />
+  </ItemGroup>
+</Project>

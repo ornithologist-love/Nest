@@ -2,15 +2,17 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>SessionArchive</AssemblyName>
+    <ApplicationIcon>../../Assets/SessionArchive.ico</ApplicationIcon>
     <TargetFramework>net8.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.3.7</Version>
+    <Version>0.3.9</Version>
     <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">../../../../Ksf/Heron</HeronSourceRoot>
     <HeronSourceRoot>$([System.IO.Path]::GetFullPath('$(HeronSourceRoot)', '$(MSBuildProjectDirectory)'))</HeronSourceRoot>
   </PropertyGroup>
   <ItemGroup>
+    <AvaloniaResource Include="$(ApplicationIcon)" Link="Assets/SessionArchive.ico" />
     <Compile Include="../Heron/SessionArchive/ArchivePage.cs;../Heron/SessionArchive/ArchiveTranscript.cs;../Heron/SessionArchive/MemorySettingsView.cs;../Heron/SessionArchive/ArchiveAuditView.cs" Link="%(Filename)%(Extension)" />
     <ProjectReference Include="../../Source/SessionArchive/Heron.SessionArchive.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="$(HeronSourceRoot)/Source/Client.Controls/Heron.ClientControls.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />

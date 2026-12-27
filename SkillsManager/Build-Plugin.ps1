@@ -47,7 +47,7 @@ try {
         Remove-Item $runtimes -Recurse -Force
     }
 
-    foreach ($file in 'plugin.json', 'Heron.Plugin.SkillsManager.dll', 'Heron.Plugin.SkillsManager.deps.json', 'SkillsManager.Workbench.dll', 'Markdig.dll') {
+    foreach ($file in 'plugin.json', 'navigation.png', 'icon.png', 'Heron.Plugin.SkillsManager.dll', 'Heron.Plugin.SkillsManager.deps.json', 'SkillsManager.Workbench.dll', 'Markdig.dll') {
         if (!(Test-Path (Join-Path $staging $file) -PathType Leaf)) { throw "Missing plugin payload: $file" }
     }
 
