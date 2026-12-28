@@ -530,6 +530,20 @@ public partial class OpenMindWorkspace : UserControl
 
     public Task OpenDocumentAsync() => _viewModel?.OpenDocumentAsync() ?? Task.CompletedTask;
 
+    public bool TryPrepareRelease()
+    {
+        if (_viewModel is not { } vm) return true;
+        if (vm.HasPendingDocumentWork) return false;
+        CommitPendingMarkdownEdits();
+        SaveWorkspaceState();
+        if (vm.DocumentTabs.Any(tab => tab.IsDirty))
+        {
+            _ = vm.FlushAutomaticSavesAsync();
+            return false;
+        }
+        return true;
+    }
+
     public async Task<bool> ConfirmCloseAsync()
     {
         if (_viewModel is { } vm && !await vm.ConfirmCloseAsync()) return false;

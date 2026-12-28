@@ -11,6 +11,9 @@ public partial class MainWindowViewModel
     private readonly HashSet<DocumentTab> _autosavePending = [];
     private Task? _autosaveTask;
 
+    internal bool HasPendingDocumentWork =>
+        _runningFileOperation || IsDocumentBusy || _saving || _autosaveTask != null;
+
     private void QueueAutomaticSave(DocumentTab tab)
     {
         tab.EditVersion++;

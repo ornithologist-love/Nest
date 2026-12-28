@@ -33,7 +33,17 @@ public sealed class OpenMindModule : IClientPluginModule
             Dispatcher.UIThread.InvokeAsync(() => ShowEditorWindow(), DispatcherPriority.Normal, token).GetTask());
         _openEditor = context.RegisterCommand(open);
         _page = context.RegisterPage(new ClientPluginPage("heron.openmind", "脑图", "OrganizationHorizontal", 62,
-            CreatePage, KeepMounted: true) { SidebarAction = open });
+            CreatePage)
+        {
+            SidebarAction = open,
+            TryReleaseView = _ =>
+            {
+                if (_workspace is not { } workspace) return true;
+                if (!workspace.TryPrepareRelease()) return false;
+                _workspace = null;
+                return true;
+            }
+        });
         return Task.CompletedTask;
     }
 
