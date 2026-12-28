@@ -37,6 +37,9 @@ class NativeRecallTests(unittest.TestCase):
             meta = {'status':'active', 'is_latest':True}
             exp.add(ids=[pid('meaning:0'), pid('aspect:0'), pid('aspect:1'), pid('private:0')],
                     embeddings=[[1,.1,0],[0,1,0],[1,.3,0],[1,0,0]], metadatas=[meta]*4)
+            # Higher-ranked points from another workspace must not crowd out scoped cards.
+            exp.add(ids=[pid(f'outside:{i}') for i in range(420)],
+                    embeddings=[[1, i / 10000, 0] for i in range(420)], metadatas=[meta]*420)
             facts.add(ids=[pid('identifier')], embeddings=[[1,.2,0]], metadatas=[meta])
             client.close()
 

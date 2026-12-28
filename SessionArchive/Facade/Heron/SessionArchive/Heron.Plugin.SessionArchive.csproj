@@ -8,7 +8,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>0.3.9</Version>
+    <Version>0.3.10</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Source/SessionArchive/Heron.SessionArchive.csproj" />

@@ -14,6 +14,9 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from worker import SEARCH_POOL, fuse_recall, lexical_ranking
 
+# Initial index window, not a limit on how far a workspace can be searched.
+DENSE_INITIAL_WINDOW = 400
+
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -68,6 +71,31 @@ def points(root, cards):
     return experiences, facts
 
 
+def scoped_scores(collection, vector, scope):
+    # Chroma's ids pre-filter scans each batch. Grow one ranked prefix instead,
+    # counting distinct cards because an experience can have multiple search keys.
+    count = collection.count()
+    window = min(count, max(SEARCH_POOL, DENSE_INITIAL_WINDOW))
+    target = min(SEARCH_POOL, len(set(scope.values())))
+    scores = {}
+    while window:
+        hits = collection.query(query_embeddings=[vector],
+            where={'$and': [{'status': 'active'}, {'is_latest': True}]},
+            n_results=window, include=['distances'])
+        distances = hits['distances'][0]
+        for pid, distance in zip(hits['ids'][0], distances):
+            score = 1.0 - distance
+            if score < 0.3:
+                return scores
+            card_id = scope.get(pid)
+            if card_id is not None:
+                scores[card_id] = max(scores.get(card_id, 0), score)
+        if len(scores) >= target or window >= count or len(distances) < window:
+            break
+        window = min(count, window * 2)
+    return scores
+
+
 def dense_ranking(root, query, cards):
     vector_dir = root / 'data' / 'data' / 'vector_db'
     if not (vector_dir / 'chroma.sqlite3').is_file():
@@ -92,16 +120,8 @@ def dense_ranking(root, query, cards):
         dense = {}
         for name, scope in selected:
             collection = client.get_collection(name, embedding_function=None)
-            allowed = list(scope)
-            for start in range(0, len(allowed), 1000):
-                ids = allowed[start:start + 1000]
-                hits = collection.query(query_embeddings=[vector], ids=ids,
-                    where={'$and': [{'status': 'active'}, {'is_latest': True}]},
-                    n_results=SEARCH_POOL, include=['distances'])
-                for pid, distance in zip(hits['ids'][0], hits['distances'][0]):
-                    card_id, score = scope.get(pid), 1.0 - distance
-                    if card_id is not None and score >= 0.3:
-                        dense[card_id] = max(dense.get(card_id, 0), score)
+            for card_id, score in scoped_scores(collection, vector, scope).items():
+                dense[card_id] = max(dense.get(card_id, 0), score)
         return dict(sorted(dense.items(), key=lambda item: (-item[1], item[0]))[:SEARCH_POOL])
     finally:
         client.close()
