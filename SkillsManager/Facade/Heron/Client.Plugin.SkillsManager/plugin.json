@@ -2,8 +2,8 @@
   "schema_version": 1,
   "id": "heron.skills-manager",
   "display_name": "Skills 管理器",
-  "version": "0.1.2",
-  "host_api": "4.1",
+  "version": "0.1.3",
+  "host_api": "5.0",
   "update_mode": "restart_required",
   "modules": [
     {

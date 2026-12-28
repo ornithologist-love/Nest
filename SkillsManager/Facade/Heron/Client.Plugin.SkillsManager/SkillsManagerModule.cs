@@ -37,10 +37,17 @@ public sealed class SkillsManagerModule : IClientPluginModule
             "Skills",
             "PuzzlePiece",
             63,
-            CreatePage,
-            KeepMounted: true)
+            CreatePage)
         {
-            SidebarAction = open
+            SidebarAction = open,
+            TryReleaseView = _ =>
+            {
+                if (_pageWorkbench is not { } workbench) return true;
+                workbench.PersistState();
+                if (workbench.IsBusy || workbench.HasUnsavedDrafts) return false;
+                _pageWorkbench = null;
+                return true;
+            }
         });
         return Task.CompletedTask;
     }
