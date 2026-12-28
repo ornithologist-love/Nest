@@ -39,4 +39,4 @@ pwsh -File ./Build-DesktopTools.ps1 -HeronRoot ../Heron
 
 ## 插件图标
 
-六个插件共用 [图标生成器](Icons/Generate)，各自保留独立的图形和配色。初始化子模块后，在仓库根目录运行 `dotnet run --project Icons/Generate`，生成 Windows 多尺寸 ICO、彩色 PNG 和常态、选中态侧栏蒙版。
+应用图标（`.ico`、`.png`）和侧栏图标（`navigation.png`）随各插件源码存放在各自的 `Assets` 目录，构建和打包直接使用这些文件。更换图标时更新对应插件的资源即可。
