@@ -8,8 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SkillsManager" />
-    <ProjectReference Include="$(HeronSourceRoot)/Source/Client.Controls/Heron.ClientControls.csproj" />
-    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Desktop/Heron.ClientFramework.Desktop.csproj" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Heron.ClientControls.csproj" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Desktop/Heron.ClientFramework.Desktop.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.3" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />

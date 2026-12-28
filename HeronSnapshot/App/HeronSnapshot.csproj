@@ -32,7 +32,7 @@
           Link="models/v5/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="models/ch/ch_PP-OCRv5_rec_mobile.onnx;models/ch/ppocrv5_dict.txt"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <ProjectReference Include="$(HeronSourceRoot)/Source/Client.Controls/Heron.ClientControls.csproj"
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Heron.ClientControls.csproj"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="Tray/HeronSnapshot.Tray.csproj" ReferenceOutputAssembly="false" Private="false"
                       Condition="'$(PublishAot)' == 'true'" />

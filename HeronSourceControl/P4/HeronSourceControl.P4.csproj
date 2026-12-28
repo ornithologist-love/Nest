@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HeronSourceControl" />
-    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Desktop/Heron.ClientFramework.Desktop.csproj"
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Desktop/Heron.ClientFramework.Desktop.csproj"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <AvaloniaResource Include="Assets/P4V/p4v_*.png" />
     <Content Include="../ThirdParty/UAssetAPI/LICENSE.*;../ThirdParty/UAssetAPI/NOTICE.UAssetAPI.md;Assets/LICENSE.DiffPlex.txt"

@@ -5,7 +5,7 @@
     <AssemblyName>Heron.Plugin.SourceControl</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
     <Compile Include="../../../../DesktopTools/DesktopToolModule.cs" Link="DesktopToolModule.cs" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../App/Assets/navigation.png" Link="navigation.png" CopyToOutputDirectory="PreserveNewest" />

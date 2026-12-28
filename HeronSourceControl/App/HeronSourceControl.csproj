@@ -25,7 +25,7 @@
     <CargoExecutable Condition="'$(CargoExecutable)' == ''">cargo</CargoExecutable>
     <HeronBuildNativeSyntax Condition="'$(HeronBuildNativeSyntax)' == ''">true</HeronBuildNativeSyntax>
   </PropertyGroup>
-  <Import Project="$(HeronSourceRoot)/Source/Syntax.Native/Build.targets" />
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Syntax.Native/Build.targets" />
 
   <ItemGroup>
     <ProjectReference Include="../P4/HeronSourceControl.P4.csproj"

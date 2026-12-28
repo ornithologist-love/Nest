@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Source/OpenMind.Editor/OpenMind.Editor.csproj" />
-    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
     <PackageReference Include="Markdig" Version="0.41.3" GeneratePathProperty="true" />
     <EmbeddedResource Include="plugin.json" LogicalName="OpenMind.PluginManifest.json" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />

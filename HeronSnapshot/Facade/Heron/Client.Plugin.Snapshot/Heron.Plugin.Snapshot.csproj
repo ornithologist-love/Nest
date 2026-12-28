@@ -5,7 +5,7 @@
     <AssemblyName>Heron.Plugin.Snapshot</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework.Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
     <Compile Include="../../../../DesktopTools/DesktopToolModule.cs" Link="DesktopToolModule.cs" />
     <Compile Include="../../../App/Capture/CaptureOutputPath.cs" Link="CaptureOutputPath.cs" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
