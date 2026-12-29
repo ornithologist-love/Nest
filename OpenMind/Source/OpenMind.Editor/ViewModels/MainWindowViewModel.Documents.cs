@@ -58,7 +58,7 @@ public partial class MainWindowViewModel
     {
         await RunFileOperationAsync(async () =>
         {
-            using var asset = AssetLoader.Open(new Uri("avares://OpenMind.Editor/Assets/manual.md"));
+            using var asset = AssetLoader.Open(new Uri($"avares://{typeof(MainWindowViewModel).Assembly.GetName().Name}/Assets/manual.md"));
             using var reader = new StreamReader(asset, Encoding.UTF8);
             var manualPath = Path.Combine(_dataDirectory, BundledUserManualFileName);
             Directory.CreateDirectory(_dataDirectory);

@@ -10,12 +10,14 @@ $OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 $project = Join-Path $PSScriptRoot 'Facade/Heron/Client.Plugin.OpenMind/Heron.Plugin.OpenMind.csproj'
 $manifestPath = Join-Path (Split-Path $project) 'plugin.json'
 $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+# Avalonia resolves avares URIs by assembly name across all live load contexts.
+$editorAssembly = "OpenMind.Editor.v$($manifest.version)"
 $output = Join-Path $OutputRoot "$($manifest.id)/$($manifest.version)"
 $archive = Join-Path $OutputRoot "$($manifest.id)-$($manifest.version).zip"
 $staging = Join-Path $OutputRoot ('.openmind-' + [guid]::NewGuid().ToString('N'))
 try {
     & dotnet publish $project -c $Configuration --configfile (Join-Path $HeronRoot 'nuget.config') `
-        "-p:HeronSourceRoot=$HeronRoot" -p:OpenMindPluginBuild=true --no-self-contained -o $staging --nologo
+        "-p:HeronSourceRoot=$HeronRoot" "-p:OpenMindPluginAssembly=$editorAssembly" --no-self-contained -o $staging --nologo
     if ($LASTEXITCODE -ne 0) { throw "OpenMind plugin build failed: $LASTEXITCODE" }
 
     $deps = Join-Path $staging 'Heron.Plugin.OpenMind.deps.json'
@@ -38,7 +40,7 @@ try {
         Get-ChildItem $runtimes -Directory | Where-Object Name -ne 'win-x64' | Remove-Item -Recurse
         Get-ChildItem -LiteralPath $runtimes -File -Recurse -Filter '*.pdb' | Remove-Item
     }
-    foreach ($file in 'plugin.json', 'navigation.png', 'icon.png', 'Heron.Plugin.OpenMind.dll', 'Heron.Plugin.OpenMind.deps.json', 'OpenMind.Editor.dll', 'SkiaSharp.dll', 'runtimes/win-x64/native/libSkiaSharp.dll') {
+    foreach ($file in 'plugin.json', 'navigation.png', 'icon.png', 'Heron.Plugin.OpenMind.dll', 'Heron.Plugin.OpenMind.deps.json', "$editorAssembly.dll", 'SkiaSharp.dll', 'runtimes/win-x64/native/libSkiaSharp.dll') {
         if (!(Test-Path (Join-Path $staging $file) -PathType Leaf)) { throw "Missing plugin payload: $file" }
     }
     New-Item -ItemType Directory -Path (Split-Path $output) -Force | Out-Null

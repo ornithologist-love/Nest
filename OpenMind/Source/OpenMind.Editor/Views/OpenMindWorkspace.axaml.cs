@@ -508,7 +508,7 @@ public partial class OpenMindWorkspace : UserControl
 
     internal static void InstallEditorStyles(Styles styles)
     {
-        var root = new Uri("avares://OpenMind.Editor/");
+        var root = new Uri($"avares://{typeof(OpenMindWorkspace).Assembly.GetName().Name}/");
         foreach (var path in new[] { "MindView/Themes/Common.axaml", "Views/WorkbenchStyles.axaml" })
             styles.Add(new StyleInclude(root) { Source = new Uri(root, path) });
     }
