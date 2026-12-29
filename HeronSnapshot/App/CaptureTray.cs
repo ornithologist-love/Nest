@@ -13,7 +13,7 @@ namespace Snap;
 
 internal sealed class CaptureTray : IDisposable
 {
-    private const string Identity = "HeronSnapshot.Tray.Windows.v1";
+    private const string Identity = SnapshotPaths.TrayPipeName;
     private readonly NativeTray tray;
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim commands = new(1);
@@ -40,7 +40,7 @@ internal sealed class CaptureTray : IDisposable
             string command = args.Contains(SnapshotPaths.StartupArgument) || args.Contains("--background") ? "background"
                 : args.Contains("--record") ? "record" : args.Contains("--capture") ? "capture" : "settings";
 #if !CAPTURELAB_TRAY
-            string trayPath = Path.Combine(AppContext.BaseDirectory, "HeronSnapshot.Tray.exe");
+            string trayPath = Path.Combine(AppContext.BaseDirectory, SnapshotPaths.TrayExecutable);
             if (File.Exists(trayPath))
             {
                 var launch = new ProcessStartInfo(trayPath);

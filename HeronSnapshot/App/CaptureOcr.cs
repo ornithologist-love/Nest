@@ -24,7 +24,11 @@ internal static class CaptureOcr
         using var png = new MemoryStream();
         image.Save(png, PngBitmapEncoderOptions.Default);
         var bytes = png.ToArray();
-        return await Task.Run(() => Recognize(AppContext.BaseDirectory, bytes), token).ConfigureAwait(false);
+        return await Task.Run(async () =>
+        {
+            var directory = await SnapshotPaths.OcrDirectoryAsync(token).ConfigureAwait(false);
+            return Recognize(directory, bytes);
+        }, token).ConfigureAwait(false);
     }
 
     private static string Recognize(string directory, byte[] png)

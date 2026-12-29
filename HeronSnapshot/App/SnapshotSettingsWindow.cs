@@ -27,7 +27,7 @@ internal sealed class SnapshotSettingsWindow : Window
         MinHeight = 400;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-        using var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://HeronSnapshot/Assets/HeronSnapshot.png"));
+        using var stream = Avalonia.Platform.AssetLoader.Open(new Uri($"avares://{typeof(SnapshotSettingsWindow).Assembly.GetName().Name}/Assets/HeronSnapshot.png"));
         var logo = new Avalonia.Media.Imaging.Bitmap(stream);
         Icon = new WindowIcon(logo);
         Closed += (_, _) => logo.Dispose();

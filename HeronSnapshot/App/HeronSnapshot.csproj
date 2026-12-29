@@ -47,4 +47,5 @@
     <MSBuild Projects="Tray/HeronSnapshot.Tray.csproj" Targets="Publish"
              Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);Version=$(Version);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" />
   </Target>
+  <Import Project="$(SnapshotDistributionTargets)" Condition="'$(SnapshotDistributionTargets)' != ''" />
 </Project>

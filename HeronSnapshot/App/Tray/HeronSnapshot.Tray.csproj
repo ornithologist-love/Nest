@@ -38,4 +38,5 @@
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb' or '%(ResolvedFileToPublish.Extension)' == '.lib'" />
     </ItemGroup>
   </Target>
+  <Import Project="$(SnapshotDistributionTargets)" Condition="'$(SnapshotDistributionTargets)' != ''" />
 </Project>

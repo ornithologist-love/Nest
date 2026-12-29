@@ -7,7 +7,7 @@ namespace Snap;
 internal static class SnapshotStartup
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "HeronSnapshot";
+    private const string ValueName = SnapshotPaths.StartupValueName;
 
     internal static bool IsRegistered()
     {
