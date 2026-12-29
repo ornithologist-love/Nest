@@ -2,8 +2,8 @@
   "schema_version": 1,
   "id": "heron.snapshot",
   "display_name": "HeronSnapshot",
-  "version": "0.1.0",
-  "host_api": "4.1",
+  "version": "0.1.1",
+  "host_api": "5.0",
   "update_mode": "restart_required",
   "modules": [
     {

@@ -1,6 +1,6 @@
 # HeronSnapshot
 
-Windows x64 的截图、标注、文字识别和录屏工具。可从宿主的 `heron.snapshot` 页面启动，也可完整解压[便携包](../README.md#windows-桌面工具)后运行 `HeronSnapshot.exe`。
+Windows x64 的截图、标注、文字识别和录屏工具。可从宿主的 `heron.snapshot` 页面启动，也可完整解压[插件包](#windows-x64-插件打包)后运行 `App/HeronSnapshot.exe`。
 
 ## 运行方式
 
@@ -11,3 +11,13 @@ Windows x64 的截图、标注、文字识别和录屏工具。可从宿主的 `
 ## 离线识别
 
 中英文 OCR 模型和运行库随包提供，首次识别无需下载。移动到其他电脑时请保留完整应用目录。
+
+## Windows x64 插件打包
+
+在本产品目录运行以下命令。需要 PowerShell 7.2+、支持 .NET 8 和 C# 13 的 .NET SDK、MSVC C++ 桌面工具和 Windows SDK。
+
+```powershell
+pwsh -File ./Build-Plugin.ps1 -HeronRoot ../../Heron
+```
+
+`-HeronRoot` 指向 Heron 框架源码。插件包输出到本产品的 `Binaries/`，可通过 `-OutputRoot` 更改。
