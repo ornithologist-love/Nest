@@ -1,4 +1,5 @@
 using HeronUAssetDiff;
+using Heron.ClientControls.Tabs;
 
 namespace GitDeck.Desktop;
 
@@ -10,33 +11,20 @@ internal sealed partial class MainWindow
     WorkspaceTextComparison? p4Editor;
     readonly List<WorkspaceView> details = [];
     readonly Border tabStrip = new();
-    readonly Button addSource = Tool(IconId.Plus, T("添加仓库或工作区", "Add repository or workspace"), () => { });
+    readonly Button addSource = WorkspaceHeaderTab.Tool(Icons.Glyph(IconId.Plus), T("添加仓库或工作区", "Add repository or workspace"));
     bool InPerforce => main.Child is AssetWorkspace;
     bool InReview => main.Child == review;
     bool toolsVisible;
 
-    static Border WorkspaceButton(string title, IconId icon, bool selected, string hint, Action select, Action? close = null)
+    static WorkspaceHeaderTab WorkspaceButton(string title, IconId icon, string hint, Action select, Action? close = null)
     {
-        var button = Flat("", select);
-        var split = title.LastIndexOf(" · ", StringComparison.Ordinal);
-        var name = Label(split > 0 ? title[..split] : title, selected ? Ink : Dim, 13, selected);
-        if (icon == IconId.Shelve) name.TextTrimming = TextTrimming.PrefixCharacterEllipsis;
-        name.MaxWidth = split > 0 ? 128 : 193;
-        var face = Line(6, Icons.Create(icon, 15, selected ? Jade : Dim), name);
-        if (split > 0)
-        {
-            var suffix = Label(title[(split + 1)..], selected ? Ink : Dim, 13);
-            suffix.MaxWidth = 105;
-            face.Children.Add(suffix);
-        }
-        button.Content = face;
-        var row = Line(0, Tip(button, hint));
-        if (close != null) row.Children.Add(Tool(IconId.Close, T("关闭标签", "Close tab"), close, 12));
-        return new Border
-        {
-            Child = row, BorderThickness = new(0, 0, 0, 2), BorderBrush = selected ? Jade : Brushes.Transparent,
-            Padding = new(2, 4, 2, 2), Background = selected ? Base : Brushes.Transparent
-        };
+        var tab = new WorkspaceHeaderTab(title, Icons.Glyph(icon), hint,
+            close == null ? null : T("关闭标签", "Close tab"),
+            icon == IconId.Shelve ? TextTrimming.PrefixCharacterEllipsis : null, fontResource: "DeckFont");
+        tab.SelectButton.Click += async (_, _) => await Guard(() => { select(); return Task.CompletedTask; }, TopLevel.GetTopLevel(tab) as Window);
+        if (tab.CloseButton is { } button && close != null)
+            button.Click += async (_, _) => await Guard(() => { close(); return Task.CompletedTask; }, TopLevel.GetTopLevel(tab) as Window);
+        return tab;
     }
 
     public void RebuildHeader()
@@ -52,39 +40,34 @@ internal sealed partial class MainWindow
         var title = current != null ? $"{current.Target.Name} · {current.Target.Branch}" :
             InPerforce ? T("文件与变更列表", "Files and changelists") : ActiveReview?.Caption ?? home;
         Title = title + " — " + AppInfo.ProductName;
-        var strip = Line(2, WorkspaceButton(home, IconId.Tree, InReview && activePin == null, home + "   Ctrl+1", ShowHome));
-        void Tab(Border tab, bool selected)
+        var strip = new WorkspaceHeaderTabStrip { VerticalAlignment = V.Center };
+        void Tab(WorkspaceHeaderTab tab, bool selected)
         {
-            strip.Children.Add(tab);
-            if (selected) Dispatcher.UIThread.Post(() => tab.BringIntoView(), DispatcherPriority.Loaded);
+            strip.Add(tab);
+            if (!selected) return;
+            strip.SelectedTab = tab;
+            Dispatcher.UIThread.Post(() => tab.BringIntoView(), DispatcherPriority.Loaded);
         }
+        Tab(WorkspaceButton(home, IconId.Tree, home + "   Ctrl+1", ShowHome), InReview && activePin == null);
         foreach (var pin in pins)
         {
             var source = sources.GetValueOrDefault(pin.Source);
             var scope = source?.Scopes.FirstOrDefault(s => s.ID == pin);
             if (scope == null || source == null) continue;
             bool active = InReview && pin == activePin;
-            Tab(WorkspaceButton(scope.TabTitle, source.Provider.Icon, active,
+            Tab(WorkspaceButton(scope.TabTitle, source.Provider.Icon,
                 source.Detail + "   " + scope.Title, () => ShowPin(pin), () => Unpin(pin)), active);
         }
         foreach (var page in details)
         {
             var selected = page == current;
-            Tab(WorkspaceButton(page.Target.Name + " · Git", IconId.History, selected, page.Target.Folder,
+            Tab(WorkspaceButton(page.Target.Name + " · Git", IconId.History, page.Target.Folder,
                 () => ShowProject(page), () => { details.Remove(page); if (selected) ShowHome(); else RebuildHeader(); }), selected);
         }
-        if (toolsVisible) Tab(WorkspaceButton(T("文件与变更列表", "Files and changelists"), IconId.Diff, InPerforce,
+        if (toolsVisible) Tab(WorkspaceButton(T("文件与变更列表", "Files and changelists"), IconId.Diff,
             T("文件对比和 P4 操作", "Compare files and manage P4"), () => _ = Guard(() => ShowPerforce([]), this),
             () => { toolsVisible = false; if (InPerforce) ShowHome(); else RebuildHeader(); }), InPerforce);
-        var scroll = Scroll(strip, true);
-        scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
-        scroll.PointerWheelChanged += (_, e) =>
-        {
-            if (scroll.Extent.Width <= scroll.Viewport.Width) return;
-            scroll.Offset = scroll.Offset.WithX(scroll.Offset.X - (e.Delta.Y + e.Delta.X) * 90);
-            e.Handled = true;
-        };
-        tabStrip.Child = scroll;
+        tabStrip.Child = strip;
         if (activity.Parent is Border previous) previous.Child = null;
         var right = Line(3, Pad(activity, 5, 0));
         if (current != null) right.Children.Add(Tool(IconId.Search, T("搜索操作", "Actions") + "   Ctrl+Shift+A", FindAction));

@@ -1,34 +1,6 @@
-namespace GitDeck.Desktop;
+using Heron.ClientControls.Files;
 
-internal sealed class GraphCell : Control
-{
-    readonly GraphRow graph;
-    readonly bool head;
-    public GraphCell(GraphRow graph, bool head)
-    {
-        this.graph = graph;
-        this.head = head;
-        Width = 8 + Math.Max(1, graph.Width) * 14;
-        Height = 25;
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
-    }
-    public override void Render(DrawingContext context)
-    {
-        static double X(uint lane) => 10 + 14 * lane;
-        double h = Bounds.Height;
-        foreach (var edge in graph.Edges)
-        {
-            double from = edge.Part == EdgePart.Bottom ? h / 2 : 0;
-            double to = edge.Part == EdgePart.Top ? h / 2 : h;
-            context.DrawLine(new Pen(new SolidColorBrush(GraphPalette.Color(edge.Color)), 1.6),
-                new(X(edge.FromLane), from), new(X(edge.ToLane), to));
-        }
-        var fill = new SolidColorBrush(GraphPalette.Color(graph.Color));
-        var center = new Point(X(graph.Lane), h / 2);
-        context.DrawEllipse(fill, null, center, 3.9, 3.9);
-        if (head) context.DrawEllipse(null, new Pen(fill, 1.25), center, 6, 6);
-    }
-}
+namespace GitDeck.Desktop;
 
 internal sealed partial class WorkspaceView
 {
@@ -133,29 +105,16 @@ internal sealed partial class WorkspaceView
     Control RevisionRow(Revision row)
     {
         var c = row.Entry;
-        bool head = row.Root.State.Branch.Oid == c.Hash;
-        var subject = Label(c.Subject, Ink, 13, head);
-        var refs = Line(3);
-        foreach (var r in c.Refs.Take(2))
-        {
-            var caption = Label(r.Name, Ink, 11);
-            caption.MaxWidth = 105;
-            refs.Children.Add(Pad(caption, 5, 1, RefStyle.Background(r.Kind)));
-        }
-        var name = Label(c.AuthorName, Dim, 12);
-        var date = Label(LogDates.Short(c.AuthorTime), Dim, 12);
-        var line = Columns("Auto,Auto,*,Auto,Auto", new GraphCell(c.Graph, head), refs, Pad(subject, 5, 0), name, date);
-        date.Width = 122;
-        line.SizeChanged += (_, _) =>
-        {
-            var width = line.Bounds.Width;
-            date.IsVisible = width >= 500;
-            name.IsVisible = width >= 380;
-            name.Width = Math.Clamp(width * .17, 86, 144);
-            refs.MaxWidth = Math.Max(45, Math.Min(235, width * .3));
-        };
-        line.Height = 25;
-        return Tip(line, $"{c.Hash}   {row.Root.Name}\n{c.Subject}\n{c.AuthorName} <{c.AuthorEmail}>   {LogDates.Detailed(c.AuthorTime)}");
+        var graph = c.Graph;
+        return GitHistoryLayout.CommitRow(new((int)graph.Lane, (int)graph.Color,
+                graph.Edges.Select(e => new GitGraphEdge((int)e.FromLane, (int)e.ToLane, (GitGraphEdgePart)e.Part, (int)e.Color)).ToArray(), (int)graph.Width),
+            row.Root.State.Branch.Oid == c.Hash, c.Refs.Select(r => new GitHistoryRef(r.Name, r.Kind switch
+            {
+                RefKind.LocalBranch => GitHistoryRefKind.Local,
+                RefKind.RemoteBranch => GitHistoryRefKind.Remote,
+                _ => GitHistoryRefKind.Other,
+            })), c.Subject, c.AuthorName, LogDates.Short(c.AuthorTime),
+            $"{c.Hash}   {row.Root.Name}\n{c.Subject}\n{c.AuthorName} <{c.AuthorEmail}>   {LogDates.Detailed(c.AuthorTime)}");
     }
 
     void ToggleLogBranches()
@@ -323,7 +282,7 @@ internal sealed partial class WorkspaceView
             Line(1, Tool(IconId.Folder, T("切换目录树", "Toggle folders"), async () => { treeDetails = !treeDetails; await LoadDetails(); }),
                 Tool(IconId.Diff, T("查看补丁", "Show patch"), () => ShowCommitPatch(row)),
                 Tool(IconId.Sparkles, Tr("log.menu.aiReview"), () => Review(row.Root, new ReviewScope.Commits([d.Hash]))))));
-        details.Child = Rows("Auto,*,Auto,0.68*", tools, files, Divider(false, 2), Scroll(Pad(info, 12, 10)));
+        details.Child = GitHistoryLayout.Details(tools, files, Divider(false, 2), Scroll(Pad(info, 12, 10)));
         var branches = await Task.Run(() => repo.BranchesContaining(d.Hash));
         if (id != detailsVersion || disposed) return;
         branchList.Text = branches.Length == 0 ? Tr("log.details.noBranches") : string.Join(", ", branches.Take(6));

@@ -44,6 +44,51 @@ internal static class P4VIntegration
         return new(diffOk, toolOk, IsP4VRunning(), shortcut);
     }
 
+    // A distributor supplies its former registration. Do not claim other tools or enable new associations.
+    internal static bool Migrate(string previousExecutable, string previousChangeTool, string previousFileTool)
+    {
+        if (!Path.IsPathFullyQualified(previousExecutable) || IsP4VRunning()) return false;
+        foreach (var file in new[] { "ApplicationSettings.xml", "customtools.xml" })
+        {
+            var path = Path.Combine(P4QtDirectory, file);
+            if (!File.Exists(path)) continue;
+            var original = File.ReadAllBytes(path);
+            if (original.Length == 0) continue;
+            var doc = XDocument.Load(new MemoryStream(original), LoadOptions.PreserveWhitespace);
+            var changed = false;
+
+            bool Replace(XElement? element)
+            {
+                if (element == null || !PathsEqual(element.Value.Trim().Trim('"'), previousExecutable)) return false;
+                element.Value = CurrentExecutablePath;
+                return changed = true;
+            }
+
+            var root = doc.Root;
+            if (root?.Name == "PropertyList" && (string?)root.Attribute("varName") == "ApplicationSettings")
+            {
+                var diff = root.Elements("Associations").FirstOrDefault(e => (string?)e.Attribute("varName") == "DiffAssociations");
+                foreach (var entry in diff?.Elements("Association") ?? [])
+                    if (DiffExtensions.Contains((string?)entry.Attribute("varName"), StringComparer.OrdinalIgnoreCase)
+                        && entry.Element("Arguments")?.Value.Trim() == DiffArguments)
+                        Replace(entry.Element("Application"));
+            }
+            else if (root?.Name == "CustomToolDefList")
+            {
+                foreach (var (oldName, name, args) in new[] { (previousChangeTool, CustomToolName, CustomToolArguments),
+                             (previousFileTool, FileToolName, FileToolArguments) })
+                {
+                    var definition = FindTool(root, oldName)?.Element("Definition");
+                    if (definition == null || definition.Element("Arguments")?.Value.Trim() != args
+                        || FindTool(root, name) != null || !Replace(definition.Element("Command"))) continue;
+                    SetOrAddChild(definition, "Name", name);
+                }
+            }
+            if (changed) SaveAtomically(doc, path, original, disableFormatting: true);
+        }
+        return true;
+    }
+
     internal static P4VIntegrationResult Install(string? executablePath = null, bool? fileShortcut = null)
     {
         if (IsP4VRunning())

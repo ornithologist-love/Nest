@@ -62,7 +62,7 @@ public enum Icon
 public static class Icons
 {
     // Use the same Fluent System Icons package as the Heron window controls.
-    static Fluent Glyph(Icon icon) => icon switch
+    internal static Fluent Glyph(Icon icon) => icon switch
     {
         Icon.Folder => Fluent.Folder,
         Icon.Module => Fluent.Cube,

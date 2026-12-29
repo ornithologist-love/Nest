@@ -17,6 +17,17 @@ public partial class App : Application
         // Git reads the prompt response from this child process's stdout.
         if (Environment.GetEnvironmentVariable("GITDECK_ASKPASS") == "1") return RunDesktop(args);
         // P4V setup is a desktop integration command, independent of the interactive single instance.
+        if (OperatingSystem.IsWindows() && args is ["--p4v-status"])
+            return P4VIntegration.CheckStatus().IsFullyIntegrated ? 0 : 2;
+        if (OperatingSystem.IsWindows() && args is ["--migrate-p4v", var previous, var changeTool, var fileTool])
+        {
+            try { return P4VIntegration.Migrate(previous, changeTool, fileTool) ? 0 : 1; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidOperationException)
+            {
+                Console.Error.WriteLine(error.Message);
+                return 1;
+            }
+        }
         if (args is ["--install-p4v" or "--uninstall-p4v"])
             return RunP4VIntegration(args[0]);
         if (args is ["--report", var left, var right, var report])

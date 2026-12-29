@@ -9,7 +9,7 @@ namespace HeronUAssetDiff.Core;
 public static class AssetInspector
 {
     private static readonly HashSet<string> LayerFields = new(StringComparer.Ordinal) { "DataLayerAssets", "DataLayers", "ExternalDataLayerAsset" };
-    internal static UAsset Load(string file)
+    public static UAsset Load(string file)
     {
         // Open with ReadWrite|Delete sharing so catalog scans still read assets held open by UnrealEditor.
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -26,7 +26,7 @@ public static class AssetInspector
     // FName.ToString preserves the serialized numeric suffix. Soft subobject ':' and hard Outer '.' denote the same identity here.
     public static string Canonical(string path) => path.Replace(':', '.');
 
-    internal static string? GameAssetFile(string content, string? reference)
+    public static string? GameAssetFile(string content, string? reference)
     {
         if (reference == null || !reference.StartsWith("/Game/", StringComparison.Ordinal) ||
             reference.Contains("..", StringComparison.Ordinal)) return null;
@@ -35,7 +35,7 @@ public static class AssetInspector
         return Path.Combine(content, package + ".uasset");
     }
 
-    internal static string ObjectPath(UAsset asset, int index)
+    public static string ObjectPath(UAsset asset, int index)
     {
         var segments = new List<string>();
         var seen = new HashSet<int>();
@@ -94,10 +94,14 @@ public static class AssetInspector
         }
     }
 
+    public static string[] AssetFiles(IEnumerable<string> roots) => roots.Where(Directory.Exists)
+        .SelectMany(root => Directory.EnumerateFiles(root, "*.uasset", SearchOption.AllDirectories))
+        .Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+
     public static LayerSelection SelectLayers(ScanScope scope, bool includeChildren, Action<string> log, CancellationToken token)
     {
         if (!includeChildren && scope.Layer.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase)) return new(scope.Layer, false, [scope.Layer], [], 0);
-        var files = ScopeResolver.AssetFiles(scope.HierarchyRoots);
+        var files = AssetFiles(scope.HierarchyRoots);
         if (files.Length == 0) throw new IOException("没有找到此地图的 ExternalObjects 层级配置，无法可靠包含子层。");
         var nodes = new Dictionary<string, LayerNode>(StringComparer.OrdinalIgnoreCase);
         log($"读取 DataLayer 层级配置，共 {files.Length:N0} 个文件。");

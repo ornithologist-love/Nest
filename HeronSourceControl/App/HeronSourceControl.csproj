@@ -32,7 +32,6 @@
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;RuntimeFrameworkVersion" />
     <PackageReference Include="FluentIcons.Avalonia" />
     <EmbeddedResource Include="I18n/Localizable.xcstrings" LogicalName="Localizable.xcstrings" />
-    <EmbeddedResource Include="Assets/FileIcons/*.png;Assets/FileIcons/icons.tsv" LogicalName="FileIcons.%(Filename)%(Extension)" />
     <Content Include="Assets/FileIcons/LICENSE.*.txt" Link="licenses/%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <AvaloniaResource Include="Assets/HeronSourceControl.ico;Assets/HeronSourceControl.png" />

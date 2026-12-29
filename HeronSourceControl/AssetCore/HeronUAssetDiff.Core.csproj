@@ -1,10 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <VendorDirectory>$(MSBuildThisFileDirectory)../ThirdParty/UAssetAPI</VendorDirectory>
+    <UAssetApiVariant Condition="'$(AssetCoreNativeAot)' == 'true'">NativeAot/</UAssetApiVariant>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AssetCoreNativeAot)' == 'true'">
+    <IntermediateOutputPath>obj/$(Configuration)/NativeAot/</IntermediateOutputPath>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="UAssetAPI" HintPath="../ThirdParty/UAssetAPI/UAssetAPI.dll" />
-    <Reference Include="Newtonsoft.Json" HintPath="../ThirdParty/UAssetAPI/Newtonsoft.Json.dll" />
-    <Reference Include="ZstdSharp" HintPath="../ThirdParty/UAssetAPI/ZstdSharp.dll" />
+    <Reference Include="UAssetAPI" HintPath="$(VendorDirectory)/$(UAssetApiVariant)UAssetAPI.dll" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VendorDirectory)/Newtonsoft.Json.dll" />
+    <Reference Include="ZstdSharp" HintPath="$(VendorDirectory)/ZstdSharp.dll" />
+    <None Include="$(VendorDirectory)/LICENSE.*;$(VendorDirectory)/NOTICE.*"
+          Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="PrepareNativeUAssetApi" BeforeTargets="ResolveAssemblyReferences"
+          Condition="'$(AssetCoreNativeAot)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(VendorDirectory)/Prepare-NativeAot.ps1&quot;" />
+  </Target>
 </Project>

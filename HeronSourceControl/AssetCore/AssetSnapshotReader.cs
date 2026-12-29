@@ -370,7 +370,9 @@ public static class AssetSnapshotReader
         var offset = packagePath?.IndexOf(externalActors, StringComparison.OrdinalIgnoreCase) ?? -1;
         if (packagePath == null || offset < 0) return null;
         var tail = packagePath[(offset + externalActors.Length)..].Split('/');
-        var first = tail[0] is "__HD__" or "__Mobile__" ? 1 : 0;
+        // External actor packages can have a reserved __variant__ segment before the map path.
+        var first = tail[0].Length > 4 && tail[0].StartsWith("__", StringComparison.Ordinal)
+            && tail[0].EndsWith("__", StringComparison.Ordinal) ? 1 : 0;
         return tail.Length >= first + 4
             ? packagePath[..offset] + "/" + string.Join('/', tail[first..^3])
             : null;
