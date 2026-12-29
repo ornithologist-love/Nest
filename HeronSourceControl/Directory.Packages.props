@@ -1,6 +1,10 @@
 <Project>
   <Import Project="$(HeronSourceRoot)/Directory.Packages.props" />
+  <PropertyGroup>
+    <P4NetVersion>2026.1.299.3959</P4NetVersion>
+  </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="p4api.net" Version="$(P4NetVersion)" />
     <PackageVersion Include="DiffPlex" Version="1.9.0" />
   </ItemGroup>
 </Project>

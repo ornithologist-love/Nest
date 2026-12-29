@@ -373,7 +373,7 @@ internal sealed partial class MainWindow
         reviewLifetime.Cancel();
         foreach (var view in views.Values) view.Dispose();
         foreach (var client in clients) client.Dispose();
-        if (perforce == null) Heron.Perforce.P4TransportEnvironment.DisposeDefault();
+        if (perforce == null) HeronSourceControl.Perforce.P4TransportEnvironment.DisposeDefault();
         reviewLifetime.Dispose();
     }
 

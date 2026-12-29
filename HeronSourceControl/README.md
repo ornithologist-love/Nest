@@ -1,6 +1,6 @@
 # HeronSourceControl
 
-Windows x64 的 Git 和 Perforce 桌面客户端，支持查看文件、对比两个版本和分析 Unreal 资产。可从宿主的 `heron.source-control` 页面进入，也可完整解压[插件包](#windows-x64-插件打包)后运行 `App/HeronSourceControl.exe`。
+Windows x64 的 Git 和 Perforce 桌面客户端，支持查看文件、对比两个版本和分析 Unreal 资产。解压[独立应用](#独立应用与-perforce-类库)后运行 `HeronSourceControl.exe`。使用 Heron 宿主时，也可以单独安装 [`heron.source-control` 插件](#windows-x64-插件打包)。
 
 ## 使用
 
@@ -103,6 +103,20 @@ HeronSourceControl.exe --cl 123,456 --file "//depot/A.uasset" --file "//depot/B.
 `ThirdParty/UAssetAPI/snapshot.json` 记录依赖版本和校验和。普通构建使用固定的托管 DLL。为 Native AOT 调用方构建时传入 `-p:AssetCoreNativeAot=true`，由 `Prepare-NativeAot.ps1` 校验上游源码并生成静态属性注册表。输出包含解析库、依赖及许可文件。
 
 `--p4v-status` 返回 0 表示已接入，2 表示未完整接入。分发方重命名应用时可调用 `--migrate-p4v <原程序绝对路径> <原整单菜单名> <原文件菜单名>`。仅在 P4V 关闭时迁移路径、名称和参数都匹配的既有登记，保留原快捷键。
+
+## 独立应用与 Perforce 类库
+
+在产品目录使用 .NET 11 SDK。下列命令分别生成应用和类库，两者独立发版。将框架路径替换为本机的 Heron 仓根。
+
+```powershell
+$framework = (Resolve-Path ../../Heron).Path
+pwsh -File ./Build-App.ps1 -HeronRoot $framework
+dotnet pack ./P4/Core/HeronSourceControl.Perforce.csproj -c Release "-p:HeronSourceRoot=$framework" -o ./Binaries/Packages
+```
+
+应用的 Windows x64 自包含 ZIP 和 `release.json` 位于 `Binaries/HeronSourceControl/<版本>`，可用 `-OutputRoot` 指定发布根目录。应用内包含 Git 原生库、Perforce、资产解析和桌面依赖，不需要安装插件或其他产品。
+
+[HeronSourceControl.Perforce](P4/Core/README.md) 以 NuGet 提供无界面的传输、连接复用、工作区查询和同步。应用与嵌入方共用同一套实现。嵌入方负责业务规则、自动化流程和 UI，无需携带桌面程序、Rust 核心或资产解析器。使用官方 P4 SDK 的原生库时需随产品保留第三方许可。
 
 ## Windows x64 插件打包
 

@@ -9,7 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Heron.ClientControls.Tabs;
-using Heron.Perforce;
+using HeronSourceControl.Perforce;
 
 namespace HeronUAssetDiff;
 

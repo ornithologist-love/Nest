@@ -1,4 +1,4 @@
-using Heron.Perforce;
+using HeronSourceControl.Perforce;
 
 namespace HeronUAssetDiff;
 
@@ -30,7 +30,7 @@ public sealed record P4WorkspaceRecord(
     }
 }
 
-/// <summary>工作区目录提供者抽象：产品宿主可注入本地缓存（如 QuickLaunch），独立运行时默认直查 P4。</summary>
+/// <summary>工作区目录提供者抽象：产品宿主可注入本地缓存，独立运行时默认直查 P4。</summary>
 public interface IP4WorkspaceCatalog
 {
     IReadOnlyList<P4WorkspaceRecord> LoadCached();

@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>HeronUAssetDiff</RootNamespace>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Core/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HeronSourceControl" />
@@ -11,7 +12,7 @@
     <Content Include="../ThirdParty/UAssetAPI/LICENSE.*;../ThirdParty/UAssetAPI/NOTICE.UAssetAPI.md;Assets/LICENSE.DiffPlex.txt"
              Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../AssetCore/HeronUAssetDiff.Core.csproj" />
-    <ProjectReference Include="../P4.Core/SourceControl.P4.Core.csproj"
+    <ProjectReference Include="Core/HeronSourceControl.Perforce.csproj"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;RuntimeFrameworkVersion" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.AvaloniaEdit" />

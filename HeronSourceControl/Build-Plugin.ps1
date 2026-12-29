@@ -14,7 +14,7 @@ $publish = @{
     RequiredFiles = @(
         'HeronSourceControl.exe', 'libSkiaSharp.dll', 'libHarfBuzzSharp.dll',
         'HeronSourceControl.dll', 'coreclr.dll', 'gitdeck_core.dll', 'heron_syntax.dll',
-        'p4api.net.dll', 'p4bridge.dll', 'UAssetAPI.dll', 'HeronUAssetDiff.Core.dll',
+        'HeronSourceControl.Perforce.dll', 'p4api.net.dll', 'p4bridge.dll', 'UAssetAPI.dll', 'HeronUAssetDiff.Core.dll',
         'Assets/Fonts/ClientUi/GoogleSans-400.ttf', 'Assets/Fonts/ClientUi/NotoSansSC-400.ttf'
     )
 }

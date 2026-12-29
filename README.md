@@ -11,7 +11,7 @@ Heron 生态公开插件与工具集合仓库。
 | **[OpenMind](OpenMind/README.md)** | 源码直管 | 本地脑图与画布，内置 XMind 解析器，支持 .omind 单文件存储 |
 | **[SessionArchive](SessionArchive/README.md)** | 源码直管 | Heron 会话归档、检索、导出和记忆闪卡审核插件 (`heron.session-archive`) |
 | **[HeronSnapshot](HeronSnapshot/README.md)** | 源码直管 | 截图、标注、离线 OCR 与录屏（`heron.snapshot`） |
-| **[HeronSourceControl](HeronSourceControl/README.md)** | 源码直管 | Git、Perforce 工作区和 Unreal 资产对比（`heron.source-control`） |
+| **[HeronSourceControl](HeronSourceControl/README.md)** | 源码直管 | Git、Perforce 和 Unreal 资产对比。提供独立应用、`HeronSourceControl.Perforce` 类库及 `heron.source-control` 插件 |
 
 ## 快速开始
 
