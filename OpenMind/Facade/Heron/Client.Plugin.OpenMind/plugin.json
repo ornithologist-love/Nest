@@ -2,14 +2,14 @@
   "schema_version": 1,
   "id": "heron.openmind",
   "display_name": "脑图",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "host_api": "5.0",
   "update_mode": "hot_reload",
   "modules": [
     {
-      "name": "OpenMind",
+      "name": "OpenMindTab",
       "assembly": "Heron.Plugin.OpenMind.dll",
-      "entry_type": "Heron.Plugins.OpenMind.OpenMindModule",
+      "entry_type": "Heron.Plugins.OpenMind.OpenMindTabModule",
       "load": "startup"
     }
   ]

@@ -11,28 +11,31 @@ using OpenMind.Views;
 
 namespace Heron.Plugins.OpenMind;
 
-public sealed class OpenMindModule : IClientPluginModule
+public sealed class OpenMindTabModule : OpenMindModule
 {
-    private static readonly string Version = ReadVersion();
-    private static readonly string DataDirectory = Environment.GetEnvironmentVariable("HERON_OPENMIND_DATA_DIR") is { } root && Path.IsPathFullyQualified(root)
-        ? Path.GetFullPath(root)
-        : Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenMind", "Plugin");
-    private readonly Dictionary<Window, OpenMindWorkspace> _windows = [];
+    protected override void Register(IClientPluginContext context) =>
+        context.Export(new ClientPluginTab("脑图", "OrganizationHorizontal", CreateTab));
+
+    private ClientPluginTabView CreateTab(Action close)
+    {
+        var workspace = new OpenMindWorkspace();
+        var view = CreateWorkbench(workspace);
+        workspace.InitializeSession(DataDirectory, ShowEditorWindow, close, rememberWorkspace: false, restoreWorkspace: false);
+        return new ClientPluginTabView(view, workspace.ConfirmCloseAsync);
+    }
+}
+
+public sealed class OpenMindSidebarModule : OpenMindModule
+{
     private OpenMindWorkspace? _workspace;
     private IDisposable? _page;
     private IDisposable? _openEditor;
 
-    public void ConfigureServices(IServiceCollection services) { }
-
-    public Task StartAsync(IClientPluginContext context, CancellationToken cancellationToken)
+    protected override void Register(IClientPluginContext context)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!OperatingSystem.IsWindows()) return Task.CompletedTask;
         var open = new ClientPluginCommand("heron.openmind.new-window", "新建脑图窗口", token =>
             Dispatcher.UIThread.InvokeAsync(() => ShowEditorWindow(), DispatcherPriority.Normal, token).GetTask());
         _openEditor = context.RegisterCommand(open);
-        context.Export(new ClientPluginTab("脑图", "OrganizationHorizontal", CreateTab));
         _page = context.RegisterPage(new ClientPluginPage("heron.openmind", "脑图", "OrganizationHorizontal", 62,
             CreatePage)
         {
@@ -45,14 +48,6 @@ public sealed class OpenMindModule : IClientPluginModule
                 return true;
             }
         });
-        return Task.CompletedTask;
-    }
-
-    private static string ReadVersion()
-    {
-        using var stream = typeof(OpenMindModule).Assembly.GetManifestResourceStream("OpenMind.PluginManifest.json")!;
-        using var manifest = JsonDocument.Parse(stream);
-        return manifest.RootElement.GetProperty("version").GetString()!;
     }
 
     private Control CreatePage()
@@ -63,16 +58,53 @@ public sealed class OpenMindModule : IClientPluginModule
         return view;
     }
 
-    private ClientPluginTabView CreateTab(Action close)
+    private async Task ResetPageAsync(OpenMindWorkspace workspace)
     {
-        var workspace = new OpenMindWorkspace();
-        var view = CreateWorkbench(workspace);
-        // The sidebar owns its saved session. Dock documents follow the independent window model.
-        workspace.InitializeSession(DataDirectory, ShowEditorWindow, close, rememberWorkspace: false, restoreWorkspace: false);
-        return new ClientPluginTabView(view, workspace.ConfirmCloseAsync);
+        if (!await workspace.ConfirmCloseAsync()) return;
+        workspace.InitializeSession(DataDirectory, ShowEditorWindow, () => _ = ResetPageAsync(workspace), restoreWorkspace: false);
+        workspace.SaveWorkspaceState();
     }
 
-    private static Control CreateWorkbench(OpenMindWorkspace workspace)
+    protected override void OnStopping()
+    {
+        _workspace?.SaveWorkspaceState();
+        _workspace = null;
+        _page?.Dispose();
+        _page = null;
+        _openEditor?.Dispose();
+        _openEditor = null;
+    }
+}
+
+public abstract class OpenMindModule : IClientPluginModule
+{
+    private static readonly string Version = ReadVersion();
+    protected static readonly string DataDirectory = Environment.GetEnvironmentVariable("HERON_OPENMIND_DATA_DIR") is { } root && Path.IsPathFullyQualified(root)
+        ? Path.GetFullPath(root)
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenMind", "Plugin");
+    private readonly Dictionary<Window, OpenMindWorkspace> _windows = [];
+    private bool _stopping;
+
+    public void ConfigureServices(IServiceCollection services) { }
+
+    public Task StartAsync(IClientPluginContext context, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (OperatingSystem.IsWindows()) Register(context);
+        return Task.CompletedTask;
+    }
+
+    protected abstract void Register(IClientPluginContext context);
+    protected virtual void OnStopping() { }
+
+    private static string ReadVersion()
+    {
+        using var stream = typeof(OpenMindModule).Assembly.GetManifestResourceStream("OpenMind.PluginManifest.json")!;
+        using var manifest = JsonDocument.Parse(stream);
+        return manifest.RootElement.GetProperty("version").GetString()!;
+    }
+
+    protected static Control CreateWorkbench(OpenMindWorkspace workspace)
     {
         var openFile = new Button
         {
@@ -98,14 +130,7 @@ public sealed class OpenMindModule : IClientPluginModule
         return page;
     }
 
-    private async Task ResetPageAsync(OpenMindWorkspace workspace)
-    {
-        if (!await workspace.ConfirmCloseAsync()) return;
-        workspace.InitializeSession(DataDirectory, ShowEditorWindow, () => _ = ResetPageAsync(workspace), restoreWorkspace: false);
-        workspace.SaveWorkspaceState();
-    }
-
-    private void ShowEditorWindow()
+    protected void ShowEditorWindow()
     {
         var workspace = new OpenMindWorkspace();
         var window = new ShellWindow
@@ -125,7 +150,7 @@ public sealed class OpenMindModule : IClientPluginModule
         var confirming = false;
         window.Closing += async (_, args) =>
         {
-            if (confirmed || _page is null) return;
+            if (confirmed || _stopping) return;
             args.Cancel = true;
             if (confirming) return;
             confirming = true;
@@ -150,12 +175,8 @@ public sealed class OpenMindModule : IClientPluginModule
     {
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            _workspace?.SaveWorkspaceState();
-            _workspace = null;
-            _page?.Dispose();
-            _page = null;
-            _openEditor?.Dispose();
-            _openEditor = null;
+            _stopping = true;
+            OnStopping();
             foreach (var (window, workspace) in _windows.ToArray())
             {
                 workspace.SaveWorkspaceState();
