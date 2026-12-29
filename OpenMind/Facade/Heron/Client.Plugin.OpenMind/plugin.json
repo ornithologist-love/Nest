@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "heron.openmind",
   "display_name": "脑图",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "host_api": "5.0",
   "update_mode": "hot_reload",
   "modules": [

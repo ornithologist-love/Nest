@@ -42,6 +42,8 @@ dotnet publish OpenMind/OpenMind.csproj -c Release --self-contained true --confi
 
 文档保存在选择的本地路径。主题、最近文件列表和日志保存在 `%LOCALAPPDATA%\OpenMind`，程序不接管文件关联。 康师傅插件支持进程启动前通过绝对路径 `HERON_OPENMIND_DATA_DIR` 隔离插件工作台状态及其本地文档；不影响独立版。
 
+在支持插件标签的康师傅工作台中，点 Dock 的 `+`，选择「脑图」。再次选择会回到已打开的脑图工作台。多个文档仍在脑图内部切换。
+
 在康师傅的「设置 → 插件市场」导入 `OpenMind/Build-Plugin.ps1` 生成的完整 ZIP。宿主与当前插件都支持热替换时，新版本立即生效，已打开的脑图窗口会关闭，请提前保存。旧版声明需要重启时，按插件市场提示重新启动一次。
 
 ## Windows 资源管理器缩略图

@@ -32,6 +32,7 @@ public sealed class OpenMindModule : IClientPluginModule
         var open = new ClientPluginCommand("heron.openmind.new-window", "新建脑图窗口", token =>
             Dispatcher.UIThread.InvokeAsync(() => ShowEditorWindow(), DispatcherPriority.Normal, token).GetTask());
         _openEditor = context.RegisterCommand(open);
+        context.Export(new ClientPluginTab("脑图", "OrganizationHorizontal", CreateTab));
         _page = context.RegisterPage(new ClientPluginPage("heron.openmind", "脑图", "OrganizationHorizontal", 62,
             CreatePage)
         {
@@ -57,6 +58,22 @@ public sealed class OpenMindModule : IClientPluginModule
     private Control CreatePage()
     {
         var workspace = _workspace = new OpenMindWorkspace();
+        var view = CreateWorkbench(workspace);
+        workspace.InitializeSession(DataDirectory, ShowEditorWindow, () => _ = ResetPageAsync(workspace));
+        return view;
+    }
+
+    private ClientPluginTabView CreateTab(Action close)
+    {
+        var workspace = new OpenMindWorkspace();
+        var view = CreateWorkbench(workspace);
+        // The sidebar owns its saved session. Dock documents follow the independent window model.
+        workspace.InitializeSession(DataDirectory, ShowEditorWindow, close, rememberWorkspace: false, restoreWorkspace: false);
+        return new ClientPluginTabView(view, workspace.ConfirmCloseAsync);
+    }
+
+    private static Control CreateWorkbench(OpenMindWorkspace workspace)
+    {
         var openFile = new Button
         {
             Content = "打开文件", Classes = { "contentButton", "buttonSecondary", "buttonSmall" },
@@ -77,7 +94,6 @@ public sealed class OpenMindModule : IClientPluginModule
         header[!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("BorderDefaultBrush");
         var page = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { header, workspace } };
         Grid.SetRow(workspace, 1);
-        workspace.InitializeSession(DataDirectory, ShowEditorWindow, () => _ = ResetPageAsync(workspace));
         page.AddHandler(InputElement.KeyDownEvent, workspace.RouteStandaloneHeaderKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         return page;
     }
