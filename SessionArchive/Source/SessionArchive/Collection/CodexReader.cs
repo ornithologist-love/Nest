@@ -76,6 +76,8 @@ internal sealed partial class ArchiveCollector
     private static void ReadCodex(Source row, CancellationToken token)
     {
         bool verified = false, userTurn = true;
+        string? branch = null;
+        var pendingTools = new List<Tool>();
         foreach (var (offset, record) in Events(row, token))
         {
             var type = Txt(record, "type");
@@ -85,7 +87,14 @@ internal sealed partial class ArchiveCollector
                 if (Txt(payload, "id") != row.Id) throw new InvalidDataException("Session ID mismatch.");
                 verified = true;
             }
-            if (type == "event_msg" && Txt(payload, "type") == "task_started") userTurn = false;
+            if (type == "event_msg" && Txt(payload, "type") == "task_started") { userTurn = false; branch = null; pendingTools.Clear(); }
+            if (type == "turn_context") branch = ValidBranch(Txt(payload, "git_branch"));
+            if (type == "response_item" && Txt(payload, "type") is "function_call" or "custom_tool_call")
+            {
+                if (userTurn && pendingTools.Count < 128 && Txt(payload, "name") is { Length: > 0 } tool)
+                    pendingTools.Add(new(OneLine(tool, 80)));
+                continue;
+            }
             if (type != "response_item" || Txt(payload, "type") != "message") continue;
             var role = Txt(payload, "role");
             var phase = Txt(payload, "channel") is { Length: > 0 } channel ? channel : Txt(payload, "phase");
@@ -95,13 +104,15 @@ internal sealed partial class ArchiveCollector
             {
                 if (text.TrimStart().StartsWith("# AGENTS.md instructions", StringComparison.Ordinal)) continue;
                 text = UserText(text);
-                if (text.Length != 0) userTurn = true;
+                if (text.Length != 0) { userTurn = true; pendingTools.Clear(); }
             }
             if (string.IsNullOrWhiteSpace(text)) continue;
+            var tools = role == "assistant" && phase != "commentary" && pendingTools.Count > 0 ? pendingTools.ToArray() : null;
+            if (tools != null) pendingTools.Clear();
             row.Add(offset.ToString(), When(record["timestamp"]), role, text, phase switch
             {
                 "commentary" => "progress", "final" or "final_answer" => "answer", _ => ""
-            });
+            }, calls: tools, gitBranch: role == "user" ? branch : null);
         }
         if (!verified) throw new InvalidDataException("Missing session header.");
     }

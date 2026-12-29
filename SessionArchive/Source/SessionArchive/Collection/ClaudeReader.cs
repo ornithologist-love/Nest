@@ -80,11 +80,13 @@ internal sealed partial class ArchiveCollector
                 text = UserText(text);
                 if (row.Title.Length == 0) row.Title = OneLine(text, 160);
             }
+            var calls = type == "assistant" ? Summaries(Items(parts).Where(p => Txt(p, "type") == "tool_use")) : [];
             if (string.IsNullOrWhiteSpace(text)) continue;
             var time = When(record["timestamp"]);
             if (row.Created == default) row.Created = time;
             var key = Txt(record, "uuid") is { Length: > 0 } id ? id : offset.ToString();
-            row.Add(key, time, type, text, type == "assistant" && Items(parts).Any(p => Txt(p, "type") == "tool_use") ? "progress" : "");
+            row.Add(key, time, type, text, calls.Length > 0 ? "progress" : "", calls,
+                gitBranch: same && type == "user" ? ValidBranch(Txt(record, "gitBranch")) : null);
             if (!positions.TryAdd(key, row.Messages.Count - 1))
             {
                 row.Messages[positions[key]] = row.Messages[^1];

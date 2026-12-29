@@ -230,7 +230,10 @@ class MafAdapter:
         host = os.environ.get('KSF_AI_HOST_ROOT') or os.environ.get('HERON_AI_RUNTIME_ROOT')
         local = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local')) / 'KsfData'
         root = Path(host) if host else local / 'ksf_ai' / 'current' / 'AiHost'
-        binary = root / 'maf' / ('KsfAI.exe' if os.name == 'nt' else 'Heron.AI.MAF.dll')
+        name = 'KsfAI.exe' if os.name == 'nt' else 'Heron.AI.MAF.dll'
+        binary = root / 'maf' / name
+        if not binary.is_file():
+            binary = root / name
         if not binary.is_file():
             raise RuntimeError('未找到 KsfAI MAF，请先启动客户端的 AI 助手。')
         command = [str(binary.resolve())] if os.name == 'nt' else ['dotnet', str(binary.resolve())]
@@ -336,6 +339,8 @@ def resolve_memory_settings(args):
         if type(args.backfill_days) not in (float, int) or not math.isfinite(args.backfill_days) or args.backfill_days < 0:
             raise ValueError('首次回补天数不能为负数。')
     args.extract_prompt = settings.get('extract_prompt', '')
+    args.native_scene_routing = settings.get('native_scene_routing', False) is True
+    args.capture_edit_history = settings.get('capture_edit_history') is True
     return args
 
 
@@ -424,7 +429,8 @@ def archive_turns(messages):
     turns = []
     for message in messages:
         if message.get('role') == 'user':
-            turns.append({'turn': len(turns) + 1, 'messages': [], 'ended_at': 0})
+            turns.append({'turn': len(turns) + 1, 'messages': [], 'ended_at': 0,
+                          'branch': branch_name(message.get('git_branch'))})
         if not turns:
             continue  # Assistant text before the first user request has no question to attach to.
         text = message.get('text') or ''
@@ -444,6 +450,10 @@ def archive_turns(messages):
                     for index, call in enumerate(calls)
                 ]
             turns[-1]['messages'].append(record)
+        if calls and message.get('role') == 'assistant':
+            for call in calls:
+                if call.get('status') == 'completed' and isinstance(call.get('applied_patch'), list):
+                    turns[-1].setdefault('edits', []).extend(call['applied_patch'])
         at = message.get('at')
         if at:
             turns[-1]['ended_at'] = max(turns[-1]['ended_at'], int(datetime.fromisoformat(at.replace('Z', '+00:00')).timestamp() * 1000))
@@ -590,10 +600,10 @@ def freeze_archive(state, manifest, archive_root, ksf_home, backfill_days):
 
 
 
-def describe(client, kind, memory_id, ops):
+def describe(client, kind, memory_id, ops, variant='coding'):
     """The memory as the report shows it: what it is about and the text that was stored."""
     try:
-        m = client.get(memory_id, kind=kind, variant='coding') or {}
+        m = client.get(memory_id, kind=kind, variant=variant) or {}
     except Exception:
         m = {}
     op = next((str(o.get(k)) for o in ops if isinstance(o, dict) and memory_id in map(str, o.values())
@@ -640,6 +650,9 @@ def open_client(args, llm_url, llm_key='loopback'):
         'MEMORY_LLM_BASE_URL': llm_url, 'MEMORY_LLM_API_KEY': llm_key, 'MEMORY_LLM_MODEL': args.llm_model,
         'MEMORY_LLM_MAX_TOKENS': '4096', 'MEMORY_LLM_TIMEOUT': '600', 'MEMORY_LANGUAGE': 'zh',
         'MEMORY_EMBEDDER_BASE_URL': args.embedder_url.rstrip('/').removesuffix('/embeddings'), 'MEMORY_EMBEDDER_MODEL': args.embedder_model,
+        'ANONYMIZED_TELEMETRY': 'False', 'MEMORY_PIPELINE_TRACE_ENABLED': 'false',
+        'MEMORY_PIPELINE_LOG_ENABLED': 'false', 'MEMORY_CODING_CHAIN_BLOCK_ENABLED': 'false', 'MEMORY_SEARCH_DEDUP_ENABLED': 'false',
+        'MEMORY_RECALL_ACCESS_TRACKING': 'false', 'MEMORY_HISTORY_RECORD_SEARCHES': 'false',
         'MEMORY_EMBEDDER_API_KEY': Path(args.embedder_key_file).read_text(encoding='utf-8-sig').strip(),
         'MEMORY_EMBEDDING_DIMS': str(args.embedding_dims)})
     from hy_memory import HyMemoryClient
@@ -797,10 +810,119 @@ def install_workspace_recall(client):
     client._get_coding_writer = get_worker_writer
 
 
-def add_turn(client, session, turn, user, tracked):
+def branch_name(value):
+    if not isinstance(value, str) or not value or len(value) > 200:
+        return None
+    if (value in ('HEAD', '(detached)') or re.search(r'[\s\x00-\x1f\x7f~^:?*\[\\]', value)
+            or '..' in value or '@{' in value or any(not x or x.startswith('.') or x.endswith('.lock')
+                                                    for x in value.split('/'))):
+        return None
+    return value
+
+
+def receipt_summary(result, durable=None):
+    scene = result.get('variant') or result.get('scene') or ''
+    ids = list(dict.fromkeys(i for field in ('fact_ids', 'experience_ids', 'memory_ids')
+                             for i in (result.get(field) or []) if isinstance(i, str)))
+    raw_code = result.get('agent_error_code') or result.get('error_code') or ''
+    code = str(raw_code) if re.fullmatch(r'[A-Za-z0-9_-]{1,80}', str(raw_code)) else ''
+    rollback = result.get('l1_rollback') or {}
+    unsafe = (result.get('partial_agent_persist') or result.get('l1_rollback_failed') or
+              rollback.get('retry_safe') is False)
+    if durable not in (None, 'succeeded', 'failed') or unsafe or code in (
+            'write_outcome_unconfirmed', 'write_outcome_unknown', 'write_outcome_not_terminal'):
+        status = 'unconfirmed'
+    elif durable == 'failed' or result.get('success') is not True:
+        status = 'retry_pending'
+    elif ids:
+        status = 'stored'
+    else:
+        status = 'no_new_memory'
+    return {'status': status, 'scene': scene, 'code': code, 'ids': ids}
+
+
+def edit_owner(user, workspace, branch, source, path):
+    return 'archive-v1:' + hashlib.sha256(json.dumps([user, workspace, branch, source, path]).encode()).hexdigest()
+
+
+def edit_store_path():
+    return Path(os.environ['MEMORY_DATA_DIR']) / 'data' / 'hy_code_chain'
+
+
+def applied_diff(edits):
+    """Serialize confirmed, bounded MAF patch hunks for HyCodeMem; never infer edits from chat text."""
+    out, size = [], 0
+    for edit in edits[:32]:
+        if not isinstance(edit, dict):
+            continue
+        path = edit.get('path')
+        if (not isinstance(path, str) or len(path) > 240 or
+                not re.fullmatch(r'[A-Za-z0-9_./-]+', path) or
+                any(part in ('', '.', '..') or part.startswith('.') and part.lower() != '.github' for part in path.split('/'))):
+            continue
+        lines, old, new = (edit.get(k) for k in ('lines', 'old_start', 'new_start'))
+        if (type(old) is not int or type(new) is not int or not (0 <= old <= 10000000 and 0 <= new <= 10000000)
+                or not isinstance(lines, list) or not (0 < len(lines) <= 120) or
+                not all(isinstance(line, str) and 0 < len(line) <= 1000 and line[0] in ' +-' and
+                        not any(ch in line for ch in '\r\n\0') and redact(line) == line for line in lines) or
+                not any(line[0] in '+-' for line in lines)):
+            continue
+        n_old = sum(line[0] != '+' for line in lines)
+        n_new = sum(line[0] != '-' for line in lines)
+        diff = (f'diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n'
+                f'@@ -{old},{n_old} +{new},{n_new} @@\n' + '\n'.join(lines) + '\n')
+        size += len(diff)
+        if size > 12000:
+            break
+        out.append(diff)
+    return out
+
+
+def observe_edits(session, turn, user, workspace, source):
+    branch = branch_name(turn.get('branch'))
+    if not branch or not workspace or not turn.get('edits'):
+        return
+    from hy_memory.coding.chain_store import HyCodeMem
+    by_file = {}
+    for hunk in applied_diff(turn['edits']):
+        path = hunk.split('\n', 1)[0].split(' b/', 1)[1]
+        by_file.setdefault(path, []).append(hunk)
+    # SDK merges hunks with the same user label. Use only a durable turn identity here.
+    label = 'Archive edit ' + hashlib.sha256(json.dumps([session['id'], turn['turn']]).encode()).hexdigest()[:16]
+    for file, hunks in by_file.items():
+        owner = edit_owner(user, workspace, branch, source, file)
+        with closing(HyCodeMem(str(edit_store_path()), owner=owner)) as store:
+            if not store.db.execute('SELECT 1 FROM round JOIN thread ON thread.id=round.thread_id '
+                                    'WHERE thread.owner=? AND round.said=? LIMIT 1', (owner, label)).fetchone():
+                store.observe(f'user: {label}\n[tool:applied_patch]\n' + ''.join(hunks), meta={'branch': branch})
+
+
+def native_edit_history(user, workspace, branch, source, fact, query):
+    path = edit_store_path()
+    if not (path / 'hy_code.db').is_file():
+        return ''
+    from hy_memory.coding.chain_store import HyCodeMem
+    # HY may fall back to unrelated files if a branch hit is broad. Key the native
+    # owner's evidence by exact file too, so even fallback cannot cross scope.
+    files = dict.fromkeys(f.replace('\\', '/') for f in (fact.get('files') or []) if isinstance(f, str))
+    rendered = []
+    for file in list(files)[:8]:
+        owner = edit_owner(user, workspace, branch, source, file)
+        with closing(HyCodeMem(str(path), owner=owner)) as store:
+            block, _ = store.decorate([{**fact, 'files': [file], 'branch': branch}], instruction=query)
+            if block:
+                rendered.append(block)
+            if len(rendered) == 2:
+                break
+    return redact('\n\n'.join(rendered))[:1600]
+
+
+def add_turn(client, session, turn, user, tracked, workspace_id=None, *, scene='coding'):
     source = session.get('source') or 'ksfai'
-    options = {'scene': 'coding', 'user_id': user, 'session_id': session['id'],
-               'workspace_id': session.get('cwd'), 'source': source,
+    workspace = workspace_id if workspace_id is not None else session.get('cwd')
+    options = {'scene': scene, 'user_id': user, 'session_id': session['id'],
+               'workspace_id': workspace, 'source': source, 'branch': branch_name(turn.get('branch')),
+               'meta': {'archive_workspace': workspace} if workspace else None,
                'memory_at': datetime.fromtimestamp(turn['ended_at'] / 1000, timezone.utc)}
     if not tracked:
         return client.add(turn['messages'], **options)
@@ -814,9 +936,9 @@ def add_turn(client, session, turn, user, tracked):
             return client.add(turn['messages'], request_id=request_id, **options)
         if receipt['status'] == 'succeeded':
             return {**receipt['result'], 'replayed': True}
-        if receipt['status'] != 'failed':
+        if receipt_summary(receipt.get('result') or {}, receipt['status'])['status'] != 'retry_pending':
             # An interrupted SDK call may have changed the store before delivering a receipt.
-            return {'success': False, 'error_code': 'write_outcome_unconfirmed'}
+            return {'success': False, 'error_code': 'write_outcome_unconfirmed', 'request_id': request_id}
         attempt += 1
 
 
@@ -826,7 +948,8 @@ def extract(args, dsh_home, *, locked=False):
     metadata_file = os.path.join(args.state_dir, 'card-metadata.json')
     state_lock = threading.Lock()  # Covers each JSON read/modify/replace and the shared summary.
     results_pending = False
-    user = os.environ.get('USERNAME', 'user').lower()
+    user, _ = hy_identity(args.state_dir)
+    groups = load_alias_groups(args.state_dir)
     tracked = getattr(args, 'tracked', False)
 
     def extract_bucket(turns):
@@ -835,11 +958,20 @@ def extract(args, dsh_home, *, locked=False):
             key = f'{session["id"]}#{t["turn"]}'
             log(f'{session.get("title") or session["id"]} · turn {t["turn"]} · 第 {args.round} 轮')
             try:
-                result = add_turn(client, session, t, user, tracked)
+                workspace = workspace_root(session.get('cwd'), groups) or None
+                result = add_turn(client, session, t, user, tracked, workspace,
+                                  scene=None if getattr(args, 'native_scene_routing', False) else 'coding')
+                receipt = receipt_summary(result)
+                variant = result.get('variant') or 'coding'
+                if result.get('success') and variant == 'coding' and result.get('scene') != 'chat' and getattr(args, 'capture_edit_history', False):
+                    try:
+                        observe_edits(session, t, user, workspace, session.get('source') or 'ksfai')
+                    except Exception as evidence_error:
+                        log(f'edit history unavailable: {type(evidence_error).__name__}')
                 if result.get('success'):
                     ops = (result.get('ops') or []) + (result.get('fact_ops') or [])
-                    experiences = [describe(client, 'experience', i, ops) for i in dict.fromkeys(result.get('experience_ids') or [])]
-                    facts = [describe(client, 'fact', i, ops) for i in dict.fromkeys(result.get('fact_ids') or [])]
+                    experiences = [describe(client, 'experience', i, ops, variant) for i in dict.fromkeys(result.get('experience_ids') or [])]
+                    facts = [describe(client, 'fact', i, ops, variant) for i in dict.fromkeys(result.get('fact_ids') or [])]
                     reused = tracked and result.get('replayed', False)
                     card_ids = {card['id'] for card in experiences + facts if not reused or card['task'] or card['text']}
                     if card_ids:
@@ -850,8 +982,10 @@ def extract(args, dsh_home, *, locked=False):
                     if reused:
                         outcome['reused'] = True
                 else:
-                    code = result.get('agent_error_code') or result.get('error_code') or result.get('error') or 'failed'
-                    outcome = {'status': 'failed', 'code': str(code)[:80]}
+                    outcome = {'status': 'failed', 'code': receipt['code'] or 'failed'}
+                if result.get('request_id'):
+                    outcome['receipt'] = {k: v for k, v in receipt.items() if k != 'ids'}
+                    outcome['receipt']['request_id'] = result['request_id']
             except Exception as e:
                 outcome = {'status': 'failed', 'code': type(e).__name__}
             status = outcome['status']
@@ -886,15 +1020,12 @@ def extract(args, dsh_home, *, locked=False):
         # event loop, and its coding store locks SQLite while Chroma handles in-process upserts.
         with (closing(open_adapter(args, dsh_home)) as adapter,
               closing(open_client(args, adapter.url, adapter.token)) as client):
-            install_flashcard_prompt(args.extract_prompt)
-            if getattr(args, 'workspace_recall', False):
-                install_workspace_recall(client)
             if args.extract_workers <= 1:
                 extract_bucket(todo)
             else:
                 buckets = {}
                 for session, turn in todo:
-                    buckets.setdefault(extract_workspace_key(session.get('cwd')), []).append((session, turn))
+                    buckets.setdefault(extract_workspace_key(workspace_root(session.get('cwd'), groups) or session.get('cwd')), []).append((session, turn))
                 with ThreadPoolExecutor(max_workers=args.extract_workers) as pool:
                     futures = [pool.submit(extract_bucket, turns) for turns in buckets.values()]
                     for future in futures:
@@ -908,7 +1039,7 @@ def extract(args, dsh_home, *, locked=False):
 
 
 def realtime(args, ksf_home, dsh_home):
-    args.tracked = args.workspace_recall = True
+    args.tracked = True
     os.makedirs(args.state_dir, exist_ok=True)
     try:
         with StoreLock(args.state_dir, wait=False), tempfile.TemporaryDirectory(prefix='session-memory-') as work:
@@ -947,9 +1078,9 @@ def load_alias_groups(state_dir):
         root = (group.get('root') or '').strip()
         if not root:
             continue
-        result.append({'root': root, 'root_key': root_key(root),
+        result.append({'root': root, 'root_key': extract_workspace_key(root),
                        'names': [n.strip().lower() for n in group.get('names') or [] if isinstance(n, str) and n.strip()],
-                       'paths': {root_key(p) for p in group.get('paths') or [] if isinstance(p, str) and p.strip()}})
+                       'paths': {extract_workspace_key(p) for p in group.get('paths') or [] if isinstance(p, str) and p.strip()}})
     return result
 
 
@@ -967,6 +1098,18 @@ def workspace_root(value, groups):
         if lower in group['names']:
             return group['root']
     return key
+
+
+def hy_identity(state_dir):
+    identity = load_json(os.path.join(state_dir, 'hy-identity.json'), {})
+    if not identity:
+        return os.environ.get('USERNAME', 'user').lower(), []
+    user = identity.get('user_id')
+    legacy = identity.get('legacy_user_ids', [])
+    if not isinstance(user, str) or not user.strip() or not isinstance(legacy, list) or any(
+            not isinstance(x, str) or not x.strip() for x in legacy):
+        raise ValueError('HY identity configuration is invalid')
+    return user, list(dict.fromkeys(x for x in legacy if x != user))
 
 
 def recall_file(state_dir):

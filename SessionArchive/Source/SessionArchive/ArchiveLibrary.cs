@@ -9,7 +9,8 @@ namespace Heron.Plugins.SessionArchive;
 internal enum Section { Sessions, Cards, Reviews }
 internal sealed record Entry(string Key, string Title, string Source, string Workspace, DateTimeOffset Time,
     string? File = null, string Body = "", string? Decision = null, string? Version = null, string? Evidence = null,
-    bool Automation = false, long SourceTicks = 0, long SourceLength = 0, CardInfo? Memory = null, string? SourceId = null)
+    bool Automation = false, long SourceTicks = 0, long SourceLength = 0, CardInfo? Memory = null, string? SourceId = null,
+    string? Evolution = null, string? Edits = null)
 {
     public override string ToString() => Title + " · " + Caption;
     public string Caption => string.Join("  ·  ", new[] { Automation ? Source + " · 自动化" : Source, Path.GetFileName(Workspace.TrimEnd('/', '\\')),
@@ -57,9 +58,9 @@ internal sealed partial class ArchiveLibrary
         ["claude-code"] = "Claude Code", ["antigravity"] = "Antigravity"
     };
 
-    public Snapshot Read(Section section, CancellationToken token)
+    public Snapshot Read(Section section, CancellationToken token, string scene = "coding")
     {
-        if (section == Section.Cards) return new(Cards(token).OrderByDescending(c => c.Time).ToList(), 0);
+        if (section == Section.Cards) return new(scene == "chat" ? [] : Cards(token, scene: scene).OrderByDescending(c => c.Time).ToList(), 0);
         if (section == Section.Reviews) return Reviews(token);
         var entries = new Dictionary<string, Entry>();
         var chatKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -223,6 +224,7 @@ internal sealed partial class ArchiveLibrary
     private static readonly Regex Secrets = new(
         @"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-|ck_|tvly-|gh[pousr]_|github_pat_|AIza)[\w.-]{16,}|\beyJ[\w-]+\.[\w-]+\.[\w-]+|(?:api[ _-]?key|authorization|access[ _-]?token|password|密钥|密码)\s*[""']?\s*[:=：是为]\s*[""']?(?:Bearer\s+)?[^\s,""';<>\\]+",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    internal static bool HasSecret(string s) => Secrets.IsMatch(s);
     internal static string Clean(string s) => Secrets.Replace(s, "[已隐藏]").Trim();
     internal static string Label(string role) => role switch { "user" => "用户", "assistant" => "助手", "tool" => "工具", _ => role };
 

@@ -149,12 +149,12 @@ test('the stdio memory tool only exposes redacted summaries tied to the host pro
   const folder = join(memory,'data','data')
   for (const path of [folder, local, other]) mkdirSync(path, {recursive: true})
   const db = new DatabaseSync(join(folder,'coding_memory_cv.db'))
-  db.exec("CREATE TABLE coding_memory_meta(experience_id, task, solution, workspace_id, updated_at, created_at, session_id);" +
-          "CREATE TABLE working_fact(fact_id, subject, statement, workspace_id, created_at, session_id, status)")
-  const put = db.prepare("INSERT INTO coding_memory_meta VALUES (?, 'Orchard', ?, ?, null, ?, 'private-session')")
+  db.exec("CREATE TABLE coding_memory_meta(experience_id, task, solution, workspace_id, updated_at, created_at, session_id, branch, source);" +
+          "CREATE TABLE working_fact(fact_id, subject, statement, workspace_id, created_at, session_id, status, branch, source)")
+  const put = db.prepare("INSERT INTO coding_memory_meta VALUES (?, 'Orchard', ?, ?, null, ?, 'private-session', NULL, 'heron-ai')")
   for (const [key,path] of [['current',local],['alternate',alt],['mixed',local],['conflict',shared],['other',other],
     ['unknown','pears'],['multiroot',local]]) put.run(key, key === 'current' ? 'Seasonal fruit password=hiddenvalue' : key, path, time)
-  db.exec("INSERT INTO working_fact VALUES ('inactive', 'Orchard', 'rejected', '', null, '', 'closed')")
+  db.exec("INSERT INTO working_fact VALUES ('inactive', 'Orchard', 'rejected', '', null, '', 'closed', NULL, 'heron-ai')")
   db.close()
   save(join(memory,'workspace-aliases.json'), JSON.stringify({version:1, groups:[
     {root:local, paths:[alt, shared]}, {root:other, paths:[shared]}]}))
@@ -189,15 +189,11 @@ test('the stdio memory tool only exposes redacted summaries tied to the host pro
   await rpc('notifications/initialized',{},true)
   const {tools} = await rpc('tools/list',{})
   assert.deepEqual(tools.map(t => t.name),['memory_search'])
-  assert.deepEqual(Object.keys(tools[0].inputSchema.properties).sort(),['limit','query'])
+  assert.deepEqual(Object.keys(tools[0].inputSchema.properties).sort(),['edits','history','limit','query','scene','source'])
   const results = await rpc('tools/call',{name:'memory_search',arguments:{query:'Orchard'}})
-  assert.ok(!results.isError, JSON.stringify(results))
-  const body = JSON.stringify(results.content)
-  assert.match(body,/current/)
-  assert.match(body,/alternate/)
-  assert.doesNotMatch(body,/unknown|mixed|conflict|other|multiroot|hiddenvalue|secret transcript|private-session|rejected|west/)
-  const capped = await rpc('tools/call',{name:'memory_search',arguments:{query:'Orchard',limit:1}})
-  assert.equal(JSON.stringify(capped.content).match(/current|alternate/g)?.filter((v,i,a) => a.indexOf(v) === i).length, 1)
+  // The fixture has no HY runtime: fail closed, never fall back to cached text.
+  assert.ok(results.isError)
+  assert.doesNotMatch(JSON.stringify(results.content), /hiddenvalue|secret transcript|private-session/)
   proc.stdin.end()
   assert.equal((await done)[0],0,errors)
 })
@@ -255,4 +251,34 @@ test('readable archival groups adjacent tool calls without crossing dialogue or 
   assert.deepEqual(snapshot(key).messages.flatMap(x => x.tool_calls ?? []).map(x => x.name),
     ['load_skill','exec_command','exec_command','exec_command'])
   assert.equal(run().unchanged, 1)
+})
+
+test('archives only confirmed bounded MAF patches with recorded branch, and does not export the patch', t => {
+  const {home, dir, run, index, snapshot} = fixture(t)
+  const root = join(home, 'orchard')
+  const maf = join(home,'.ksf','maf')
+  const key = hash(['heron-ai',maf,id])
+  const branch = 'feature/replant'
+  const patch = (path, lines, truncated = false) => ({truncated, diffs: [{path, oldStart: 2, newStart: 2, lines}]})
+  const tool = (patch, status = 'completed') => ({role:'tool', text:'apply_patch', status, patch, toolInput:'raw-input', toolOutput:'raw-output'})
+  save(join(maf,'web','chats',id+'.json'), JSON.stringify({id, title:'orchard', workspace:root, updated:20, seed:[], rounds:[
+    {id:'one',started:10,status:'completed',gitBranch:branch,items:[{role:'user',text:'change fruit'},
+      tool(patch('fruit.txt',['-apple','+edit-evidence-pear'])),tool(patch('wrong.txt',['+must-not-appear']),'failed'),
+      tool(patch('secret.txt',['+password=must-not-appear'])),tool(patch('partial.txt',['+must-not-appear'],true)),
+      tool(patch('../outside.txt',['+must-not-appear'])),{role:'assistant',text:'done'}]},
+    {id:'two',started:15,status:'completed',items:[{role:'user',text:'next'},tool(patch('fruit.txt',['+must-not-appear'])),
+      {role:'assistant',text:'no branch'}]}
+  ]}))
+  run()
+  assert.doesNotMatch(JSON.stringify(snapshot(key)), /edit-evidence-pear|applied_patch/)
+  save(join(home,'.ksf','session-memory','settings.json'), JSON.stringify({capture_edit_history:true}))
+  run()
+  const session = snapshot(key)
+  assert.equal(session.messages[0].git_branch, branch)
+  assert.deepEqual(session.messages[1].tool_calls[0].applied_patch,
+    [{path:'fruit.txt',old_start:2,new_start:2,lines:['-apple','+edit-evidence-pear']}])
+  assert.doesNotMatch(JSON.stringify(session), /must-not-appear|raw-input|raw-output/)
+  const fingerprint = index()[key].fingerprint
+  const markdown = readFileSync(join(dir,'heron-ai',key,fingerprint+'.md'),'utf8')
+  assert.doesNotMatch(markdown, /edit-evidence-pear|must-not-appear/)
 })

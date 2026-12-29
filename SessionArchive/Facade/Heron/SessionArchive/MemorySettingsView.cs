@@ -15,6 +15,8 @@ internal sealed class MemorySettingsView : UserControl
         _keyFile = Input("embedder.key"), _provider = Input(), _llm = Input(), _effort = Input("留空使用模型默认值"), _backfill = Input();
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Classes = { "textSecondary" } };
     private readonly IconButton _save = new() { Text = "保存设置", CornerRadius = new CornerRadius(0), Classes = { "primary" } };
+    private readonly CheckBox _routing = new() { Content = "由 HY 原生选择 Chat、Working 或 Coding" };
+    private readonly CheckBox _edits = new() { Content = "保留有分支证据的已成功编辑差异" };
     private MemorySettings? _original;
 
     public MemorySettingsView(MemorySettingsFile file)
@@ -29,6 +31,9 @@ internal sealed class MemorySettingsView : UserControl
                 Row("密钥文件", _keyFile), Hint("只保存文件路径，不读取或显示密钥；留空使用记忆目录下的 embedder.key。"),
                 Heading("抽取 / 整理 LLM"), Row("MAF 渠道 ID", _provider), Row("LLM 模型 ID", _llm), Row("推理强度", _effort),
                 Hint("使用康师傅中已配置的 MAF 渠道，不跟随当前聊天模型。"),
+                Heading("原生记忆"), _routing,
+                Hint("打开后让 HY 对带真实工具轨迹的轮次原生分流；关闭则沿用 Coding 优先，无工具仍由 HY 回退 Chat。"), _edits,
+                Hint("编辑证据只保留 MAF 已完成、未截断的局部差异，仅显式查询编辑历史时展示。默认关闭。"),
                 Heading("首次处理"), Row("回补天数", _backfill), Hint("只影响第一次运行。0 表示仅处理启用之后的新对话。"),
             } };
         var reload = new IconButton { Text = "重新读取", CornerRadius = new CornerRadius(0), Classes = { "flat" } };
@@ -54,6 +59,8 @@ internal sealed class MemorySettingsView : UserControl
                     settings.EmbeddingDims.ToString(CultureInfo.InvariantCulture), settings.EmbedderKeyFile);
                 (_provider.Text, _llm.Text, _effort.Text, _backfill.Text) = (settings.LlmProvider, settings.LlmModel,
                     settings.ReasoningEffort, settings.BackfillDays.ToString(CultureInfo.InvariantCulture));
+                _routing.IsChecked = settings.NativeSceneRouting;
+                _edits.IsChecked = settings.CaptureEditHistory;
                 _embedding.IsReadOnly = _dims.IsReadOnly = file.HasVectorIndex;
                 var message = importing ? "已读取旧任务的参数；点击保存后迁移到 settings.json。" : "";
                 _status.Text = (message + (file.HasVectorIndex ? " 已有向量库，模型和维度已锁定。" : "")).Trim();
@@ -76,7 +83,7 @@ internal sealed class MemorySettingsView : UserControl
                 return;
             }
             var settings = new MemorySettings(Value(_url), Value(_embedding), dims, Value(_keyFile),
-                Value(_provider), Value(_llm), Value(_effort), days);
+                Value(_provider), Value(_llm), Value(_effort), days, _routing.IsChecked == true, _edits.IsChecked == true);
             try
             {
                 file.Save(settings, original);

@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Heron.Plugins.SessionArchive;
 
 internal sealed record MemorySettings(string EmbedderUrl, string EmbedderModel, int EmbeddingDims,
-    string EmbedderKeyFile, string LlmProvider, string LlmModel, string ReasoningEffort, double BackfillDays);
+    string EmbedderKeyFile, string LlmProvider, string LlmModel, string ReasoningEffort, double BackfillDays, bool NativeSceneRouting = false, bool CaptureEditHistory = false);
 
 internal sealed class MemorySettingsFile(string directory)
 {
@@ -22,7 +22,7 @@ internal sealed class MemorySettingsFile(string directory)
         return (Decode(document ?? (importing ? ReadLegacy() : new JsonObject())), importing);
     }
 
-    private static JsonObject? Read(string path)
+    internal static JsonObject? Read(string path)
     {
         try
         {
@@ -53,7 +53,8 @@ internal sealed class MemorySettingsFile(string directory)
         T Field<T>(string name, T fallback) => document[name] is { } value ? value.GetValue<T>() : fallback;
         return new(Field("embedder_url", ""), Field("embedder_model", "qwen3-embedding-4b"),
             Field("embedding_dims", 2560), Field("embedder_key_file", ""), Field("llm_provider", "codebuddy"),
-            Field("llm_model", "deepseek-v4.1-flash"), Field("llm_reasoning_effort", ""), Field("backfill_days", 0d));
+            Field("llm_model", "deepseek-v4.1-flash"), Field("llm_reasoning_effort", ""), Field("backfill_days", 0d),
+            Field("native_scene_routing", false), Field("capture_edit_history", false));
     }
 
     public void Save(MemorySettings settings, MemorySettings original)
@@ -86,6 +87,8 @@ internal sealed class MemorySettingsFile(string directory)
         document["llm_model"] = settings.LlmModel;
         document["llm_reasoning_effort"] = settings.ReasoningEffort;
         document["backfill_days"] = settings.BackfillDays;
+        document["native_scene_routing"] = settings.NativeSceneRouting;
+        document["capture_edit_history"] = settings.CaptureEditHistory;
 
         Directory.CreateDirectory(directory);
         var temp = Path.Combine(directory, $".settings-{Guid.NewGuid():N}.tmp");
@@ -99,4 +102,14 @@ internal sealed class MemorySettingsFile(string directory)
     }
 
     public bool HasVectorIndex => File.Exists(Path.Combine(VectorDirectory, "chroma.sqlite3"));
+}
+
+internal sealed partial class ArchiveLibrary
+{
+    internal static bool ReadEditCapture(string file)
+    {
+        try { return MemorySettingsFile.Read(file)?["capture_edit_history"]?.GetValue<bool>() == true; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        { return false; }
+    }
 }

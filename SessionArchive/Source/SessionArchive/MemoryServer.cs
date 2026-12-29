@@ -1,60 +1,136 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.Text.Json.Nodes;
 
 namespace Heron.Plugins.SessionArchive;
 
+internal sealed class MemoryQueryException(string message) : Exception(message);
+
 internal sealed partial class ArchiveLibrary
 {
+    private const string Unavailable = "HY 记忆检索暂不可用，请稍后重试。";
     private static readonly SemaphoreSlim RecallSlots = new(2);
-    private sealed record RecallCandidate(string Key, string Title, string Category, string Summary, string Kind, DateTimeOffset Updated);
+    private static readonly HashSet<string> MemorySources = ["heron-ai", "ksfai", "codex", "claude-code", "antigravity", "default"];
+    private sealed record RecallHit(string id, string? summary, string? history, string? edits, string? source, string? session);
+    private sealed record RecallResponse(RecallHit[]? hits, WriteReceipt? receipt);
+    internal sealed record WriteReceipt(string status, string scene, string code, string request_id)
+    {
+        public string Label => status switch
+        {
+            "no_new_memory" => "已处理，没有新增可召回记忆", "retry_pending" => "写入失败，待重试",
+            "unconfirmed" => "写入未确认，不会盲目重试", "stored" => "已写入记忆（尚未验证召回）",
+            "stored_not_recalled" => "已写入，本次未召回", "different_scene" => "已写入其他场景",
+            "recalled" => "已写入，本次已召回", _ => "写入状态未知"
+        };
+        public string Description => string.Join(" · ", new[] { Label, Clean(scene), Clean(code), Clean(request_id) }.Where(x => x.Length > 0));
+    }
 
-    // The native reader is the sole authority for workspace scope and the public response.
-    // The worker sees only eligible cards and returns ranked IDs, never text or evidence.
-    public async Task<object[]> RecallAsync(string workspace, string query, int limit, CancellationToken token)
+    private Dictionary<string, (string Root, string[] Sources)> ChatSessions(string? workspace)
+    {
+        var aliases = new WorkspaceAliases(OptionalObject(Path.Combine(_memory, "workspace-aliases.json")));
+        var root = workspace == null ? null : aliases.Resolve(workspace);
+        var sessions = new Dictionary<string, (string, string[])>(StringComparer.Ordinal);
+        if (root == "") return sessions;
+        var index = OptionalObject(Path.Combine(_archive, "index.json"))["sessions"] as JsonObject ?? [];
+        foreach (var (key, value) in index)
+        {
+            if (!Digest(key) || value is not JsonObject row || !Digest(Text(row, "fingerprint")) ||
+                row["automation"]?.GetValue<bool>() == true || !MemorySources.Contains(Text(row, "provider"))) continue;
+            var project = row["workspace"];
+            var roots = new[] { Text(project, "primary_root"), Text(row, "cwd") }
+                .Concat((project?["roots"] as JsonArray ?? []).Select(n => n?.ToString() ?? ""))
+                .Where(p => p.Length > 0).Select(aliases.Resolve).Distinct().ToArray();
+            if (roots is not [var candidate] || candidate == "" || root != null && root != candidate) continue;
+            var provider = Text(row, "provider");
+            sessions.Add(key, (candidate, provider == "heron-ai" ? ["heron-ai", "ksfai"] : [provider]));
+        }
+        return sessions;
+    }
+
+    public string[] RecallWorkspaceRoots() => ChatSessions(null).Values.Select(item => item.Root).Distinct().Order().ToArray();
+    public string? RecallWorkspaceFor(string key) => ChatSessions(null).TryGetValue(key, out var item) ? item.Root : null;
+
+    private async Task<(List<Entry> Rows, WriteReceipt? Receipt)> SearchNativeAsync(List<Entry> entries, string? workspace,
+        string query, string scene, string? history, string? source, bool strictScope, int limit, string? receiptSession, CancellationToken token)
+    {
+        var scoped = entries.ToDictionary(row => row.Key, StringComparer.Ordinal);
+        var sessions = scene == "chat" || receiptSession != null ? await Task.Run(() => ChatSessions(workspace), token) : null;
+        if (receiptSession != null && sessions?.ContainsKey(receiptSession) != true) receiptSession = null;
+        if (scene == "chat" && sessions?.Count == 0) return ([], null);
+        var response = await InvokeRecallAsync(new { query = Clean(query), workspace, limit, scene, history, source, strict_scope = strictScope,
+            receipt_session = receiptSession, sessions = scene == "chat" ? sessions?.ToDictionary(p => p.Key, p => p.Value.Sources) : null,
+            cards = entries.ToDictionary(c => c.Key, c => new { branch = c.Memory!.Branch, source = c.Memory.Provider }) }, token);
+        var ranked = new List<Entry>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var hit in response.hits ?? [])
+        {
+            if (string.IsNullOrEmpty(hit.id) || !seen.Add(hit.id)) continue;
+            if (scene == "chat")
+            {
+                if (hit.session == null || sessions == null || !sessions.TryGetValue(hit.session, out var owners) ||
+                    !owners.Sources.Contains(hit.source) || source != null && source != hit.source || string.IsNullOrWhiteSpace(hit.summary)) continue;
+                var summary = Clip(Clean(hit.summary), 640);
+                ranked.Add(new(hit.id, Clip(summary, 96), "个人偏好 / 对话事实", owners.Root, default, Body: summary,
+                    Evidence: hit.session, Memory: new(owners.Root, 0, default, summary, "chat", Provider: hit.source!)));
+            }
+            else if (scoped.TryGetValue(hit.id, out var row))
+            {
+                var evolution = history != null && !string.IsNullOrWhiteSpace(hit.history) ? Clip(Clean(hit.history), 1000) : null;
+                var edits = history == "edits" && !string.IsNullOrWhiteSpace(hit.edits) ? Clip(Clean(hit.edits), 1600) : null;
+                ranked.Add(row with { Evolution = evolution, Edits = edits });
+            }
+            if (ranked.Count == limit) break;
+        }
+        return (ranked, response.receipt);
+    }
+
+    public async Task<object[]> RecallAsync(string workspace, string query, int limit, CancellationToken token,
+        string scene = "coding", bool history = false, string? source = null, bool edits = false)
     {
         query = query.Trim();
         if (query.Length is 0 or > 256) throw new ArgumentException("Expected a short nonempty query.");
+        if (scene is not ("coding" or "working" or "chat")) throw new ArgumentException("Expected coding, working or chat.");
+        if (source != null && !MemorySources.Contains(source)) throw new ArgumentException("Unknown memory source.");
         if (!Path.IsPathFullyQualified(workspace)) return [];
         limit = Math.Clamp(limit, 1, 8);
-        var cards = await Task.Run(() => Cards(token, workspace, summaryOnly: true).Select(row =>
-            new RecallCandidate(row.Key, row.Title, row.Source, row.Memory!.Summary, row.Memory.Kind, row.Time)).ToArray(), token);
-        if (cards.Length == 0) return [];
+        var cards = scene == "chat" ? [] : await Task.Run(() => Cards(token, workspace, summaryOnly: true, scene: scene).ToList(), token);
+        if (scene != "chat" && cards.Count == 0) return [];
+        var (ranked, _) = await SearchNativeAsync(cards, workspace, query, scene, edits && scene == "coding" ? "edits" : history ? "summary" : null,
+            source, strictScope: true, limit, receiptSession: null, token);
+        return ranked.Select(card => (object)new { id = card.Key, title = Clip(card.Title, 120),
+            category = card.Source, summary = Clip(card.Memory!.Summary, 640), updated = card.Time, scene,
+            source = card.Memory.Provider, branch = string.IsNullOrEmpty(card.Memory.Branch) ? null : card.Memory.Branch,
+            branch_status = card.Memory.Branch.Length == 0 ? "unknown" : "recorded",
+            history = card.Evolution, edit_history = card.Edits }).ToArray();
+    }
 
-        var scoped = cards.ToDictionary(card => card.Key, StringComparer.Ordinal);
-        var ranks = await RankAsync(cards, query, limit, token);
-        IEnumerable<RecallCandidate> ranked;
-        if (ranks == null)
-        {
-            var words = Regex.Split(query, @"[\s,，。；;]+").Where(word => word.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToArray();
-            int Score(RecallCandidate card)
-            {
-                int Weight(string value) => card.Title.Contains(value, StringComparison.OrdinalIgnoreCase) ? 4 :
-                    card.Summary.Contains(value, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                return Weight(query) * 20 + words.Sum(Weight);
-            }
-            ranked = cards.Select(card => (card, score: Score(card))).Where(hit => hit.score > 0)
-                .OrderByDescending(hit => hit.score).ThenByDescending(hit => hit.card.Updated)
-                .ThenBy(hit => hit.card.Key, StringComparer.Ordinal).Select(hit => hit.card);
-        }
-        else ranked = ranks.Distinct(StringComparer.Ordinal).Where(scoped.ContainsKey).Select(id => scoped[id]);
-        return ranked.Take(limit).Select(card => (object)new { id = card.Key, title = Clip(card.Title, 120),
-            category = card.Category, summary = Clip(card.Summary, 640), updated = card.Updated }).ToArray();
+    public async Task<Snapshot> SearchMemoriesAsync(List<Entry> entries, string? workspace, string query, CancellationToken token,
+        string scene, string? history, string? receiptSession)
+    {
+        if (entries.Count == 0 && scene != "chat" && receiptSession == null) return new([], 0);
+        var (rows, receipt) = await SearchNativeAsync(entries, workspace, Clip(query.Trim(), 256), scene, history, null,
+            strictScope: workspace != null, limit: 50, receiptSession, token);
+        return new(rows, 0, Summary: receipt?.Label ?? "", Details: receipt?.Description ?? "");
+    }
+
+    public async Task<WriteReceipt?> GetReceiptAsync(string archiveKey, CancellationToken token)
+    {
+        if (!Digest(archiveKey) || !File.Exists(Path.Combine(_memory, "data", "data", "cache.db"))) return null;
+        return (await InvokeRecallAsync(new { operation = "receipt", receipt_session = archiveKey }, token)).receipt;
     }
 
     private static string Clip(string value, int length) => value.Length <= length ? value :
         value[..(length - (char.IsHighSurrogate(value[length - 1]) ? 1 : 0))] + "…";
 
-    private async Task<string[]?> RankAsync(RecallCandidate[] cards, string query, int limit, CancellationToken token)
+    private async Task<RecallResponse> InvokeRecallAsync(object input, CancellationToken token)
     {
         var python = Path.Combine(_memory, ".venv", "Scripts", "python.exe");
         var worker = Path.Combine(Path.GetDirectoryName(typeof(ArchiveLibrary).Assembly.Location)!, "recall.py");
-        if (!OperatingSystem.IsWindows() || !File.Exists(python) || !File.Exists(worker)) return null;
-        if (!await RecallSlots.WaitAsync(0, token)) return null;
+        if (!OperatingSystem.IsWindows() || !File.Exists(python) || !File.Exists(worker)) throw new MemoryQueryException(Unavailable);
+        if (!await RecallSlots.WaitAsync(0, token)) throw new MemoryQueryException("HY 检索繁忙，请稍后重试。");
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
-        budget.CancelAfter(TimeSpan.FromSeconds(7));
+        budget.CancelAfter(TimeSpan.FromSeconds(12));
         try
         {
             var start = new ProcessStartInfo(python) { UseShellExecute = false, CreateNoWindow = true,
@@ -62,21 +138,21 @@ internal sealed partial class ArchiveLibrary
                 StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8,
                 WorkingDirectory = Path.GetDirectoryName(worker)! };
             foreach (var arg in new[] { "-I", "-B", worker, _memory }) start.ArgumentList.Add(arg);
-            using var process = Process.Start(start);
-            if (process == null) return null;
+            using var process = Process.Start(start) ?? throw new IOException();
             try
             {
                 var output = process.StandardOutput.ReadToEndAsync(budget.Token);
                 var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null, budget.Token);
-                var request = JsonSerializer.Serialize(new { query = Clean(query), limit, cards = cards.Select(card => new
-                {
-                    id = card.Key, kind = card.Kind,
-                    task = Clip(card.Title, 512), text = Clip(card.Summary, 8192), files = Array.Empty<string>()
-                }) });
-                await process.StandardInput.WriteAsync(request.AsMemory(), budget.Token);
+                await process.StandardInput.WriteAsync(JsonSerializer.Serialize(input).AsMemory(), budget.Token);
                 process.StandardInput.Close();
                 await Task.WhenAll(process.WaitForExitAsync(budget.Token), output, errors);
-                return process.ExitCode == 0 ? JsonSerializer.Deserialize<string[]>(await output) : null;
+                return process.ExitCode switch
+                {
+                    0 => JsonSerializer.Deserialize<RecallResponse>(await output) ?? throw new JsonException(),
+                    3 => throw new MemoryQueryException("HY 正在写入，请稍后重试。"),
+                    4 => throw new MemoryQueryException("HY 检索超时，请稍后重试。"),
+                    _ => throw new IOException()
+                };
             }
             finally
             {
@@ -84,9 +160,9 @@ internal sealed partial class ArchiveLibrary
                 await process.WaitForExitAsync(CancellationToken.None);
             }
         }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return null; }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new MemoryQueryException("HY 检索超时，请稍后重试。"); }
         catch (Exception e) when (e is IOException or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception)
-        { token.ThrowIfCancellationRequested(); return null; }
+        { token.ThrowIfCancellationRequested(); throw new MemoryQueryException(Unavailable); }
         finally { RecallSlots.Release(); }
     }
 }

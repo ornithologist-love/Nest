@@ -31,6 +31,7 @@ internal sealed partial class ArchiveCollector
     private readonly string _profile, _archive;
     public string DirectoryPath => _archive;
     private readonly bool _isolated;
+    private bool CaptureEdits => ArchiveLibrary.ReadEditCapture(Path.Combine(Ksf, "session-memory", "settings.json"));
     private string Ksf => Path.Combine(_profile, ".ksf");
     private string Home(string variable, string fallback) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(
         !_isolated && Environment.GetEnvironmentVariable(variable) is { Length: > 0 } path ? path : Path.Combine(_profile, fallback)));
@@ -73,9 +74,10 @@ internal sealed partial class ArchiveCollector
     }
 
     private sealed record Project(string Id, string? NativeId, string Name, string PrimaryRoot, string[] Roots, string Origin);
-    private sealed record Tool(string Name, string? Detail = null, string? Status = null);
+    private sealed record PatchHunk(string Path, int OldStart, int NewStart, string[] Lines);
+    private sealed record Tool(string Name, string? Detail = null, string? Status = null, PatchHunk[]? AppliedPatch = null);
     private sealed record Line(string Id, string At, string Role, string Phase, string Text, string Hash,
-        Tool[]? ToolCalls, bool? MemoryEligible);
+        Tool[]? ToolCalls, bool? MemoryEligible, string? GitBranch);
     private sealed class Source(string provider, string home, string id, string file, string source)
     {
         public string Provider => provider;
@@ -99,12 +101,12 @@ internal sealed partial class ArchiveCollector
         public bool Partial { get; set; }
         public List<Line> Messages { get; } = [];
         public void Add(string uid, DateTimeOffset time, string role, string text, string phase = "",
-            Tool[]? calls = null, bool? eligible = null)
+            Tool[]? calls = null, bool? eligible = null, string? gitBranch = null)
         {
             text = Safe(text);
             if (text.Length == 0 && calls is not { Length: > 0 }) return;
             var hash = calls == null ? Digest(new[] { role, text }) : Digest(new object[] { role, text, calls });
-            Messages.Add(new(uid, Stamp(time), role, phase, text, hash, calls is { Length: > 0 } ? calls : null, eligible));
+            Messages.Add(new(uid, Stamp(time), role, phase, text, hash, calls is { Length: > 0 } ? calls : null, eligible, gitBranch));
         }
         public Project Workspace()
         {
@@ -247,7 +249,8 @@ internal sealed partial class ArchiveCollector
         var stat = Signature(source);
         (long Size, long Ticks)? linked = originalChat != null ? Signature(originalChat) : null;
         var chat = row.Kind == "maf" ? stat : linked;
-        var signature = Digest(new { version = 4, row.Automation, row.File, stat.Size, stat.Ticks, row.Kind, row.Title, row.Cwd,
+        var captureEdits = CaptureEdits;
+        var signature = Digest(new { version = 5, captureEdits, row.Automation, row.File, stat.Size, stat.Ticks, row.Kind, row.Title, row.Cwd,
             row.Created, row.Updated, row.Archived, row.WorkspaceId, row.WorkspaceName, row.Primary, row.Roots, row.MigratedId,
             linkedSize = linked?.Size, linkedTicks = linked?.Ticks });
         var old = sessions[row.Key] as JsonObject;
@@ -263,9 +266,9 @@ internal sealed partial class ArchiveCollector
         }
         switch (row.Provider == "codex" ? "codex" : row.Kind)
         {
-            case "maf": ReadMaf(row, token); break;
+            case "maf": ReadMaf(row, token, captureEdits: captureEdits); break;
             case "heron-ai":
-                var history = ReadHistory(row, token);
+                var history = ReadHistory(row, token, captureEdits);
                 if (history == null) { run.Empty++; return; }
                 row = history;
                 break;

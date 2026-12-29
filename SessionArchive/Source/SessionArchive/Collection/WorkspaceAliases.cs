@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Heron.Plugins.SessionArchive;
 
-internal sealed record CardInfo(string Root, int RecallCount, DateTimeOffset LastRecall, string Summary, string Kind);
+internal sealed record CardInfo(string Root, int RecallCount, DateTimeOffset LastRecall, string Summary, string Kind, string Branch = "", string Provider = "");
 
 // A display name is never a path. Only aliases the user explicitly registered may join two roots.
 internal sealed class WorkspaceAliases

@@ -87,7 +87,7 @@ internal sealed partial class ArchiveCollector
         foreach (var row in migrated.Values) add(row);
     }
 
-    private Source? ReadHistory(Source row, CancellationToken token)
+    private Source? ReadHistory(Source row, CancellationToken token, bool captureEdits)
     {
         if (row.MigratedFile is { } file && row.MigratedId is { } id)
         {
@@ -99,7 +99,7 @@ internal sealed partial class ArchiveCollector
                 // A continued conversation supersedes the old body, but keeps its archive and evidence links.
                 var active = new Source("heron-ai", Path.Combine(Ksf, "maf"), id, file, "maf")
                     { Key = row.Key, MigratedId = id };
-                ReadMaf(active, token, doc);
+                ReadMaf(active, token, doc, captureEdits);
                 return active;
             }
             row.Archived = Flag(doc, "archived");
@@ -109,7 +109,7 @@ internal sealed partial class ArchiveCollector
         return row;
     }
 
-    private static void ReadMaf(Source row, CancellationToken token, JsonObject? chat = null)
+    private static void ReadMaf(Source row, CancellationToken token, JsonObject? chat = null, bool captureEdits = false)
     {
         chat ??= ArchiveLibrary.Json(row.File);
         if (Txt(chat, "id") != row.Id || chat["rounds"] is not JsonArray rounds || chat["seed"] is not JsonArray seed)
@@ -122,7 +122,7 @@ internal sealed partial class ArchiveCollector
         row.Archived = Flag(chat, "archived");
         row.Automation = InRunFolder(row.Cwd) || chat["createdByTaskID"] != null || rounds.Any(r => r?["schedule"] != null);
         int inherited = chat["forkRounds"]?.GetValue<int>() ?? 0;
-        void Append(JsonArray items, string key, DateTimeOffset time, bool eligible)
+        void Append(JsonArray items, string key, DateTimeOffset time, bool eligible, string? branch = null)
         {
             for (var i = 0; i < items.Count; i++)
             {
@@ -135,17 +135,24 @@ internal sealed partial class ArchiveCollector
                 if (role == "user" && Txt(item, "id") is { Length: > 0 } file && chat["attachments"]?[file] != null)
                     text += "\n[文件附件：此版本仅归档对话文字]";
                 if (role == "tool")
+                {
+                    var status = OneLine(Txt(item, "status"), 32);
+                    var patch = captureEdits && eligible && branch != null && status == "completed" &&
+                        Txt(item, "errorCode").Length == 0 ? AppliedEdits(item?["patch"]) : null;
                     row.Add(key + ":" + i, time, "assistant", "", "progress",
-                        [new(OneLine(text), Status: OneLine(Txt(item, "status"), 32))], eligible);
-                else row.Add(key + ":" + i, time, role, text, calls: [], eligible: eligible);
+                        [new(OneLine(text), Status: status, AppliedPatch: patch)], eligible);
+                }
+                else row.Add(key + ":" + i, time, role, text, calls: [], eligible: eligible,
+                    gitBranch: eligible && role == "user" ? branch : null);
             }
         }
         Append(seed, "seed", row.Created, false);
         for (var i = 0; i < rounds.Count; i++)
         {
             var round = rounds[i] ?? throw new InvalidDataException();
+            var branch = ValidBranch(Txt(round, "gitBranch"));
             Append(Items(round["items"]), Txt(round, "id"), When(round["started"], row.Updated),
-                !row.Automation && i >= inherited && Txt(round, "status") == "completed");
+                !row.Automation && i >= inherited && Txt(round, "status") == "completed", branch);
         }
     }
 

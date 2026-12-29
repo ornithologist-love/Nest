@@ -14,9 +14,9 @@ internal sealed partial class ArchiveLibrary
             InvalidDataException or System.Text.Json.JsonException or InvalidOperationException) { return []; }
     }
 
-    private IEnumerable<Entry> Cards(CancellationToken token, string? workspace = null, bool summaryOnly = false)
+    private IEnumerable<Entry> Cards(CancellationToken token, string? workspace = null, bool summaryOnly = false, string scene = "coding")
     {
-        var db = Path.Combine(_memory, "data", "data", "coding_memory_cv.db");
+        var db = Path.Combine(_memory, "data", "data", scene == "working" ? "coding_memory.db" : "coding_memory_cv.db");
         if (!File.Exists(db)) yield break;
         var metaFile = Path.Combine(_memory, "card-metadata.json");
         var metadata = File.Exists(metaFile) ? Json(metaFile) : new JsonObject();
@@ -29,10 +29,10 @@ internal sealed partial class ArchiveLibrary
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT experience_id, 'experience', task, solution, workspace_id, coalesce(updated_at, created_at), session_id
+            SELECT experience_id, 'experience', task, solution, workspace_id, coalesce(updated_at, created_at), session_id, branch, source
             FROM coding_memory_meta
             UNION ALL
-            SELECT fact_id, 'fact', subject, statement, workspace_id, created_at, session_id
+            SELECT fact_id, 'fact', subject, statement, workspace_id, created_at, session_id, branch, source
             FROM working_fact WHERE status='active'
             """;
         using var data = cmd.ExecuteReader();
@@ -71,7 +71,7 @@ internal sealed partial class ArchiveLibrary
             yield return new(id, Clean(title.Length > 0 ? title : body), category, Clean(displayed), Date(Get(5)),
                 Body: notes == null ? "" : Clean(notes.ToString()), Version: summaryOnly ? null : CardVersion(id, Get(1), title, body),
                 Evidence: origin ?? (Digest(Get(6)) ? Get(6) : null),
-                Memory: new(root, count, Date(Text(recall, "last_at")), Clean(body), Get(1)));
+                Memory: new(root, count, Date(Text(recall, "last_at")), Clean(body), Get(1), Clean(Get(7)), Clean(Get(8))));
         }
     }
 

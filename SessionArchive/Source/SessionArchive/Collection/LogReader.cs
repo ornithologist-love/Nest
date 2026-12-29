@@ -85,6 +85,37 @@ internal sealed partial class ArchiveCollector
         RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static string UserText(string text) => Metadata.Replace(text, "").Trim();
 
+    private static string? ValidBranch(string value) => value.Length is > 0 and <= 200 && value != "HEAD" &&
+        value.All(c => !char.IsWhiteSpace(c) && !char.IsControl(c) && !"~^:?*[\\".Contains(c)) &&
+        !value.Contains("..") && !value.Contains("@{") &&
+        value.Split('/').All(part => part.Length > 0 && !part.StartsWith('.') && !part.EndsWith(".lock", StringComparison.Ordinal))
+        ? value : null;
+
+    private static PatchHunk[]? AppliedEdits(JsonNode? patch)
+    {
+        if (patch is not JsonObject obj || obj["truncated"] is not JsonValue flag ||
+            !flag.TryGetValue<bool>(out var truncated) || truncated || obj["diffs"] is not JsonArray diffs) return null;
+        var hunks = new List<PatchHunk>();
+        int budget = 12000;
+        foreach (var diff in diffs.Take(32).OfType<JsonObject>())
+        {
+            var path = Txt(diff, "path");
+            if (path.Length is 0 or > 240 || path.Any(c => !char.IsAsciiLetterOrDigit(c) && !"_./-".Contains(c)) ||
+                path.Split('/').Any(part => part.Length == 0 || part.StartsWith('.') && part != ".github") ||
+                Txt(diff, "from").Length != 0 || diff["oldStart"] is not JsonValue old || !old.TryGetValue<int>(out var oldStart) ||
+                diff["newStart"] is not JsonValue next || !next.TryGetValue<int>(out var newStart) || oldStart < 0 || newStart < 0 ||
+                diff["lines"] is not JsonArray { Count: > 0 and <= 120 } lines) continue;
+            var body = lines.Select(Str).ToArray();
+            if (body.Any(line => line.Length is 0 or > 1000 || line[0] is not (' ' or '+' or '-') ||
+                line.IndexOfAny(['\r', '\n', '\0']) >= 0 || ArchiveLibrary.HasSecret(line)) ||
+                !body.Any(line => line[0] is '+' or '-')) continue;
+            budget -= path.Length + body.Sum(line => line.Length + 1);
+            if (budget < 0) break;
+            hunks.Add(new(path, oldStart, newStart, body));
+        }
+        return hunks.Count > 0 ? hunks.ToArray() : null;
+    }
+
     private static Tool? Summary(JsonNode? call)
     {
         if (call is not JsonObject o) return null;
