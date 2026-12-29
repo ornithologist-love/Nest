@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/SkillsManager.ico</ApplicationIcon>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../Ksf/Heron</HeronSourceRoot>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

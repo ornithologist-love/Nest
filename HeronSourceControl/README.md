@@ -106,7 +106,7 @@ HeronSourceControl.exe --cl 123,456 --file "//depot/A.uasset" --file "//depot/B.
 
 ## Windows x64 插件打包
 
-在本产品目录运行以下命令。需要 PowerShell 7.2+、支持 .NET 8 和 C# 13 的 .NET SDK、MSVC C++ 桌面工具和 Windows SDK。Rust 需支持 2024 Edition。首次构建会安装 UniFFI 生成器，也可用 `-Bindgen` 指定已安装的 `uniffi-bindgen-cs`（v0.11.1+v0.31.0）。
+在本产品目录运行以下命令。需要 PowerShell 7.2+、.NET 11 SDK、MSVC C++ 桌面工具和 Windows SDK。Rust 需支持 2024 Edition。首次构建会安装 UniFFI 生成器，也可用 `-Bindgen` 指定已安装的 `uniffi-bindgen-cs`（v0.11.1+v0.31.0）。
 
 ```powershell
 pwsh -File ./Build-Plugin.ps1 -HeronRoot ../../Heron

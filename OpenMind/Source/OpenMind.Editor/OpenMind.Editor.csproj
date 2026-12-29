@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>OpenMind</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -12,8 +12,6 @@
     <DefineConstants>$(DefineConstants);HERON_EMBED_GRAPH_ROW_PACKING</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(OpenMindPluginAssembly)' != ''">
-    <!-- The plugin binds to the host's shared assembly identity. Standalone builds use the target framework. -->
-    <PackageReference Include="System.Collections.Immutable" Version="9.0.0" ExcludeAssets="runtime" />
     <!-- Installed hosts may not expose the new layout API yet. Compile the same Heron source privately. -->
     <Compile Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Graphs/GraphRowPacking.cs" Link="Compatibility/GraphRowPacking.cs" />
   </ItemGroup>

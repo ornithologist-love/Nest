@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>Heron.Plugin.SessionArchive</AssemblyName>
     <RootNamespace>Heron.Plugins.SessionArchive</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -12,7 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Source/SessionArchive/Heron.SessionArchive.csproj" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" PrivateAssets="all" ExcludeAssets="runtime" />
     <Reference Include="Heron.ClientControls" HintPath="$(KsfPluginSdkDir)/Heron.ClientControls.dll" Private="false" />
     <Reference Include="Heron.ClientFramework.Abstractions" HintPath="$(KsfPluginSdkDir)/Heron.ClientFramework.Abstractions.dll" Private="false" />
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" PrivateAssets="all" ExcludeAssets="runtime" />

@@ -23,16 +23,6 @@ try {
         "-p:HeronSourceRoot=$HeronRoot" --no-self-contained -o $staging --nologo
     if ($LASTEXITCODE -ne 0) { throw "SkillsManager plugin build failed: $LASTEXITCODE" }
 
-    $deps = Join-Path $staging 'Heron.Plugin.SkillsManager.deps.json'
-    $depsText = Get-Content $deps -Raw
-    if ($depsText.Contains('lib/net8.0/Markdig.dll')) {
-        [IO.File]::WriteAllText($deps, $depsText.Replace('lib/net8.0/Markdig.dll', 'lib/netstandard2.1/Markdig.dll'))
-    }
-    $markdig = [System.Reflection.Assembly]::LoadFile((Join-Path $staging 'Markdig.dll'))
-    if ($markdig.GetReferencedAssemblies() | Where-Object Name -eq 'System.Collections.Immutable') {
-        throw 'Packaged Markdig must not require the host to bind an exact Immutable version'
-    }
-
     # The host provides Avalonia, AvaloniaEdit, FluentIcons, Semi, Heron.*, Roslyn, WebView2, Velopack, CommunityToolkit.Mvvm, Microsoft.Extensions.*, Serilog, System.*
     $shared = '^(Avalonia(?:\.|Edit$|$)|Irihi\.Avalonia\.|MicroCom\.|FluentIcons\.|Semi\.|Heron(?:AI)?\.|CommunityToolkit\.Mvvm$|Microsoft\.(?:Extensions\.|CodeAnalysis|Web\.WebView2)|Serilog(?:\.|$)|Velopack$|System\.)'
     Get-ChildItem $staging -File | Where-Object {

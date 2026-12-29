@@ -2,7 +2,7 @@
 
 0.3.13 需要支持 `RegisterTool`、并提供 `RenderAsEdit.SetReadOnlyDocument` 的 Windows x64 Heron 客户端。插件启动时注册只读工具 `memory_search`，本地交互主 Agent 可以通过 `tool_search` 发现它，只查询当前工作区的记忆摘要。无需配置 MCP。
 
-构建前将环境变量 `KsfPluginSdkDir` 指向包含 `Heron.ClientFramework.Abstractions.dll` 和新版 `Heron.ClientControls.dll` 的客户端 SDK 目录。从 `Nest/SessionArchive/` 目录运行 `pwsh -NoProfile -File ./Facade/Heron/SessionArchive/Pack.ps1`，在客户端插件市场导入 `.work/SessionArchive/` 下的 ZIP 并重启。桌面页使用 Avalonia 和 .NET 8，随包提供 SQLite 和 Zstd。采集和查看会话无需 Node.js、Python 或模型凭据。
+构建前将环境变量 `KsfPluginSdkDir` 指向包含 `Heron.ClientFramework.Abstractions.dll` 和新版 `Heron.ClientControls.dll` 的客户端 SDK 目录。从 `Nest/SessionArchive/` 目录运行 `pwsh -NoProfile -File ./Facade/Heron/SessionArchive/Pack.ps1`，在客户端插件市场导入 `.work/SessionArchive/` 下的 ZIP 并重启。桌面页使用 Avalonia 和 .NET 11，随包提供 SQLite 和 Zstd。采集和查看会话无需 Node.js、Python 或模型凭据。
 
 ## 使用
 

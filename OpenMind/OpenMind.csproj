@@ -2,9 +2,9 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <DefaultItemExcludes>$(DefaultItemExcludes);Tools/**;Source/**;Facade/**;Tests/**</DefaultItemExcludes>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <RuntimeFrameworkVersion>8.0.32</RuntimeFrameworkVersion>
+    <RuntimeFrameworkVersion>11.0.1</RuntimeFrameworkVersion>
     <AssemblyName>OpenMind</AssemblyName>
     <Product>OpenMind</Product>
     <Nullable>enable</Nullable>

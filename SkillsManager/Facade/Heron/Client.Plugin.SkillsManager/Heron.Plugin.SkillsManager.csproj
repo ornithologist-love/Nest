@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>Heron.Plugin.SkillsManager</AssemblyName>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
@@ -10,14 +10,10 @@
   <ItemGroup>
     <ProjectReference Include="../../../Source/SkillsManager.Workbench/SkillsManager.Workbench.csproj" />
     <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
-    <PackageReference Include="Markdig" Version="0.41.3" GeneratePathProperty="true" />
+    <PackageReference Include="Markdig" Version="0.41.3" />
     <EmbeddedResource Include="plugin.json" LogicalName="SkillsManager.PluginManifest.json" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../Assets/navigation.png" Link="navigation.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../Assets/SkillsManager.png" Link="icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <Target Name="PublishPortableMarkdig" AfterTargets="Publish">
-    <!-- Use the API-equivalent asset that doesn't require Immutable 8 by assembly identity. -->
-    <Copy SourceFiles="$(PkgMarkdig)/lib/netstandard2.1/Markdig.dll" DestinationFolder="$(PublishDir)" />
-  </Target>
 </Project>

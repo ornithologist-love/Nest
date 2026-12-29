@@ -14,7 +14,7 @@ Windows x64 的截图、标注、文字识别和录屏工具。可从宿主的 `
 
 ## Windows x64 插件打包
 
-在本产品目录运行以下命令。需要 PowerShell 7.2+、支持 .NET 8 和 C# 13 的 .NET SDK、MSVC C++ 桌面工具和 Windows SDK。
+在本产品目录运行以下命令。需要 PowerShell 7.2+、.NET 11 SDK、MSVC C++ 桌面工具和 Windows SDK。
 
 ```powershell
 pwsh -File ./Build-Plugin.ps1 -HeronRoot ../../Heron

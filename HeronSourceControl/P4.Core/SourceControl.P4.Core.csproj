@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>HeronUAssetDiff</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -9,6 +9,5 @@
     <ProjectReference Include="$(HeronSourceRoot)/Source/Perforce/Heron.Perforce.csproj"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="../AssetCore/HeronUAssetDiff.Core.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 </Project>
