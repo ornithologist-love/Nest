@@ -5,9 +5,13 @@
     <RuntimeIdentifiers Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-x64</RuntimeIdentifiers>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
     <AssemblyName>HeronSourceControl</AssemblyName>
+    <PackageId>HeronSourceControl</PackageId>
+    <IsPackable>true</IsPackable>
+    <Description>HeronSourceControl desktop controls (DiffView, P4 workspace, Unreal asset diff) and native Rust diff/git core.</Description>
     <Product>HeronSourceControl</Product>
     <RootNamespace>GitDeck.Desktop</RootNamespace>
     <Version>0.1.5</Version>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeBundledSourceControlAssemblies</TargetsForTfmSpecificBuildOutput>
     <ApplicationIcon>Assets/HeronSourceControl.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -28,19 +32,45 @@
   <Import Project="$(HeronSourceRoot)/Source/ClientControls/Syntax.Native/Build.targets" />
 
   <ItemGroup>
+    <!-- Consumers get heron_syntax from Heron.ClientControls; keep it in standalone app output only. -->
+    <None Update="$(_HeronSyntaxBinary);$(_HeronSyntaxRoot)THIRD-PARTY-NOTICES.txt" Pack="false" />
     <ProjectReference Include="../P4/HeronSourceControl.P4.csproj"
+                      PrivateAssets="all"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;RuntimeFrameworkVersion" />
+    <ProjectReference Include="../P4/Core/HeronSourceControl.Perforce.csproj"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;RuntimeFrameworkVersion" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Desktop/Heron.ClientFramework.Desktop.csproj"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" />
+    <PackageReference Include="DiffPlex" />
     <PackageReference Include="FluentIcons.Avalonia" />
+    <PackageReference Include="Semi.Avalonia" />
+    <PackageReference Include="Semi.Avalonia.DataGrid" />
     <EmbeddedResource Include="I18n/Localizable.xcstrings" LogicalName="Localizable.xcstrings" />
     <Content Include="Assets/FileIcons/LICENSE.*.txt" Link="licenses/%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+             Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <AvaloniaResource Include="Assets/HeronSourceControl.ico;Assets/HeronSourceControl.png" />
     <None Update="Assets/Fonts/ClientUi/*.ttf;Assets/Fonts/ClientUi/*-OFL.txt"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+          Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <CoreSource Include="../Core/src/**/*.rs;../Core/Cargo.toml;../Core/uniffi.toml;../Cargo.toml;../Cargo.lock" />
     <Compile Include="$(CoreOutput)/bindings/gitdeck_core.cs" Link="Generated/gitdeck_core.cs" />
-    <None Include="$(CoreOutput)/$(CoreLibrary)" Link="$(CoreLibrary)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(CoreOutput)/$(CoreLibrary)" Link="$(CoreLibrary)" Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(CoreOutput)/$(CoreLibrary)" Pack="true" PackagePath="runtimes/win-x64/native/$(CoreLibrary)" Visible="false"
+          Condition="'$(CoreLibrary)' == 'gitdeck_core.dll'" />
   </ItemGroup>
+
+  <Target Name="IncludeBundledSourceControlAssemblies" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths)"
+                            Condition="'%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'HeronSourceControl.P4.dll'
+                                    or '%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'HeronUAssetDiff.Core.dll'
+                                    or '%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'UAssetAPI.dll'
+                                    or '%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'Newtonsoft.Json.dll'
+                                    or '%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'ZstdSharp.dll'" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="BuildGitDeckCore" BeforeTargets="PrepareForBuild"
           Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(CoreSource)"
