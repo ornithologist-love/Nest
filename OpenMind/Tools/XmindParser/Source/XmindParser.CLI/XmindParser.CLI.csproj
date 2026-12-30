@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>XmindParser.Cli</RootNamespace>
+    <RootNamespace>XmindParser.CLI</RootNamespace>
     <AssemblyName>XmindParser</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

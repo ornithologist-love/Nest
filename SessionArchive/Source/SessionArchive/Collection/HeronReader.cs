@@ -105,7 +105,7 @@ internal sealed partial class ArchiveCollector
             row.Archived = Flag(doc, "archived");
             row.Title = Txt(doc, "title");
         }
-        ReadDsh(row, token);
+        ReadDSH(row, token);
         return row;
     }
 
@@ -170,7 +170,7 @@ internal sealed partial class ArchiveCollector
         return "";
     }
 
-    private static void ReadDsh(Source row, CancellationToken token)
+    private static void ReadDSH(Source row, CancellationToken token)
     {
         var keepTitle = row.Title.Length != 0;
         foreach (var (offset, record) in Events(row, token))

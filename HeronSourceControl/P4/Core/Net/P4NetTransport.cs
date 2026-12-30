@@ -6,7 +6,7 @@ using PerforceException = Perforce.P4.P4Exception;
 namespace HeronSourceControl.Perforce.Net;
 
 /// <summary>
-///     P4.NET 传输：命令形状与 <c>P4CliTransport</c> 一致，但由 Perforce 官方 SDK 执行，
+///     P4.NET 传输：命令形状与 <c>P4CLITransport</c> 一致，但由 Perforce 官方 SDK 执行，
 ///     结果取自结构化 <see cref="P4CommandResult.TaggedOutput"/> / <see cref="P4CommandResult.InfoOutput"/>，
 ///     不再拼接命令行、不再解析 stdout 文本（进度回执仍按 SDK 的信息行原样透出）。
 ///     同一显式 (port, user, client) 复用连接；环境身份未解析时保留工作目录边界。

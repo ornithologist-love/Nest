@@ -11,7 +11,7 @@ public sealed class P4WorkspaceQueryTests
     public async Task Explicit_route_survives_owner_filter_and_keeps_server_identity_separate()
     {
         var runner = new TaggedRunner();
-        using var transport = new P4CliTransport(runner);
+        using var transport = new P4CLITransport(runner);
         var queries = new P4WorkspaceQueries(transport);
         var route = P4CallContext.ForConnection(null, ".", "login", "ssl:proxy:1666");
 

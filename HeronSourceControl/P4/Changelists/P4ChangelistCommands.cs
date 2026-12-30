@@ -70,7 +70,7 @@ public static partial class P4ChangelistCommands
         return new(true, $"已把 {distinct.Length} 个文件移到 {target}。", changeNumber);
     }
 
-    public static IP4Transport Transport(P4WorkspaceRecord workspace) => new P4CliTransport();
+    public static IP4Transport Transport(P4WorkspaceRecord workspace) => new P4CLITransport();
 
     public static P4CallContext Context(P4WorkspaceRecord workspace) => workspace.ToCallContext();
 

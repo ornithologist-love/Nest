@@ -71,9 +71,9 @@ def build_cli(
     framework_feed: str | None,
     self_contained: bool,
 ) -> None:
-    project = repo / "Source" / "XmindParser.Cli" / "XmindParser.Cli.csproj"
+    project = repo / "Source" / "XmindParser.CLI" / "XmindParser.CLI.csproj"
     staging = make_staging(binary_root)
-    output = binary_root / "XmindParser.Cli" / version
+    output = binary_root / "XmindParser.CLI" / version
     args = [
         "publish", str(project),
         "-c", cfg,

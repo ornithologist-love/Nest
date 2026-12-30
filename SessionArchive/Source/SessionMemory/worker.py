@@ -211,7 +211,7 @@ class MafAdapter:
             raise ValueError('Expected plain chat messages')
         host = os.environ.get('KSF_AI_HOST_ROOT') or os.environ.get('HERON_AI_RUNTIME_ROOT')
         local = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local')) / 'KsfData'
-        root = Path(host) if host else local / 'ksf_ai' / 'current' / 'AiHost'
+        root = Path(host) if host else local / 'ksf_ai' / 'current' / 'AIHost'
         name = 'KsfAI.exe' if os.name == 'nt' else 'Heron.AI.MAF.dll'
         binary = root / 'maf' / name
         if not binary.is_file():

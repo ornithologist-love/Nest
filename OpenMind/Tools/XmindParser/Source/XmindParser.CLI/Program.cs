@@ -1,7 +1,7 @@
 using System.CommandLine;
 using OpenMind.Formats.XMind;
 
-namespace XmindParser.Cli;
+namespace XmindParser.CLI;
 
 internal static class Program
 {

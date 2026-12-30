@@ -120,7 +120,7 @@ public static class AISettings
     }
 
     /// 代码评审走 HTTP 模型服务还是本机 CLI。
-    public static bool ReviewUsesCli
+    public static bool ReviewUsesCLI
     {
         get => Settings.GetString("ai.reviewBackend") == "cli";
         set
@@ -130,7 +130,7 @@ public static class AISettings
         }
     }
 
-    public static string CliId
+    public static string CLIId
     {
         get
         {
@@ -145,7 +145,7 @@ public static class AISettings
     }
 
     /// 可选的可执行文件路径；为空时使用探测结果。
-    public static string CliExecutable
+    public static string CLIExecutable
     {
         get => Settings.GetString("ai.cli.executable") ?? "";
         set
@@ -156,7 +156,7 @@ public static class AISettings
     }
 
     /// CLI 写入类工具；默认关闭。
-    public static bool CliWritePermission
+    public static bool CLIWritePermission
     {
         get => Settings.GetBool("ai.cli.writePermission", CoreApi.DefaultAiCliWritePermission());
         set
@@ -166,7 +166,7 @@ public static class AISettings
         }
     }
 
-    public static AiCliConfig CliConfig() => new(CliId, CliExecutable, CliWritePermission);
+    public static AiCliConfig CLIConfig() => new(CLIId, CLIExecutable, CLIWritePermission);
 
     public static Language ReviewLanguage
     {
@@ -200,9 +200,9 @@ public static class AISettings
         set => Settings.Set("ai.reviewBeforeCommit", value);
     }
 
-    public static string? ApiKey(Provider provider) => CredentialStore.Read(provider.Id());
+    public static string? APIKey(Provider provider) => CredentialStore.Read(provider.Id());
 
-    public static bool SetApiKey(Provider provider, string? value)
+    public static bool SetAPIKey(Provider provider, string? value)
     {
         var ok = CredentialStore.Write(provider.Id(), value?.Trim());
         Changed?.Invoke();
@@ -218,11 +218,11 @@ public static class AISettings
         provider == Provider.Anthropic ? effort ?? Effort : null);
 
     /// 当前服务商的配置与 API Key；未配置完整时为 null（本地模型不需要 Key）。
-    public static (AiProviderConfig Config, string ApiKey)? Current()
+    public static (AiProviderConfig Config, string APIKey)? Current()
     {
         var provider = CurrentProvider;
         var config = Config(provider);
-        var apiKey = ApiKey(provider) ?? "";
+        var apiKey = APIKey(provider) ?? "";
         if (config.Model.Length == 0 || (apiKey.Length == 0 && !IsLocal(config.BaseUrl))) return null;
         return (config, apiKey);
     }

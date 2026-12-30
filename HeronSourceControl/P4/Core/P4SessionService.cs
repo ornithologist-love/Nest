@@ -52,7 +52,7 @@ public sealed class P4SessionService(IP4Transport? transport = null, TimeSpan? t
     private readonly IP4Transport _transport = transport ?? P4TransportEnvironment.Default;
     private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromSeconds(15);
 
-    public P4SessionService(IProcessRunner runner, TimeSpan? timeout = null) : this(new P4CliTransport(runner), timeout) { }
+    public P4SessionService(IProcessRunner runner, TimeSpan? timeout = null) : this(new P4CLITransport(runner), timeout) { }
 
     public async Task<P4SessionSnapshot> InspectAsync(CancellationToken cancellationToken = default) =>
         new(await InspectTicketAsync(cancellationToken).ConfigureAwait(false),

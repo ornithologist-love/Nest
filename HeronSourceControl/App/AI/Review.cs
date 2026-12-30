@@ -67,7 +67,7 @@ internal sealed partial class WorkspaceView
     }
     async Task<AiCliConfig?> PrepareCLI(Root root)
     {
-        var cli = AISettings.CliConfig();
+        var cli = AISettings.CLIConfig();
         var tool = await Task.Run(() => CoreApi.ResolveAiCli(cli.Id, cli.Executable));
         var identity = tool.Id + "@" + tool.Path + (cli.WritePermission ? ":write" : "");
         if (!AISettings.HasConsent(root.Folder, identity))
@@ -96,7 +96,7 @@ internal sealed partial class WorkspaceView
         if (completion != null) return null;
         AiCliConfig? cli = null;
         (AiProviderConfig Config, string Key)? http = null;
-        if (AISettings.ReviewUsesCli) cli = await PrepareCLI(root);
+        if (AISettings.ReviewUsesCLI) cli = await PrepareCLI(root);
         else http = await PrepareHTTP(root);
         if (cli == null && http == null) return null;
         int generation = ++reviewGeneration;

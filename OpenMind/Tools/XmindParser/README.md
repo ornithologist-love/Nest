@@ -21,7 +21,7 @@ Use `XmindDocumentParser.Parse(stream)` with a seekable archive stream. The call
 From this directory with the .NET 8 SDK or later, run
 
 ```powershell
-dotnet run --project Source/XmindParser.Cli -- ./example.xmind -o ./output
+dotnet run --project Source/XmindParser.CLI -- ./example.xmind -o ./output
 ```
 
 The CLI prints and writes the first sheet to `output/example.json`. Without `-o` it writes to the current directory. The JSON keeps the sheet theme, topic styles and archive resource references. Keep the XMind archive for the image bytes. The Markdown outline contains titles only.

@@ -83,7 +83,7 @@ public static class P4Installation
         finally { foreach (var process in processes) process.Dispose(); }
     }
 
-    public static string ResolveCli() => InstalledToolLocator.Resolve("p4", "Perforce");
+    public static string ResolveCLI() => InstalledToolLocator.Resolve("p4", "Perforce");
     public static string ResolveP4V() => InstalledToolLocator.Resolve("p4v", "Perforce");
     public static IReadOnlyDictionary<string, string> ReadUpdatedEnvironment() => InstalledToolLocator.ReadUpdatedEnvironment(
         ["P4PORT", "P4USER", "P4CLIENT", "P4CONFIG", "P4TICKETS", "P4TRUST", "P4CHARSET", "P4HOST"]);
@@ -114,7 +114,7 @@ public sealed class P4ProcessRunner : IProcessRunner
     {
         if (executable is not ("p4" or "p4.exe"))
             return _inner.RunAsync(executable, arguments, workingDirectory, environment, standardInput, output, cancellationToken, capture);
-        var resolved = P4Installation.ResolveCli();
+        var resolved = P4Installation.ResolveCLI();
         var updated = new Dictionary<string, string>(P4Installation.ReadUpdatedEnvironment(), StringComparer.OrdinalIgnoreCase);
         if (environment != null) foreach (var pair in environment) updated[pair.Key] = pair.Value;
         var hardened = P4ArgumentPolicy.ApplySyncResilience(arguments, SyncRetryCount, SyncNetworkTimeoutSeconds);

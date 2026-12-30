@@ -5,13 +5,13 @@
 ///     会话探测）都收敛在这一个实现里；节点与服务只消费结构化结果。命令形状与既有实现逐条一致，
 ///     使脚本化 runner 的既有测试无需改动即可继续约束行为。
 /// </summary>
-public sealed class P4CliTransport : IP4Transport
+public sealed class P4CLITransport : IP4Transport
 {
     private static readonly ProcessOutputCapture Capture = ProcessOutputCapture.Tail(1024 * 1024);
     private readonly IProcessRunner _runner;
     private readonly bool _ownsRunner;
 
-    public P4CliTransport(IProcessRunner? runner = null)
+    public P4CLITransport(IProcessRunner? runner = null)
     {
         _ownsRunner = runner is null;
         _runner = runner ?? new P4ProcessRunner();
@@ -64,13 +64,13 @@ public sealed class P4CliTransport : IP4Transport
     {
         var result = await Run(context, ["-ztag", "info"], token).ConfigureAwait(false);
         if (result.ExitCode != 0) return P4Query<P4ServerFacts>.Fail(P4Failure.Classify(result), FirstError(result));
-        var record = P4CliRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
+        var record = P4CLIRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
         return P4Query<P4ServerFacts>.Ok(new(
-            P4CliRecords.Value(record, "userName"),
-            P4CliRecords.Value(record, "clientName"),
-            P4CliRecords.Value(record, "clientHost"),
-            P4CliRecords.Value(record, "serverAddress"),
-            P4CliRecords.Value(record, "proxyAddress"), P4CliRecords.Value(record, "clientRoot"), P4CliRecords.Value(record, "clientStream")));
+            P4CLIRecords.Value(record, "userName"),
+            P4CLIRecords.Value(record, "clientName"),
+            P4CLIRecords.Value(record, "clientHost"),
+            P4CLIRecords.Value(record, "serverAddress"),
+            P4CLIRecords.Value(record, "proxyAddress"), P4CLIRecords.Value(record, "clientRoot"), P4CLIRecords.Value(record, "clientStream")));
     }
 
     // ---- 查询 ----
@@ -81,12 +81,12 @@ public sealed class P4CliTransport : IP4Transport
         var result = await Run(context, ["-ztag", "where", .. fileSpecs], token).ConfigureAwait(false);
         if (result.ExitCode != 0 && !P4ProtocolTolerance.IsBenign(result))
             return P4Query<IReadOnlyList<P4Mapping>>.Fail(P4Failure.Classify(result), FirstError(result));
-        var mappings = P4CliRecords.Parse(result.StandardOutput)
+        var mappings = P4CLIRecords.Parse(result.StandardOutput)
             .Select(record => new P4Mapping(
-                P4CliRecords.Value(record, "depotFile"),
-                P4CliRecords.Value(record, "clientFile"),
-                P4CliRecords.Value(record, "path"),
-                record.ContainsKey("unmap") || P4CliRecords.Value(record, "path").StartsWith('-')))
+                P4CLIRecords.Value(record, "depotFile"),
+                P4CLIRecords.Value(record, "clientFile"),
+                P4CLIRecords.Value(record, "path"),
+                record.ContainsKey("unmap") || P4CLIRecords.Value(record, "path").StartsWith('-')))
             .ToArray();
         return P4Query<IReadOnlyList<P4Mapping>>.Ok(mappings);
     }
@@ -98,9 +98,9 @@ public sealed class P4CliTransport : IP4Transport
             .ConfigureAwait(false);
         if (result.ExitCode != 0 && !P4ProtocolTolerance.IsBenign(result))
             return P4Query<IReadOnlyList<string>>.Fail(P4Failure.Classify(result), FirstError(result));
-        var files = P4CliRecords.Parse(result.StandardOutput)
-            .Where(record => !string.IsNullOrWhiteSpace(P4CliRecords.Value(record, "depotFile")))
-            .Select(record => P4CliRecords.Value(record, "depotFile"))
+        var files = P4CLIRecords.Parse(result.StandardOutput)
+            .Where(record => !string.IsNullOrWhiteSpace(P4CLIRecords.Value(record, "depotFile")))
+            .Select(record => P4CLIRecords.Value(record, "depotFile"))
             .ToArray();
         return P4Query<IReadOnlyList<string>>.Ok(files);
     }
@@ -112,8 +112,8 @@ public sealed class P4CliTransport : IP4Transport
         var result = await Run(context, arguments, token).ConfigureAwait(false);
         if (result.ExitCode != 0 && !P4ProtocolTolerance.IsBenign(result))
             return P4Query<IReadOnlyList<string>>.Fail(P4Failure.Classify(result), FirstError(result));
-        var dirs = P4CliRecords.Parse(result.StandardOutput)
-            .Select(record => P4CliRecords.Value(record, "dir"))
+        var dirs = P4CLIRecords.Parse(result.StandardOutput)
+            .Select(record => P4CLIRecords.Value(record, "dir"))
             .Where(dir => !string.IsNullOrWhiteSpace(dir))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -148,9 +148,9 @@ public sealed class P4CliTransport : IP4Transport
         // "file(s) not opened" is an empty result, not a failure.
         if (result.ExitCode != 0 && !P4ProtocolTolerance.IsBenign(result))
             return P4Query<IReadOnlyList<string>>.Fail(P4Failure.Classify(result), FirstError(result));
-        var opened = P4CliRecords.Parse(result.StandardOutput)
-            .Where(record => !string.IsNullOrWhiteSpace(P4CliRecords.Value(record, "depotFile")))
-            .Select(record => P4CliRecords.Value(record, "depotFile"))
+        var opened = P4CLIRecords.Parse(result.StandardOutput)
+            .Where(record => !string.IsNullOrWhiteSpace(P4CLIRecords.Value(record, "depotFile")))
+            .Select(record => P4CLIRecords.Value(record, "depotFile"))
             .ToArray();
         return P4Query<IReadOnlyList<string>>.Ok(opened);
     }
@@ -162,17 +162,17 @@ public sealed class P4CliTransport : IP4Transport
         var result = await Run(context, arguments, token).ConfigureAwait(false);
         if (result.ExitCode != 0 && !P4ProtocolTolerance.IsBenign(result))
             return P4Query<IReadOnlyList<P4OpenedEntry>>.Fail(P4Failure.Classify(result), FirstError(result));
-        var entries = P4CliRecords.Parse(result.StandardOutput)
-            .Where(record => !string.IsNullOrWhiteSpace(P4CliRecords.Value(record, "depotFile")))
+        var entries = P4CLIRecords.Parse(result.StandardOutput)
+            .Where(record => !string.IsNullOrWhiteSpace(P4CLIRecords.Value(record, "depotFile")))
             .Select(record => new P4OpenedEntry(
-                P4CliRecords.Value(record, "depotFile"),
-                P4CliRecords.Value(record, "clientFile"),
-                P4CliRecords.Value(record, "change"),
-                P4CliRecords.Value(record, "action"),
-                int.TryParse(P4CliRecords.Value(record, "haveRev"), out var have) ? have
-                    : int.TryParse(P4CliRecords.Value(record, "rev"), out var rev) ? rev : 0,
-                P4CliRecords.Value(record, "type"),
-                P4CliRecords.Value(record, "user")))
+                P4CLIRecords.Value(record, "depotFile"),
+                P4CLIRecords.Value(record, "clientFile"),
+                P4CLIRecords.Value(record, "change"),
+                P4CLIRecords.Value(record, "action"),
+                int.TryParse(P4CLIRecords.Value(record, "haveRev"), out var have) ? have
+                    : int.TryParse(P4CLIRecords.Value(record, "rev"), out var rev) ? rev : 0,
+                P4CLIRecords.Value(record, "type"),
+                P4CLIRecords.Value(record, "user")))
             .ToArray();
         return P4Query<IReadOnlyList<P4OpenedEntry>>.Ok(entries);
     }
@@ -185,7 +185,7 @@ public sealed class P4CliTransport : IP4Transport
             .ConfigureAwait(false);
         if (result.ExitCode != 0 && !P4ProtocolTolerance.IsBenign(result))
             return P4Query<IReadOnlyList<P4OpenedRevision>>.Fail(P4Failure.Classify(result), FirstError(result));
-        return P4OpenedRevisionRecords.Parse(P4CliRecords.Parse(result.StandardOutput));
+        return P4OpenedRevisionRecords.Parse(P4CLIRecords.Parse(result.StandardOutput));
     }
 
     public async Task<P4Query<IReadOnlyList<string>>> Diff(P4CallContext context, string fileSpec, P4DiffMode mode,
@@ -226,7 +226,7 @@ public sealed class P4CliTransport : IP4Transport
         var result = await Run(context, ["-ztag", "streams", path], token).ConfigureAwait(false);
         if (result.ExitCode != 0) return P4Query<IReadOnlyList<IReadOnlyDictionary<string, string>>>.Fail(P4Failure.Classify(result), FirstError(result));
         return P4Query<IReadOnlyList<IReadOnlyDictionary<string, string>>>.Ok(
-            P4CliRecords.Parse(result.StandardOutput).ToArray());
+            P4CLIRecords.Parse(result.StandardOutput).ToArray());
     }
 
     public async Task<P4Query<IReadOnlyDictionary<string, string>>> ReadStreamSpec(
@@ -235,7 +235,7 @@ public sealed class P4CliTransport : IP4Transport
         var result = await Run(context, ["-ztag", "stream", "-o", stream], token);
         if (result.ExitCode != 0)
             return P4Query<IReadOnlyDictionary<string, string>>.Fail(P4Failure.Classify(result), FirstError(result));
-        return P4Query<IReadOnlyDictionary<string, string>>.Ok(P4CliRecords.Parse(result.StandardOutput).FirstOrDefault() ?? []);
+        return P4Query<IReadOnlyDictionary<string, string>>.Ok(P4CLIRecords.Parse(result.StandardOutput).FirstOrDefault() ?? []);
     }
 
     // ---- changelist ----
@@ -252,15 +252,15 @@ public sealed class P4CliTransport : IP4Transport
         var result = await Run(context, arguments, token).ConfigureAwait(false);
         if (result.ExitCode != 0 && !P4ProtocolTolerance.IsBenign(result))
             return P4Query<IReadOnlyList<P4ChangeSummary>>.Fail(P4Failure.Classify(result), FirstError(result));
-        var changes = P4CliRecords.Parse(result.StandardOutput)
+        var changes = P4CLIRecords.Parse(result.StandardOutput)
             .Where(record => record.ContainsKey("change"))
             .Select(record => new P4ChangeSummary(
-                long.TryParse(P4CliRecords.Value(record, "change"), out var change) ? change : 0,
-                long.TryParse(P4CliRecords.Value(record, "time"), out var seconds)
+                long.TryParse(P4CLIRecords.Value(record, "change"), out var change) ? change : 0,
+                long.TryParse(P4CLIRecords.Value(record, "time"), out var seconds)
                     ? DateTimeOffset.FromUnixTimeSeconds(seconds)
                     : DateTimeOffset.MinValue,
-                P4CliRecords.Value(record, "user"),
-                P4CliRecords.Value(record, "desc").Trim()))
+                P4CLIRecords.Value(record, "user"),
+                P4CLIRecords.Value(record, "desc").Trim()))
             .ToArray();
         return P4Query<IReadOnlyList<P4ChangeSummary>>.Ok(changes);
     }
@@ -269,7 +269,7 @@ public sealed class P4CliTransport : IP4Transport
     {
         var result = await Run(context, ["-ztag", "describe", "-s", change.ToString()], token).ConfigureAwait(false);
         if (result.ExitCode != 0) return P4Query<P4DescribeSummary>.Fail(P4Failure.Classify(result), FirstError(result));
-        var record = P4CliRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
+        var record = P4CLIRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
         var files = new List<P4DescribeFile>();
         for (var index = 0; record.TryGetValue($"depotFile{index}", out var depotFile); index++)
         {
@@ -352,14 +352,14 @@ public sealed class P4CliTransport : IP4Transport
         if (maxResults is { } limit) arguments.AddRange(["-m", limit.ToString()]);
         var result = await Run(context, arguments, token).ConfigureAwait(false);
         if (result.ExitCode != 0) return P4Query<IReadOnlyList<P4ClientRecord>>.Fail(P4Failure.Classify(result), FirstError(result));
-        var clients = P4CliRecords.Parse(result.StandardOutput)
-            .Where(record => !string.IsNullOrWhiteSpace(P4CliRecords.Value(record, "client")))
+        var clients = P4CLIRecords.Parse(result.StandardOutput)
+            .Where(record => !string.IsNullOrWhiteSpace(P4CLIRecords.Value(record, "client")))
             .Select(record => new P4ClientRecord(
-                P4CliRecords.Value(record, "client"),
-                P4CliRecords.Value(record, "Host"),
-                P4CliRecords.Value(record, "Owner"),
-                P4CliRecords.Value(record, "Root"),
-                P4CliRecords.Value(record, "Stream")))
+                P4CLIRecords.Value(record, "client"),
+                P4CLIRecords.Value(record, "Host"),
+                P4CLIRecords.Value(record, "Owner"),
+                P4CLIRecords.Value(record, "Root"),
+                P4CLIRecords.Value(record, "Stream")))
             .ToArray();
         return P4Query<IReadOnlyList<P4ClientRecord>>.Ok(clients);
     }
@@ -368,7 +368,7 @@ public sealed class P4CliTransport : IP4Transport
     {
         var result = await Run(context, ["-ztag", "client", "-o", client], token).ConfigureAwait(false);
         if (result.ExitCode != 0) return P4Query<P4ClientSpecRecord>.Fail(P4Failure.Classify(result), FirstError(result));
-        var spec = P4CliRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
+        var spec = P4CLIRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
         return P4Query<P4ClientSpecRecord>.Ok(new P4ClientSpecRecord(client, spec));
     }
 
@@ -413,8 +413,8 @@ public sealed class P4CliTransport : IP4Transport
     {
         var result = await Run(context, ["-ztag", "protects", "-m"], token).ConfigureAwait(false);
         if (result.ExitCode != 0) return P4Query<string>.Fail(P4Failure.Classify(result), FirstError(result));
-        var record = P4CliRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
-        return P4Query<string>.Ok(P4CliRecords.Value(record, "permMax"));
+        var record = P4CLIRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
+        return P4Query<string>.Ok(P4CLIRecords.Value(record, "permMax"));
     }
 
     public async Task<P4Outcome> DeleteClient(P4CallContext context, string client, CancellationToken token, bool force = false,
@@ -486,7 +486,7 @@ public sealed class P4CliTransport : IP4Transport
 }
 
 /// <summary>tagged 记录解析（... key value 行，key 重复即新记录）。从原 P4WorkspaceService 收敛为 CLI 传输共用。</summary>
-internal static class P4CliRecords
+internal static class P4CLIRecords
 {
     public static IReadOnlyList<Dictionary<string, string>> Parse(string text)
     {

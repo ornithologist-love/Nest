@@ -7,7 +7,7 @@ using Xunit;
 
 namespace OpenMind.Editor.Tests;
 
-public sealed class CliTests
+public sealed class CLITests
 {
     [Fact]
     public async Task FindDryRunSetAndAddPreserveImagesAndRejectStalePaths()

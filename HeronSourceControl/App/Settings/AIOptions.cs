@@ -10,16 +10,16 @@ internal sealed class AIOptions
     readonly Button clear;
     bool deleteKey;
     AISettings.Provider Selected => (AISettings.Provider)provider.SelectedItem!;
-    static readonly string[] CliNames = ["claude", "codex", "grok", "pi", "gemini", "copilot", "omp", "agy", "hermes", "agent", "kiro-cli", "qwen"];
+    static readonly string[] CLINames = ["claude", "codex", "grok", "pi", "gemini", "copilot", "omp", "agy", "hermes", "agent", "kiro-cli", "qwen"];
     public AIOptions()
     {
         provider = Combo(Enum.GetValues<AISettings.Provider>(), (int)AISettings.CurrentProvider, p => p.Title());
-        backend = Combo(new[] { Tr("ai.settings.reviewBackend.http"), Tr("ai.settings.reviewBackend.cli") }, AISettings.ReviewUsesCli ? 1 : 0);
+        backend = Combo(new[] { Tr("ai.settings.reviewBackend.http"), Tr("ai.settings.reviewBackend.cli") }, AISettings.ReviewUsesCLI ? 1 : 0);
         language = Combo(Enum.GetValues<AISettings.Language>(), (int)AISettings.ReviewLanguage, l => l.Title());
         effort = Combo(AISettings.Efforts, Array.IndexOf(AISettings.Efforts, AISettings.Effort));
-        cli = Combo(CliNames, Math.Max(0, Array.IndexOf(CliNames, AISettings.CliId)));
-        cliPath = Input(Tr("ai.settings.cli.path.placeholder"), AISettings.CliExecutable);
-        write = Check(Tr("ai.settings.writePermission"), AISettings.CliWritePermission);
+        cli = Combo(CLINames, Math.Max(0, Array.IndexOf(CLINames, AISettings.CLIId)));
+        cliPath = Input(Tr("ai.settings.cli.path.placeholder"), AISettings.CLIExecutable);
+        write = Check(Tr("ai.settings.writePermission"), AISettings.CLIWritePermission);
         before = Check(Tr("commit.option.aiReview"), AISettings.ReviewBeforeCommit);
         var detect = Btn(Tr("ai.settings.cli.refresh"), Detect);
         var cliPanel = Stack(9, Forms.Field(Tr("ai.settings.cli"), Columns("*,Auto", cli, detect)),
@@ -50,7 +50,7 @@ internal sealed class AIOptions
             tokens.Text = AISettings.MaxTokens(p).ToString();
             key.Clear();
             deleteKey = false;
-            bool saved = AISettings.ApiKey(p) != null;
+            bool saved = AISettings.APIKey(p) != null;
             key.PlaceholderText = Tr(saved ? "ai.settings.key.saved" : "ai.settings.key.placeholder");
             clear.IsEnabled = saved;
             effortField.IsVisible = p == AISettings.Provider.Anthropic;
@@ -97,7 +97,7 @@ internal sealed class AIOptions
     {
         if (Empty(key.Text) is string entered) return entered;
         if (deleteKey || Empty(endpoint.Text) != AISettings.BaseUrl(Selected)) return "";
-        return AISettings.ApiKey(Selected) ?? "";
+        return AISettings.APIKey(Selected) ?? "";
     }
     AiProviderConfig Config()
     {
@@ -131,14 +131,14 @@ internal sealed class AIOptions
         if (!int.TryParse(tokens.Text, out var n) || n < 1) return Tr("ai.settings.maxTokens");
         if (!Uri.TryCreate(endpoint.Text?.Trim(), UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
             return Tr("ai.settings.baseURL");
-        if (Empty(endpoint.Text) != AISettings.BaseUrl(Selected) && Empty(key.Text) == null && !deleteKey && AISettings.ApiKey(Selected) != null)
+        if (Empty(endpoint.Text) != AISettings.BaseUrl(Selected) && Empty(key.Text) == null && !deleteKey && AISettings.APIKey(Selected) != null)
             return T("地址已改变，请重新输入或删除关联密钥。", "URL changed. Re-enter or remove the saved key.");
         return null;
     }
     public void Save()
     {
         var p = Selected;
-        if ((deleteKey || Empty(key.Text) != null) && !AISettings.SetApiKey(p, Empty(key.Text)))
+        if ((deleteKey || Empty(key.Text) != null) && !AISettings.SetAPIKey(p, Empty(key.Text)))
             throw new IOException(Tr("ai.settings.key.saveFailed"));
         AISettings.CurrentProvider = p;
         AISettings.SetBaseUrl(p, endpoint.Text!.Trim());
@@ -146,10 +146,10 @@ internal sealed class AIOptions
         AISettings.SetMaxTokens(p, int.Parse(tokens.Text!));
         AISettings.Effort = (string)effort.SelectedItem!;
         AISettings.SupportsTools = tools.IsChecked == true;
-        AISettings.ReviewUsesCli = backend.SelectedIndex == 1;
-        AISettings.CliId = (string)cli.SelectedItem!;
-        AISettings.CliExecutable = cliPath.Text ?? "";
-        AISettings.CliWritePermission = write.IsChecked == true;
+        AISettings.ReviewUsesCLI = backend.SelectedIndex == 1;
+        AISettings.CLIId = (string)cli.SelectedItem!;
+        AISettings.CLIExecutable = cliPath.Text ?? "";
+        AISettings.CLIWritePermission = write.IsChecked == true;
         AISettings.ReviewLanguage = (AISettings.Language)language.SelectedItem!;
         AISettings.ReviewBeforeCommit = before.IsChecked == true;
         AISettings.SensitivePatterns = (patterns.Text ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
