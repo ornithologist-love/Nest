@@ -49,6 +49,12 @@ public partial class MainWindowViewModel
         }
     }
 
+    internal async Task FlushPendingEditsAsync()
+    {
+        PendingMarkdownEditsRequested?.Invoke();
+        await FlushBeforeClosingAsync();
+    }
+
     private async Task FlushBeforeClosingAsync()
     {
         // A save may complete while newer edits are waiting. Drain those edits before asking to discard anything.

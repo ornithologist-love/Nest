@@ -60,6 +60,7 @@ public partial class OpenMindWorkspace : UserControl
         };
         DetachedFromVisualTree += (_, _) =>
         {
+            CommitPendingMarkdownEdits();
             SaveWorkspaceState();
             _statusTimer.Stop(); EndFind(); MindMap.DismissDocumentTools();
         };
@@ -542,6 +543,13 @@ public partial class OpenMindWorkspace : UserControl
             return false;
         }
         return true;
+    }
+
+    public async Task FlushPendingEditsAsync()
+    {
+        CommitPendingMarkdownEdits();
+        if (_viewModel is { } vm) await vm.FlushPendingEditsAsync();
+        SaveWorkspaceState();
     }
 
     public async Task<bool> ConfirmCloseAsync()

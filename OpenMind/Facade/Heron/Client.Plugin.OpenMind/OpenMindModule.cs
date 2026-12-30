@@ -13,15 +13,42 @@ namespace Heron.Plugins.OpenMind;
 
 public sealed class OpenMindTabModule : OpenMindModule
 {
+    private readonly HashSet<OpenMindWorkspace> _tabs = [];
+    private readonly List<Task> _pendingFlushes = [];
+
     protected override void Register(IClientPluginContext context) =>
         context.Export(new ClientPluginTab("脑图", "OrganizationHorizontal", CreateTab));
 
     private ClientPluginTabView CreateTab(Action close)
     {
         var workspace = new OpenMindWorkspace();
-        var view = CreateWorkbench(workspace);
+        _tabs.Add(workspace);
+        var view = CreateWorkbench(workspace, () => DetachTab(workspace));
         workspace.InitializeSession(DataDirectory, ShowEditorWindow, close, rememberWorkspace: false, restoreWorkspace: false);
         return new ClientPluginTabView(view, workspace.ConfirmCloseAsync);
+    }
+
+    private void DetachTab(OpenMindWorkspace workspace)
+    {
+        if (!_tabs.Remove(workspace)) return;
+        // ClientPluginInstance revokes registrations (disposing dock tabs) right before calling StopAsync;
+        // start flushing immediately and retain the task so StopAsync awaits completion before reload finishes.
+        var flush = workspace.FlushPendingEditsAsync();
+        _pendingFlushes.Add(flush);
+        _ = flush.ContinueWith(_ => Dispatcher.UIThread.Post(() => _pendingFlushes.Remove(flush)),
+            TaskScheduler.Default);
+    }
+
+    protected override async Task OnStoppingAsync()
+    {
+        foreach (var workspace in _tabs.ToArray())
+        {
+            _tabs.Remove(workspace);
+            await workspace.FlushPendingEditsAsync();
+        }
+        var pending = _pendingFlushes.ToArray();
+        _pendingFlushes.Clear();
+        if (pending.Length > 0) await Task.WhenAll(pending);
     }
 }
 
@@ -65,10 +92,11 @@ public sealed class OpenMindSidebarModule : OpenMindModule
         workspace.SaveWorkspaceState();
     }
 
-    protected override void OnStopping()
+    protected override async Task OnStoppingAsync()
     {
-        _workspace?.SaveWorkspaceState();
+        var workspace = _workspace;
         _workspace = null;
+        if (workspace != null) await workspace.FlushPendingEditsAsync();
         _page?.Dispose();
         _page = null;
         _openEditor?.Dispose();
@@ -95,7 +123,7 @@ public abstract class OpenMindModule : IClientPluginModule
     }
 
     protected abstract void Register(IClientPluginContext context);
-    protected virtual void OnStopping() { }
+    protected virtual Task OnStoppingAsync() => Task.CompletedTask;
 
     private static string ReadVersion()
     {
@@ -104,7 +132,7 @@ public abstract class OpenMindModule : IClientPluginModule
         return manifest.RootElement.GetProperty("version").GetString()!;
     }
 
-    protected static Control CreateWorkbench(OpenMindWorkspace workspace)
+    protected static Control CreateWorkbench(OpenMindWorkspace workspace, Action? onDispose = null)
     {
         var openFile = new Button
         {
@@ -124,10 +152,16 @@ public abstract class OpenMindModule : IClientPluginModule
         Grid.SetColumn(version, 2);
         var header = new Border { Child = toolbar, Padding = new Thickness(8, 2), BorderThickness = new Thickness(0, 0, 0, 1) };
         header[!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("BorderDefaultBrush");
-        var page = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { header, workspace } };
+        var page = new WorkbenchHost(onDispose) { RowDefinitions = new RowDefinitions("Auto,*"), Children = { header, workspace } };
         Grid.SetRow(workspace, 1);
         page.AddHandler(InputElement.KeyDownEvent, workspace.RouteStandaloneHeaderKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         return page;
+    }
+
+    private sealed class WorkbenchHost(Action? onDispose) : Grid, IDisposable
+    {
+        private Action? _onDispose = onDispose;
+        public void Dispose() => Interlocked.Exchange(ref _onDispose, null)?.Invoke();
     }
 
     protected void ShowEditorWindow()
@@ -171,17 +205,15 @@ public abstract class OpenMindModule : IClientPluginModule
         window.Show();
     }
 
-    public async Task StopAsync(CancellationToken cancellationToken)
-    {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+    public Task StopAsync(CancellationToken cancellationToken) =>
+        Dispatcher.UIThread.InvokeAsync(async () =>
         {
             _stopping = true;
-            OnStopping();
+            await OnStoppingAsync();
             foreach (var (window, workspace) in _windows.ToArray())
             {
-                workspace.SaveWorkspaceState();
+                await workspace.FlushPendingEditsAsync();
                 window.Close();
             }
         });
-    }
 }
