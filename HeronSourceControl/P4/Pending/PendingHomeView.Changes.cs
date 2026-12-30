@@ -18,7 +18,7 @@ public sealed partial class PendingHomeView
     {
         if (GetEditWorkspaceForCreate() is not { } workspace || currentSnapshot is not { } snapshot ||
             TopLevel.GetTopLevel(this) is not Window owner) return;
-        Peek.Close(animate: false);
+        ClosePreview();
         int? completed = null;
         string[] moved = [];
         var message = await LocalFiles.RunAsync("正在核对待提交单…", async (ws, token) =>

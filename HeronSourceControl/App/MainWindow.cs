@@ -44,7 +44,8 @@ internal sealed partial class MainWindow : ShellWindow
         {
             DesktopInstance.DetachReceiver();
             DisposeReview();
-            perforce?.Dispose();
+            foreach (var page in p4Pages.Values) page.Dispose();
+            HeronSourceControl.Perforce.P4TransportEnvironment.DisposeDefault();
             foreach (var tab in tabs) tab.Dispose();
         };
         DragDrop.SetAllowDrop(this, true);
@@ -72,7 +73,7 @@ internal sealed partial class MainWindow : ShellWindow
         foreach (var tab in tabs.ToArray())
             if (!await tab.CanClose()) return;
         if (!await ConfirmReviewEdits()) return;
-        if (perforce != null && !await perforce.CanCloseTextAsync(this)) return;
+        if (!await CanCloseP4Editors()) return;
         Settings.Set("maximized", WindowState == WindowState.Maximized);
         if (WindowState == WindowState.Normal)
         {
@@ -89,10 +90,9 @@ internal sealed partial class MainWindow : ShellWindow
         foreach (var root in workspace.Roots)
             if (!await ConfirmReviewEdits(WorkspaceView.SourceID(root))) return;
         tabs.Remove(workspace);
-        details.Remove(workspace);
         foreach (var root in workspace.Roots) ForgetRoot(root);
         RememberProjects();
-        if (current == workspace) ShowHome();
+        if (current == workspace) ShowNextWorkspace();
         else RebuildHeader();
         workspace.Dispose();
     }
@@ -111,7 +111,6 @@ internal sealed partial class MainWindow : ShellWindow
     {
         if (page == null) { ShowHome(); return; }
         HideDropdown();
-        if (!details.Contains(page)) details.Add(page);
         current = page;
         main.Child = page;
         RebuildHeader();
@@ -120,6 +119,7 @@ internal sealed partial class MainWindow : ShellWindow
 
     IEnumerable<Control> ProjectMenu()
     {
+        yield return Item(T("我的变更", "My changes"), ShowHome, true, "Ctrl+1");
         yield return Item(T("打开 Git 仓库…", "Open Git repository…"), OpenPicker, true, "Ctrl+O");
         yield return Item(T("添加 P4 工作区…", "Add P4 workspace…"), () => PickClient(addSource));
         yield return Item(Tr("welcome.new"), InitRepo);
@@ -196,7 +196,7 @@ internal sealed partial class MainWindow : ShellWindow
         {
             (KeyModifiers.Control, Key.D1) => Sync(ShowHome),
             (KeyModifiers.None, Key.F5) when InReview => RefreshAll,
-            (KeyModifiers.Control | KeyModifiers.Shift, Key.W) when InReview && activePin != null => Sync(() => Unpin(activePin)),
+            (KeyModifiers.Control | KeyModifiers.Shift, Key.W) when clients.FirstOrDefault(c => c.ID == ActiveWorkspace) is { } client => () => RemoveClient(client),
             (KeyModifiers.Control, Key.D2) => () => ShowPerforce([]),
             (KeyModifiers.Control | KeyModifiers.Shift, Key.O) => PickComparison,
             (KeyModifiers.Control, Key.O) => OpenPicker,
@@ -341,7 +341,7 @@ internal sealed partial class MainWindow : ShellWindow
             if (existing != null)
             {
                 root.Dispose();
-                if (activate) ShowScope(new(WorkspaceView.SourceID(existing)));
+                if (activate) ShowRepository(existing);
                 return;
             }
             page = new WorkspaceView(this, root);
@@ -349,7 +349,7 @@ internal sealed partial class MainWindow : ShellWindow
             RecentProjects.Add(root.Folder);
             RememberProjects();
             ReviewChanged(page.GitSource(root));
-            if (activate) ShowScope(new(WorkspaceView.SourceID(root)));
+            if (activate) ShowProject(page);
             else if (!InReview && main.Child == null) ShowHome();
             loadingProjects++;
         }

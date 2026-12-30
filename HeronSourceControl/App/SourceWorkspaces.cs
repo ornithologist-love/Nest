@@ -7,20 +7,21 @@ internal sealed partial class MainWindow
 {
     readonly SemaphoreSlim launches = new(1);
     bool restoredSources;
-    AssetWorkspace? perforce;
-    WorkspaceTextComparison? p4Editor;
-    readonly List<WorkspaceView> details = [];
+    readonly Dictionary<string, AssetWorkspace> p4Pages = new();
+    readonly Dictionary<string, WorkspaceTextComparison> p4Editors = new();
+    AssetWorkspace? perforce => main.Child as AssetWorkspace;
+    const string Comparison = "comparison";
+    string? ActiveWorkspace => InPerforce ? p4Pages.FirstOrDefault(pair => pair.Value == perforce).Key : null;
     readonly Border tabStrip = new();
     readonly Button addSource = WorkspaceHeaderTab.Tool(Icons.Glyph(IconId.Plus), T("添加仓库或工作区", "Add repository or workspace"));
     bool InPerforce => main.Child is AssetWorkspace;
     bool InReview => main.Child == review;
-    bool toolsVisible;
 
     static WorkspaceHeaderTab WorkspaceButton(string title, IconId icon, string hint, Action select, Action? close = null)
     {
         var tab = new WorkspaceHeaderTab(title, Icons.Glyph(icon), hint,
             close == null ? null : T("关闭标签", "Close tab"),
-            icon == IconId.Shelve ? TextTrimming.PrefixCharacterEllipsis : null, fontResource: "DeckFont");
+            TextTrimming.None, fontResource: "DeckFont", maxTitleWidth: double.PositiveInfinity);
         tab.SelectButton.Click += async (_, _) => await Guard(() => { select(); return Task.CompletedTask; }, TopLevel.GetTopLevel(tab) as Window);
         if (tab.CloseButton is { } button && close != null)
             button.Click += async (_, _) => await Guard(() => { close(); return Task.CompletedTask; }, TopLevel.GetTopLevel(tab) as Window);
@@ -37,8 +38,10 @@ internal sealed partial class MainWindow
             header.Child = Columns("Auto,*,Auto", menu, tabStrip, addSource);
         }
         var home = T("我的变更", "My changes");
+        var active = ActiveWorkspace;
         var title = current != null ? $"{current.Target.Name} · {current.Target.Branch}" :
-            InPerforce ? T("文件与变更列表", "Files and changelists") : ActiveReview?.Caption ?? home;
+            InPerforce ? clients.FirstOrDefault(c => c.ID == active)?.Workspace.Name ?? T("文件对比", "File comparison") :
+            ActiveReview?.Caption ?? home;
         Title = title + " — " + AppInfo.ProductName;
         var strip = new WorkspaceHeaderTabStrip { VerticalAlignment = V.Center };
         void Tab(WorkspaceHeaderTab tab, bool selected)
@@ -48,25 +51,26 @@ internal sealed partial class MainWindow
             strip.SelectedTab = tab;
             Dispatcher.UIThread.Post(() => tab.BringIntoView(), DispatcherPriority.Loaded);
         }
-        Tab(WorkspaceButton(home, IconId.Tree, home + "   Ctrl+1", ShowHome), InReview && activePin == null);
-        foreach (var pin in pins)
+        foreach (var page in tabs)
         {
-            var source = sources.GetValueOrDefault(pin.Source);
-            var scope = source?.Scopes.FirstOrDefault(s => s.ID == pin);
-            if (scope == null || source == null) continue;
-            bool active = InReview && pin == activePin;
-            Tab(WorkspaceButton(scope.TabTitle, source.Provider.Icon,
-                source.Detail + "   " + scope.Title, () => ShowPin(pin), () => Unpin(pin)), active);
+            var root = page.Primary;
+            var selected = current == page || InReview && page.Roots.Any(r => WorkspaceView.SourceID(r) == ActiveID?.Source);
+            Tab(WorkspaceButton(root.Name + " · Git", IconId.History, root.Folder,
+                () => ShowProject(page), () => _ = Guard(() => CloseProject(page), this)), selected);
         }
-        foreach (var page in details)
+        foreach (var client in clients)
         {
-            var selected = page == current;
-            Tab(WorkspaceButton(page.Target.Name + " · Git", IconId.History, page.Target.Folder,
-                () => ShowProject(page), () => { details.Remove(page); if (selected) ShowHome(); else RebuildHeader(); }), selected);
+            var ws = client.Workspace;
+            Tab(WorkspaceButton(ws.Name, IconId.Module, ws.Name + "\n" + ws.Root + "\n" + ws.P4Port,
+                () => OpenP4Tools(ws), () => _ = Guard(() => RemoveClient(client), this)),
+                active == client.ID || InReview && ActiveID?.Source == client.ID);
         }
-        if (toolsVisible) Tab(WorkspaceButton(T("文件与变更列表", "Files and changelists"), IconId.Diff,
-            T("文件对比和 P4 操作", "Compare files and manage P4"), () => _ = Guard(() => ShowPerforce([]), this),
-            () => { toolsVisible = false; if (InPerforce) ShowHome(); else RebuildHeader(); }), InPerforce);
+        if (p4Pages.ContainsKey(Comparison))
+            Tab(WorkspaceButton(T("文件对比", "File comparison"), IconId.Diff, T("文件对比", "File comparison"),
+                () => ActivatePage(Comparison), () => _ = Guard(async () =>
+                {
+                    if (await CloseP4Page(Comparison)) RebuildHeader();
+                }, this)), active == Comparison);
         tabStrip.Child = strip;
         if (activity.Parent is Border previous) previous.Child = null;
         var right = Line(3, Pad(activity, 5, 0));
@@ -84,34 +88,97 @@ internal sealed partial class MainWindow
         HistoryStart start = HistoryStart.List)
     {
         await ShowPerforce([], workspace);
-        if (InPerforce) perforce!.NavigateWorkspace(workspace, key, depot, start);
+        if (ActiveWorkspace == P4Changes.Key(workspace)) perforce!.NavigateWorkspace(workspace, key, depot, start);
+    }
+
+    void ActivatePage(string key)
+    {
+        HideDropdown();
+        current = null;
+        main.Child = p4Pages[key];
+        RebuildHeader();
+    }
+
+    async Task<bool> CanCloseP4Editors()
+    {
+        foreach (var page in p4Pages.Values.ToArray())
+            if (!await page.CanCloseTextAsync(this)) return false;
+        return true;
+    }
+
+    async Task<bool> CloseP4Page(string key)
+    {
+        if (!p4Pages.TryGetValue(key, out var page)) return true;
+        if (!await page.CanCloseTextAsync(this)) return false;
+        var selected = perforce == page;
+        p4Pages.Remove(key);
+        p4Editors.Remove(key);
+        page.Dispose();
+        if (selected) ShowNextWorkspace();
+        return true;
+    }
+
+    void ShowNextWorkspace()
+    {
+        if (clients.FirstOrDefault(c => p4Pages.ContainsKey(c.ID)) is { } open) ActivatePage(open.ID);
+        else if (tabs.FirstOrDefault() is { } git) ShowProject(git);
+        else if (clients.FirstOrDefault() is { } client) OpenP4Tools(client.Workspace);
+        else if (p4Pages.ContainsKey(Comparison)) ActivatePage(Comparison);
+        else ShowHome();
     }
 
     async Task ShowPerforce(string[] request, P4WorkspaceRecord? workspace = null)
     {
         HideDropdown();
-        var first = perforce == null;
-        perforce ??= new AssetWorkspace(AppInfo.P4SessionFile)
+        if (workspace == null && request.Length == 0)
         {
-            CreateTextEditor = () => p4Editor = new WorkspaceTextComparison(),
+            workspace = clients.FirstOrDefault(c => c.ID == ActiveWorkspace)?.Workspace ?? clients.FirstOrDefault()?.Workspace;
+            if (workspace == null)
+            {
+                var found = await new P4PendingService().DiscoverWorkspacesAsync(reviewLifetime.Token);
+                var preferred = new SessionMemory(AppInfo.P4SessionFile).Load()?.PendingWorkspace;
+                workspace = found.FirstOrDefault(w => w.Name == preferred) ?? found.FirstOrDefault(w => w.IsDefault) ?? found.FirstOrDefault();
+                if (closing) return;
+                if (workspace == null) { ShowHome(); PickClient(addSource); return; }
+            }
+        }
+        if (request is ["--p4v-cl" or "--p4v-files", _, var port, var user, var name, ..])
+            workspace = clients.FirstOrDefault(c => c.Workspace.Name == name && c.Workspace.P4Port == port &&
+                (Empty(c.Workspace.P4User) ?? c.Workspace.Owner) == user)?.Workspace;
+        else if (request is ["--cl", ..])
+            workspace = clients.FirstOrDefault(c => c.ID == ActiveWorkspace)?.Workspace ?? clients.FirstOrDefault()?.Workspace;
+
+        var key = workspace == null ? Comparison : P4Changes.Key(workspace);
+        if (workspace != null && clients.All(c => c.ID != key))
+        {
+            clients.Add(new P4Changes(this, workspace));
+            RememberClients();
+        }
+        if (p4Pages.TryGetValue(key, out var existing))
+        {
+            ActivatePage(key);
+            if (request.Length > 0) await existing.OpenRequestAsync(request);
+            else existing.OnActivated();
+            return;
+        }
+        var session = key == Comparison ? AppInfo.P4SessionFile : Path.Combine(AppInfo.DataDirectory,
+            "p4-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key))) + ".json");
+        var page = new AssetWorkspace(session)
+        {
+            CreateTextEditor = () => p4Editors[key] = new WorkspaceTextComparison(),
             DraftPaths = () => DirtyPaths,
             SaveSummaryEdit = DiffView.SaveSummaryEdit,
         };
-        if (first) perforce.FilesChanged += ws =>
+        var tools = new FileTreeTools(page.Pending.ToggleFileLayout, page.Pending.SetAllExpanded);
+        page.Pending.AttachTreeTools(tools.Panel, tools.Update);
+        page.FilesChanged += ws =>
         {
             var client = clients.FirstOrDefault(c => c.ID == P4Changes.Key(ws));
-            if (client != null) _ = client.Refresh();
+            if (client != null && InReview) _ = client.Refresh();
         };
-        if (!InPerforce)
-        {
-            current = null;
-            toolsVisible = true;
-            main.Child = perforce;
-            RebuildHeader();
-        }
-        if (first) await perforce.StartAsync(request, workspace);
-        else if (request.Length > 0) await perforce.OpenRequestAsync(request);
-        else if (workspace != null) await perforce.ShowWorkspaceAsync(workspace);
+        p4Pages.Add(key, page);
+        ActivatePage(key);
+        await page.StartAsync(request, workspace);
     }
 
     async Task PickComparison()
@@ -144,7 +211,6 @@ internal sealed partial class MainWindow
                     RestoreClients();
                     await Task.WhenAll(Settings.GetStringList("review.git").Where(Directory.Exists)
                         .Select(path => Guard(() => Open(path, activate: false), this)));
-                    RestorePins();
                 }
                 finally { restoring = false; }
             }
@@ -155,15 +221,11 @@ internal sealed partial class MainWindow
             }
             var paths = request.Length == 0 ? [] : request[1..];
             restoring = first;
-            if (first || paths.Length == 0) ShowHome();
             await Task.WhenAll(paths.Select((path, index) =>
                 Guard(() => Open(path, activate: index == 0 && request.Length > 0), this)));
             restoring = false;
             if (first) RememberProjects();
-            if (first && request.Length > 0 && paths.Length > 1)
-            {
-                foreach (var page in tabs) Pin(new(WorkspaceView.SourceID(page.Primary)), false);
-            }
+            if (first && request.Length == 0) ShowNextWorkspace();
             RebuildHeader();
             if (first && request.Length == 0) _ = RestoreLastClient();
         }

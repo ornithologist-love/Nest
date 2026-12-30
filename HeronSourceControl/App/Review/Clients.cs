@@ -26,7 +26,6 @@ internal sealed partial class MainWindow
                 if (clients.Any(c => c.ID == P4Changes.Key(workspace))) continue;
                 var client = new P4Changes(this, workspace);
                 clients.Add(client);
-                _ = client.Refresh();
             }
             catch (JsonException) { }
         }
@@ -46,7 +45,7 @@ internal sealed partial class MainWindow
         {
             var (_, matches) = await P4ChangelistSource.LocalWorkspacesAsync(P4CallContext.ForEnvironment(), name, request.Token);
             if (closing || Settings.Contains("review.p4") || matches is not [var match]) return;
-            await AddClient(match, (InReview || sources.Count == 0) && initial == selectedScope && activePin == null && dropdown == null);
+            await AddClient(match, (InReview || sources.Count == 0) && initial == selectedScope && dropdown == null);
         }
         catch (OperationCanceledException) when (closing) { }
         catch (Exception ex)
@@ -62,6 +61,7 @@ internal sealed partial class MainWindow
         if (client.Reverting) return;
         if (!await ConfirmReviewEdits(client.ID)) return;
         clients.Remove(client);
+        if (!await CloseP4Page(client.ID)) { clients.Add(client); return; }
         RemoveSource(client.ID);
         client.Dispose();
         RememberClients();
@@ -75,17 +75,8 @@ internal sealed partial class MainWindow
             clients.Add(client = new P4Changes(this, workspace));
             RememberClients();
         }
-        if (activate) ShowHome();
-        var initial = selectedScope;
-        await client.Refresh();
-        if (!activate || selectedScope != initial || !InReview || activePin != null || dropdown != null ||
-            !sources.TryGetValue(client.ID, out var source)) return;
-        if (source.Scopes.FirstOrDefault(s => s.Count > 0) is { } active) ShowScope(active.ID);
-        else if (source.Scopes.Any(s => s.ShelfOnly))
-        {
-            shelvesExpanded.Add(source.ID);
-            RenderNavigation();
-        }
+        if (activate) await ShowPerforce([], workspace);
+        else RebuildHeader();
     }
 
     internal sealed class WorkspaceChoices

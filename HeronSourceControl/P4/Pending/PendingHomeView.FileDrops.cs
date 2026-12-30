@@ -82,7 +82,7 @@ public sealed partial class PendingHomeView
         if (disposed || SelectedWorkspace != ws) return;
         if (completed is { } number)
         {
-            Peek.Close(animate: false);
+            ClosePreview();
             if (page != Page.Pending)
             {
                 Submitted.Reset();

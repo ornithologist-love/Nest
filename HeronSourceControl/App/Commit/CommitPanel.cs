@@ -75,15 +75,13 @@ internal sealed partial class WorkspaceView
         {
             if (e.Property == TextBox.TextProperty) RenderChanges();
         };
-        viewMode.Click += (_, _) =>
+        treeTools = new FileTreeTools(() =>
         {
             Settings.Set("git.tree", treeMode = !treeMode);
             fileQuery.ClearFolds();
-            ChangeViewMode();
             RenderChanges();
-        };
-        ChangeViewMode();
-        foldTree.Click += (_, _) => ToggleFolders();
+        }, ToggleFolders);
+        treeTools.Update(treeMode, false, false);
         var more = Tool(IconId.More, T("更多操作", "More actions"), () => { });
         more.Click += (_, _) => Popup(more,
         [
@@ -104,7 +102,7 @@ internal sealed partial class WorkspaceView
                 {
                     fileFilter.IsVisible = !fileFilter.IsVisible;
                     if (fileFilter.IsVisible) fileFilter.Focus(); else fileFilter.Clear();
-                }), viewMode, foldTree, more));
+                }), treeTools.Panel, more));
         fileFilter.Margin = new(8, 6);
         fileFilter.KeyDown += (_, e) =>
         {
@@ -211,8 +209,7 @@ internal sealed partial class WorkspaceView
     }
 
     readonly TextBlock emptyChanges = Wrap("", Dim);
-    readonly Button viewMode = Tool(IconId.List, T("列表视图", "View as list"), () => { });
-    readonly Button foldTree = Tool(IconId.CollapseAll, T("折叠目录", "Collapse folders"), () => { });
+    FileTreeTools treeTools = null!;
     bool treeMode = Settings.GetBool("git.tree", true);
     void RenderChanges()
     {
@@ -248,22 +245,14 @@ internal sealed partial class WorkspaceView
         emptyChanges.IsVisible = rows.Count == 0;
         emptyChanges.Text = fileQuery.Active ? T("没有匹配的文件", "No matching files") : T("工作区干净", "Working tree clean");
         var collapsedAny = rows.Any(row => row.File == null && collapsed.Contains(row.Parent.Id));
-        foldTree.Content = Icons.Create(collapsedAny ? IconId.ExpandAll : IconId.CollapseAll, 15);
-        Tip(foldTree, collapsedAny ? T("展开全部", "Expand all") : T("折叠目录", "Collapse folders"));
-        foldTree.IsEnabled = rows.Count != 0;
+        treeTools.Update(treeMode, collapsedAny, rows.Count != 0);
         static string RowId(CommitRow row) => row.Parent.Id + (row.File == null ? "" : "\0file:" + row.File.Path);
     }
 
-    void ChangeViewMode()
-    {
-        viewMode.Content = Icons.Create(treeMode ? IconId.List : IconId.Tree, 15);
-        Tip(viewMode, treeMode ? T("切换到列表", "View as list") : T("切换到目录树", "View as tree"));
-    }
-
-    void ToggleFolders()
+    void ToggleFolders(bool expand)
     {
         var nodes = changes.ItemsSource!.OfType<CommitRow>().Where(row => row.File == null).ToArray();
-        if (nodes.Any(row => collapsed.Contains(row.Parent.Id))) collapsed.Clear();
+        if (expand) collapsed.Clear();
         else
         {
             // Keep the root group visible when folding a directory tree.

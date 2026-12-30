@@ -48,7 +48,7 @@ public sealed partial class PendingHomeView
         Submitted.ShowSelectionSummary += () =>
         {
             if (page != Page.Submitted || disposed) return;
-            Peek.Close(animate: false);
+            ClosePreview();
             SummaryAll.IsChecked = false;
             if (FollowDiff.IsChecked == true) FollowSelection();
             else FollowDiff.IsChecked = true;
@@ -57,18 +57,18 @@ public sealed partial class PendingHomeView
         SetupSummary();
         FollowDiff.IsCheckedChanged += (_, _) =>
         {
-            Peek.Close(animate: false);
+            ClosePreview();
             LayoutFileSummary();
             if (page == Page.Submitted) Submitted.FocusFileList();
             else P4ListMenu.FocusSelection(PendingTree);
         };
-        SizeChanged += (_, _) =>
+        PendingHeaderBar.SizeChanged += (_, e) =>
         {
-            var compact = Bounds.Width < 1320;
-            Grid.SetRow(PendingActions, compact ? 1 : 0);
-            Grid.SetColumn(PendingActions, compact ? 0 : 1);
-            Grid.SetColumnSpan(PendingActions, compact ? 3 : 1);
-            PendingActions.Margin = new Thickness(0, compact ? 5 : 0, 0, 0);
+            var compact = e.NewSize.Width < 350;
+            Grid.SetRow(PendingHeaderButtons, compact ? 1 : 0);
+            Grid.SetColumn(PendingHeaderButtons, compact ? 0 : 1);
+            Grid.SetColumnSpan(PendingHeaderButtons, compact ? 3 : 1);
+            PendingHeaderBar.RowSpacing = compact ? 5 : 0;
         };
         LocalFiles.BookmarksChanged += () => PreferencesChanged?.Invoke(SelectedWorkspace?.Name, viewMode);
         LocalFiles.BusyChanged += SetWorkspaceBusy;
@@ -81,6 +81,7 @@ public sealed partial class PendingHomeView
             if (CancelSync.IsVisible) SummaryText.Text = status;
             else if (status == null && !LocalFiles.IsVisible) SummaryText.Text = "正在刷新工作区…";
         };
+        LocalFiles.ApplyRevertedEdits = ApplyRevertedEdits;
         LocalFiles.Edited = () => !disposed && SelectedWorkspace is { } ws ? RefreshAfterEditAsync(ws) : Task.CompletedTask;
         LocalFiles.PreviewSource = peekSource;
         LocalFiles.PreviewRequested += (file, history) =>
@@ -164,7 +165,7 @@ public sealed partial class PendingHomeView
                     await ResolvePendingAsync([selected], conflictsOnly: true);
                 return;
             }
-            Peek.Close(animate: false);
+            ClosePreview();
             Submitted.Reset();
             page = Page.Files;
             UpdateMode();
@@ -183,13 +184,13 @@ public sealed partial class PendingHomeView
     private void SetWorkspaceBusy(bool busy)
     {
         if (busy)
-            restoreListFocus = !Peek.IsOpen && (PendingTree.IsKeyboardFocusWithin || LocalFiles.ListHasFocus ||
+            restoreListFocus = !Peek.IsVisible && (PendingTree.IsKeyboardFocusWithin || LocalFiles.ListHasFocus ||
                 Submitted.IsKeyboardFocusWithin && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not TextBox);
         WorkspaceToolbar.IsEnabled = !busy;
         PendingList.IsEnabled = !busy;
         Submitted.IsEnabled = !busy;
         if (!busy && page == Page.Submitted) Submitted.UpdateButtons();
-        LocalFiles.IsEnabled = !openingSubmit;
+        TreePanel.IsEnabled = LocalFiles.IsEnabled = !openingSubmit;
         RefreshButton.IsEnabled = !busy && !LoadingBar.IsVisible;
         SubmitNotice.IsEnabled = FollowDiff.IsEnabled = !busy;
         if (!busy && restoreListFocus)
@@ -198,7 +199,7 @@ public sealed partial class PendingHomeView
             // A local operation re-enables the list after the busy notification.
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                if (!disposed && !Peek.IsOpen && !LocalFiles.Busy && !openingSubmit && IsEffectivelyVisible &&
+                if (!disposed && !Peek.IsVisible && !LocalFiles.Busy && !openingSubmit && IsEffectivelyVisible &&
                     TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not TextBox)
                     FocusCurrentList();
             }, Avalonia.Threading.DispatcherPriority.Loaded);
@@ -220,7 +221,7 @@ public sealed partial class PendingHomeView
         FilesMode.Classes.Set("active", localMode);
         PendingMode.Classes.Set("active", page == Page.Pending);
         SubmittedMode.Classes.Set("active", page == Page.Submitted);
-        PendingTools.IsVisible = PendingList.IsVisible = PendingActions.IsVisible = PendingSubmit.IsVisible = page == Page.Pending;
+        PendingTools.IsVisible = PendingList.IsVisible = PendingSubmit.IsVisible = page == Page.Pending;
         if (LocalFiles.IsVisible || Submitted.IsVisible) HideOverlay();
         LayoutFileSummary();
         UpdateSubmitButton();
@@ -229,12 +230,18 @@ public sealed partial class PendingHomeView
     private void OnFilesMode(object? sender, RoutedEventArgs e)
     {
         if (localMode) return;
-        Peek.Close(animate: false);
+        ShowFiles();
+        if (LocalFiles.IsVisible) _ = LocalFiles.RefreshAsync();
+    }
+
+    private void ShowFiles()
+    {
+        if (localMode) return;
+        ClosePreview();
         Submitted.Reset();
         page = Page.Files;
         UpdateMode();
         if (currentSnapshot != null) UpdatePendingSummary(currentSnapshot);
-        if (LocalFiles.IsVisible) _ = LocalFiles.RefreshAsync();
     }
 
     private void OnPendingMode(object? sender, RoutedEventArgs e)
@@ -250,7 +257,7 @@ public sealed partial class PendingHomeView
     private async Task ShowPendingFileAsync(string depot)
     {
         if (SelectedWorkspace == null || disposed || LocalFiles.Busy || openingSubmit) return;
-        Peek.Close(animate: false);
+        ClosePreview();
         Submitted.Reset();
         page = Page.Pending;
         onlySubmittedPaths = null;
@@ -309,7 +316,7 @@ public sealed partial class PendingHomeView
     private void ShowSubmitted(string folder, int? number, bool resume = false, string? depot = null)
     {
         if (SelectedWorkspace is not { } ws || disposed || LocalFiles.Busy || openingSubmit) return;
-        Peek.Close(animate: false);
+        ClosePreview();
         page = Page.Submitted;
         UpdateMode();
         if (currentSnapshot != null) UpdatePendingSummary(currentSnapshot);
@@ -357,7 +364,7 @@ public sealed partial class PendingHomeView
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
                 return;
             }
-            Peek.Close(animate: false);
+            ClosePreview();
             Submitted.Reset();
             page = Page.Files;
             UpdateMode();
@@ -417,11 +424,28 @@ public sealed partial class PendingHomeView
         return nodes.SelectMany(n => n.OpenedFiles()).DistinctBy(f => f.DepotPath, StringComparer.Ordinal).ToArray();
     }
 
+    private bool ApplyRevertedEdits(P4WorkspaceRecord ws, HashSet<string> paths)
+    {
+        if (currentSnapshot is not { } snapshot || snapshot.Workspace != ws || loadCts != null || SubmitNotice.IsVisible)
+            return false;
+        if (paths.Count == 0) return true;
+        currentSnapshot = snapshot with
+        {
+            Changelists = snapshot.Changelists.Select(cl => cl with
+            {
+                Files = cl.Files.Where(f => !paths.Contains(f.DepotPath)).ToArray()
+            }).ToArray()
+        };
+        RebuildTree();
+        FilesChanged?.Invoke(ws);
+        return true;
+    }
+
     private async Task RevertPendingAsync(bool unchangedOnly)
     {
         var files = SelectedPendingFiles();
         if (files.Length == 0) return;
-        Peek.Close(animate: false);
+        ClosePreview();
         SummaryText.Text = "正在检查还原范围…";
         var result = await LocalFiles.RevertAsync(unchangedOnly, files);
         if (!disposed && result != null) SummaryText.Text = result;
@@ -429,7 +453,7 @@ public sealed partial class PendingHomeView
 
     private async Task ResolvePendingAsync(PendingFileItem[] files, bool conflictsOnly = false)
     {
-        Peek.Close(animate: false);
+        ClosePreview();
         var result = await LocalFiles.ResolveAsync(files, conflictsOnly);
         if (!disposed && result != null) SummaryText.Text = result;
     }

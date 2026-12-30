@@ -54,7 +54,7 @@ public sealed partial class PendingHomeView
     private async Task RunShelfActionAsync(Func<Action<int, string[]>, Task<string?>> run, bool shelf)
     {
         if (page != Page.Pending || GetEditWorkspaceForCreate() is not { } ws) return;
-        Peek.Close(animate: false);
+        ClosePreview();
         var cl = 0;
         string[] paths = [];
         var result = await run((number, files) => (cl, paths) = (number, files));
@@ -76,7 +76,7 @@ public sealed partial class PendingHomeView
 
     private async Task ShowPendingSummaryAsync(IReadOnlyList<PendingTreeNode> nodes)
     {
-        Peek.Close(animate: false);
+        ClosePreview();
         foreach (var node in nodes.Where(n => n is { IsShelf: true, Changelist.ShelfFiles: null }))
         {
             await LoadShelfAsync(node);

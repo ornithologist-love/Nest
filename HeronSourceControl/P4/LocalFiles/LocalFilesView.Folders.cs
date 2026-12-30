@@ -22,8 +22,8 @@ public sealed partial class LocalFilesView
     readonly Dictionary<string, string[]> children = new(LocalPaths);
     readonly HashSet<string> expanded = new(LocalPaths);
     readonly Dictionary<string, CancellationTokenSource> expanding = new(LocalPaths);
-    bool? showTree;
-    double treeWidth = 222;
+    private ListBox Folders = null!;
+    private Action openFiles = null!;
 
     Visit CurrentVisit() => new(folder, query, (CurrentList.SelectedItem as LocalFileRow)?.File.Path, Filter.SelectedIndex);
 
@@ -45,32 +45,19 @@ public sealed partial class LocalFilesView
         _ = NavigateAsync(next.Folder, next.Query, next.Focus, next.Filter);
     }
 
-    void InitializeTree()
+    internal void AttachTree(ListBox folders, Action showFiles)
     {
+        Folders = folders;
+        openFiles = showFiles;
+        Folders.Tapped += OnFolderTapped;
         P4ListMenu.Attach(Folders, BuildFolderMenu);
-        SizeChanged += (_, _) => LayoutTree();
     }
 
-    void OnToggleTree(object? sender, RoutedEventArgs e)
+    void EnterFolder(string path)
     {
-        showTree = !TreePanel.IsVisible;
-        LayoutTree();
-    }
-
-    void LayoutTree()
-    {
-        var width = Bounds.Width;
-        var visible = (showTree ?? width >= 1100) && width >= 880;
-        var panel = Browser.ColumnDefinitions[0];
-        if (TreePanel.IsVisible && panel.ActualWidth > 0) treeWidth = panel.ActualWidth;
-        TreeButton.IsEnabled = width >= 880;
-        TreeButton.Content = visible ? "收起目录" : "目录";
-        TreePanel.IsVisible = TreeSplitter.IsVisible = visible;
-        panel.MinWidth = visible ? 148 : 0;
-        panel.MaxWidth = visible ? Math.Max(148, width - 728) : 0;
-        panel.Width = new GridLength(visible ? Math.Clamp(treeWidth, panel.MinWidth, panel.MaxWidth) : 0);
-        Browser.ColumnDefinitions[1].Width = new GridLength(visible ? 5 : 0);
-        Browser.ColumnDefinitions[2].Width = GridLength.Star;
+        if (Busy || disposed) return;
+        openFiles();
+        _ = NavigateAsync(path);
     }
 
     void ResetTree()
@@ -135,7 +122,7 @@ public sealed partial class LocalFilesView
         var index = rows.FindIndex(item => LocalPaths.Equals(item.Folder, select));
         Folders.ItemsSource = rows;
         Folders.SelectedIndex = index;
-        if (index >= 0 && TreePanel.IsVisible) Folders.ScrollIntoView(index);
+        if (index >= 0) Folders.ScrollIntoView(index);
         if (focused) P4ListMenu.FocusSelection(Folders);
     }
 
@@ -176,7 +163,7 @@ public sealed partial class LocalFilesView
         }
     }
 
-    void OnExpandFolder(object? sender, RoutedEventArgs e)
+    internal void OnExpandFolder(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: WorkspaceFolderRow row }) _ = ToggleBranchAsync(row);
     }
@@ -185,13 +172,13 @@ public sealed partial class LocalFilesView
     {
         if (Busy || e.Source is not Visual source || source.FindAncestorOfType<Button>(includeSelf: true) != null) return;
         if (source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is WorkspaceFolderRow row)
-            _ = NavigateAsync(row.Folder);
+            EnterFolder(row.Folder);
     }
 
-    bool FolderKey(Key key)
+    internal bool FolderKey(Key key)
     {
         if (Folders.SelectedItem is not WorkspaceFolderRow row || key is not (Key.Left or Key.Right or Key.Enter)) return false;
-        if (key == Key.Enter) _ = NavigateAsync(row.Folder);
+        if (key == Key.Enter) EnterFolder(row.Folder);
         else if (expanded.Contains(row.Folder) == (key == Key.Left) && row.CanExpand) _ = ToggleBranchAsync(row);
         else
         {
@@ -210,7 +197,7 @@ public sealed partial class LocalFilesView
         if (Busy || Folders.SelectedItem is not WorkspaceFolderRow row) return;
         var dir = new P4LocalFile(row.Folder, true, Directory.Exists(row.Folder));
         var ready = reading == null && listing is { Warning: null };
-        menu.Add("进入文件夹", () => _ = NavigateAsync(dir.Path), Key.Enter, KeyModifiers.None);
+        menu.Add("进入文件夹", () => EnterFolder(dir.Path), Key.Enter, KeyModifiers.None);
         menu.Add("目录历史", () => SubmittedRequested?.Invoke(dir.Path, null), Key.T);
         menu.Group();
         menu.Add("拉新目录…", () => RequestSync([dir]), Key.G, P4ListMenu.CtrlShift, ready);

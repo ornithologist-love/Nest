@@ -1,4 +1,3 @@
-using System.Text.Json;
 
 namespace GitDeck.Desktop;
 
@@ -7,12 +6,11 @@ internal sealed partial class MainWindow
     readonly Border review = new(), scopeBody = new(), scopeStatus = new();
     readonly Dictionary<string, ChangeSource> sources = [];
     readonly Dictionary<ScopeID, ScopeView> views = [];
-    readonly List<ScopeID> pins = [];
     readonly HashSet<string> shelvesExpanded = [];
     readonly List<P4Changes> clients = [];
     readonly CancellationTokenSource reviewLifetime = new();
-    ScopeID? selectedScope, activePin;
-    ScopeID? ActiveID => activePin ?? selectedScope;
+    ScopeID? selectedScope;
+    ScopeID? ActiveID => selectedScope;
     ScopeView? ActiveReview => ActiveID is { } id ? views.GetValueOrDefault(id) : null;
     Grid board = null!;
     ListBox navigation = null!;
@@ -46,8 +44,7 @@ internal sealed partial class MainWindow
                 return Task.CompletedTask;
             }, row =>
             {
-                if (row.Scope != null) Pin(row.Scope.ID);
-                else if (row.Shelves == 0) row.Source.Manage();
+                if (row.Scope != null || row.Shelves == 0) row.Source.Manage();
                 return Task.CompletedTask;
             });
         var side = Pad(Rows("Auto,*", top, navigation), 0, 0, Chrome);
@@ -67,7 +64,7 @@ internal sealed partial class MainWindow
             if (!InReview) return;
             ActiveReview?.CheckFile();
             foreach (var client in clients)
-                if (activePin == null || activePin.Source == client.ID) _ = client.OnActivated();
+                _ = client.OnActivated();
         };
     }
 
@@ -81,9 +78,8 @@ internal sealed partial class MainWindow
     {
         if (closing) return;
         // A P4 file can be reopened in another CL while the user is in an editor.
-        // Follow the file in My changes, but never retarget a pinned changelist.
         var previousID = ActiveID;
-        var focus = InReview && activePin == null && ActiveReview?.Editing != true ? ActiveReview?.SelectedFile : null;
+        var focus = InReview && ActiveReview?.Editing != true ? ActiveReview?.SelectedFile : null;
         var moved = focus is { } file ? source.FindMoved(file.ID) : null;
         // A CL can be removed or emptied while its file is being edited.
         // Keep the draft reachable until it is saved or explicitly discarded.
@@ -99,11 +95,9 @@ internal sealed partial class MainWindow
         {
             var present = source.Scopes.Select(s => s.ID).ToHashSet();
             bool Removed(ScopeID id) => id.Source == source.ID && !present.Contains(id);
-            if (activePin != null && Removed(activePin)) activePin = null;
             if (moved != null) selectedScope = moved.ID.Scope;
             else if (selectedScope?.Source == source.ID && !source.Scopes.Any(s => s.ID == selectedScope && !s.Empty))
                 selectedScope = source.Scopes.FirstOrDefault(s => s.Count > 0)?.ID ?? (Removed(selectedScope) ? null : selectedScope);
-            if (pins.RemoveAll(Removed) > 0) SavePins();
             foreach (var id in views.Keys.Where(Removed).ToArray())
             {
                 views[id].Dispose();
@@ -127,7 +121,7 @@ internal sealed partial class MainWindow
 
     internal void ForgetRoot(Root root) => RemoveSource(WorkspaceView.SourceID(root));
     internal IEnumerable<string> DirtyPaths => views.Values.SelectMany(v => v.Drafts).Select(d => d.Working?.Path).OfType<string>()
-        .Concat(p4Editor?.DirtyPaths ?? []).Concat(tabs.SelectMany(t => t.DirtyPaths));
+        .Concat(p4Editors.Values.SelectMany(editor => editor.DirtyPaths)).Concat(tabs.SelectMany(t => t.DirtyPaths));
     internal bool EditingFile(string path) => DirtyPaths.Contains(path, Paths);
 
     internal async Task<bool> ConfirmReviewEdits(string? source = null)
@@ -142,15 +136,12 @@ internal sealed partial class MainWindow
     {
         sources.Remove(key);
         shelvesExpanded.Remove(key);
-        pins.RemoveAll(id => id.Source == key);
-        if (activePin?.Source == key) activePin = null;
         if (selectedScope?.Source == key) selectedScope = FirstScope();
         foreach (var id in views.Keys.Where(i => i.Source == key).ToArray())
         {
             views[id].Dispose();
             views.Remove(id);
         }
-        SavePins();
         RenderNavigation();
         DisplayScope();
         if (sources.Count == 0 && InReview) main.Child = Welcome();
@@ -160,8 +151,8 @@ internal sealed partial class MainWindow
     public void ShowHome()
     {
         HideDropdown();
+        foreach (var client in clients) _ = client.Refresh();
         current = null;
-        activePin = null;
         selectedScope ??= FirstScope();
         main.Child = sources.Count == 0 ? Welcome() : review;
         RenderNavigation();
@@ -182,41 +173,14 @@ internal sealed partial class MainWindow
         await Open(path);
     }
 
-    void ShowPin(ScopeID id)
-    {
-        HideDropdown();
-        current = null;
-        activePin = id;
-        main.Child = review;
-        DisplayScope();
-        RebuildHeader();
-    }
-
-    internal void Pin(ScopeID id, bool select = true)
-    {
-        if (!pins.Contains(id)) { pins.Add(id); SavePins(); }
-        if (select) ShowPin(id);
-        else RebuildHeader();
-    }
-
-    void Unpin(ScopeID id)
-    {
-        pins.Remove(id);
-        SavePins();
-        if (activePin == id) ShowHome();
-        else { DisplayScope(); RebuildHeader(); }
-    }
-
     void FitNavigation()
     {
-        bool showList = activePin == null;
-        board.Children[0].IsVisible = scopeSplitter.IsVisible = showList;
         var column = board.ColumnDefinitions[0];
         var available = board.Bounds.Width > 0 ? board.Bounds.Width : Width;
-        column.MinWidth = showList ? 200 : 0;
+        column.MinWidth = 200;
         column.MaxWidth = Math.Max(200, available - 540);
         var preferred = Math.Clamp(available - 900, 212, 314);
-        column.Width = new(showList ? Math.Clamp(Settings.GetDouble("review.split", preferred), 200, column.MaxWidth) : 0);
+        column.Width = new(Math.Clamp(Settings.GetDouble("review.split", preferred), 200, column.MaxWidth));
     }
 
     void DisplayScope()
@@ -239,14 +203,14 @@ internal sealed partial class MainWindow
             views.Add(id, view);
         }
         scopeBody.Child = view;
-        view.Activate(pins.Contains(id));
+        view.Activate();
         scopeStatus.Child = Columns("*,Auto",
             Label($"{source.Name}   /   {scope.Title}    {scope.Summary}", Dim, 12),
             Label(source.Status ?? source.P4SubmitMessage ?? (scope.ShelfOnly ? T("仅有搁置版本", "Shelved only") : source.Location),
                 source.Failed ? Yellow : Dim, 12));
         // Explicitly kept files survive trips through other working copies.
         view.LastUsed = Environment.TickCount64;
-        foreach (var old in views.Where(p => p.Key != selectedScope && !pins.Contains(p.Key) && !p.Value.HasKeptFiles)
+        foreach (var old in views.Where(p => p.Key != selectedScope && !p.Value.HasKeptFiles)
                      .OrderByDescending(p => p.Value.LastUsed).Skip(3).ToArray())
         {
             old.Value.Dispose();
@@ -373,25 +337,11 @@ internal sealed partial class MainWindow
         reviewLifetime.Cancel();
         foreach (var view in views.Values) view.Dispose();
         foreach (var client in clients) client.Dispose();
-        if (perforce == null) HeronSourceControl.Perforce.P4TransportEnvironment.DisposeDefault();
         reviewLifetime.Dispose();
     }
 
     void RememberProjects()
     {
         if (!restoring) Settings.Set("review.git", tabs.Select(page => page.Primary.Folder));
-    }
-    void SavePins() => Settings.Set("review.pins", pins.Select(id => JsonSerializer.Serialize(id)));
-    void RestorePins()
-    {
-        foreach (var value in Settings.GetStringList("review.pins"))
-        {
-            try
-            {
-                if (JsonSerializer.Deserialize<ScopeID>(value) is { } id && sources.ContainsKey(id.Source) && !pins.Contains(id))
-                    pins.Add(id);
-            }
-            catch (JsonException) { }
-        }
     }
 }

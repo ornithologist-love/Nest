@@ -25,10 +25,22 @@ public sealed partial class PendingHomeView
     private void LayoutFileSummary()
     {
         FollowDiff.IsVisible = !localMode && SelectedWorkspace != null;
-        var show = FollowDiff.IsVisible && FollowDiff.IsChecked == true;
-        SummarySplitter.IsVisible = SummaryDock.IsVisible = show;
+        var preview = Peek.IsVisible;
+        var show = !preview && FollowDiff.IsVisible && FollowDiff.IsChecked == true;
+        SummaryDock.IsVisible = show;
+        SummarySplitter.IsVisible = show || preview;
         SummaryAll.IsVisible = show && page == Page.Submitted;
         var columns = HomeContent.ColumnDefinitions;
+        if (preview)
+        {
+            columns[0].MinWidth = 300;
+            columns[0].Width = GridLength.Star;
+            columns[1].Width = new(5);
+            columns[2].MinWidth = 320;
+            columns[2].Width = new GridLength(1.45, GridUnitType.Star);
+            FollowSelection();
+            return;
+        }
         columns[0].MinWidth = show ? page == Page.Submitted ? 580 : 315 : 0;
         columns[0].Width = GridLength.Star;
         columns[1].Width = new(show ? 5 : 0);
@@ -49,15 +61,15 @@ public sealed partial class PendingHomeView
         view.GetLatest = version => LocalFiles.GetHistoryLatestAsync(ws, version);
         view.UndoRevision = (version, restore) => LocalFiles.UndoRevisionAsync(ws, version, restore);
         view.AddFileLocations = (menu, depot) => AddFileLocations(menu, depot, ws);
-        var originalTitle = Peek.Title;
-        var originalDetail = Peek.Detail;
+        var originalTitle = PeekTitle.Text;
+        var originalDetail = PeekDetail.Text;
         var allowOpenFull = PeekOpenFull.IsVisible;
         view.HistoryPathChanged = path =>
         {
             if (disposed || !ReferenceEquals(view, peekView)) return;
             var original = path == null || path == peekFile?.DepotPath;
-            Peek.Title = original ? originalTitle : Path.GetFileName(P4ChangelistSource.DisplayPath(path!));
-            Peek.Detail = original ? originalDetail : path;
+            PeekTitle.Text = original ? originalTitle : Path.GetFileName(P4ChangelistSource.DisplayPath(path!));
+            PeekDetail.Text = original ? originalDetail : path;
             PeekOpenFull.IsVisible = original && allowOpenFull;
         };
         view.ViewSubmission = (change, depot) =>
@@ -77,11 +89,11 @@ public sealed partial class PendingHomeView
         if (disposed || workspace != SelectedWorkspace || LocalFiles.Busy || openingSubmit) return;
         ClearPeek();
         peekWorkspace = workspace;
-        Peek.Title = path == null ? "文件历史" : Path.GetFileName(path);
-        Peek.Detail = path ?? $"工作区：{workspace.Name}";
+        PeekTitle.Text = path == null ? "文件历史" : Path.GetFileName(path);
+        PeekDetail.Text = path ?? $"工作区：{workspace.Name}";
         PeekOpenFull.IsVisible = false;
         ShowPeekStatus(null, loading: false);
-        Peek.Open();
+        OpenPreview();
 
         peekView = new DiffSessionView();
         peekView.UseSidePeekLayout();
@@ -92,7 +104,7 @@ public sealed partial class PendingHomeView
         // Start after attachment so the history request can track the originating keyboard focus.
         var panel = peekView;
         if (load != null) panel.Loaded += OnReady;
-        Peek.Content = panel;
+        PeekBody.Content = panel;
         void OnReady(object? sender, RoutedEventArgs e)
         {
             panel.Loaded -= OnReady;
@@ -231,7 +243,7 @@ public sealed partial class PendingHomeView
     {
         if (disposed || !ReferenceEquals(workspace, SelectedWorkspace)) return;
         if (ReferenceEquals(workspace, peekWorkspace) && peekFile == file && peekShelfLocal == shelfLocal &&
-            (peekRead != null || peekView != null && Peek.IsOpen)) return;
+            (peekRead != null || peekView != null && Peek.IsVisible)) return;
 
         ClearPeek();
         using var request = new CancellationTokenSource();
@@ -240,11 +252,11 @@ public sealed partial class PendingHomeView
         peekFile = file;
         peekShelfLocal = shelfLocal;
 
-        Peek.Title = file.FileName;
-        Peek.Detail = shelfLocal ? $"搁置 CL {file.ChangeNumber} → 本地 · {file.DepotPath}" : local ? $"{file.RevisionText} → 本地 · {file.DepotPath}" :
+        PeekTitle.Text = file.FileName;
+        PeekDetail.Text = shelfLocal ? $"搁置 CL {file.ChangeNumber} → 本地 · {file.DepotPath}" : local ? $"{file.RevisionText} → 本地 · {file.DepotPath}" :
             $"{(file.IsShelved ? $"Shelf {file.ChangeNumber}" : file.ChangeNumber == 0 ? "default" : $"CL {file.ChangeNumber}")} · {file.Action} · {file.DepotPath}";
         PeekOpenFull.IsVisible = !local && !file.IsShelved && P4ChangelistSource.CanPreview(file);
-        Peek.Open();
+        OpenPreview();
         ShowPeekStatus("正在加载文件对比…", loading: true);
 
         P4StagedAssetPair? files = null;
@@ -278,7 +290,7 @@ public sealed partial class PendingHomeView
             peekView = view;
             files = null;
             view = null;
-            Peek.Content = peekView;
+            PeekBody.Content = peekView;
             this.FindAncestorOfType<AssetWorkspace>()?.UpdateTextEditor();
             ShowPeekStatus(null, loading: false);
 
@@ -299,8 +311,9 @@ public sealed partial class PendingHomeView
 
     private void ShowPeekStatus(string? message, bool loading)
     {
-        Peek.StatusMessage = message;
-        Peek.IsBusy = loading;
+        PeekMessage.Text = message;
+        PeekMessage.IsVisible = !string.IsNullOrWhiteSpace(message);
+        PeekProgress.IsVisible = loading;
     }
 
     private void CancelPeekRead()
@@ -314,7 +327,7 @@ public sealed partial class PendingHomeView
     {
         CancelPeekRead();
 
-        Peek.Content = null;
+        PeekBody.Content = null;
         var previous = peekView;
         peekView = null;
         if (previous != null) peekLayoutPreference = previous.LayoutPreference;
@@ -330,22 +343,32 @@ public sealed partial class PendingHomeView
         peekWorkspace = null;
     }
 
-    private void OnPeekClosing(object? sender, EventArgs e)
+    private void OpenPreview()
     {
-        CancelPeekRead();
+        if (Peek.IsVisible) return;
+        Peek.IsVisible = true;
+        LayoutFileSummary();
+    }
+
+    private void OnClosePreview(object? sender, RoutedEventArgs e) => ClosePreview();
+
+    private void ClosePreview()
+    {
+        if (!Peek.IsVisible) return;
         // The pane's own close button and Esc leave focus inside a panel that is about to hide.
         if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused &&
             (ReferenceEquals(focused, Peek) || focused.GetVisualAncestors().Contains(Peek)))
             FocusCurrentList();
+        Peek.IsVisible = false;
+        ClearPeek();
+        if (!disposed) LayoutFileSummary();
     }
-
-    private void OnPeekClosed(object? sender, EventArgs e) => ClearPeek();
 
     private void OnPeekOpenFullClick(object? sender, RoutedEventArgs e)
     {
         if (peekFile is not { IsShelved: false } file || peekWorkspace is not { } workspace ||
             !ReferenceEquals(workspace, SelectedWorkspace)) return;
-        Peek.Close(animate: false);
+        ClosePreview();
         OpenChangelistRequested?.Invoke(workspace, file.ChangeNumber, file.DepotPath);
     }
 }

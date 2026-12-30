@@ -138,7 +138,7 @@ internal sealed partial class MainWindow
         if (opening || tabs.Any(t => t.Busy) || Environment.ProcessPath is not { } exe) return;
         foreach (var page in tabs) if (!await page.CanClose()) return;
         if (!await ConfirmReviewEdits()) return;
-        if (perforce != null && !await perforce.CanCloseTextAsync(this)) return;
+        if (!await CanCloseP4Editors()) return;
         var start = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
         if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(typeof(App).Assembly.Location);

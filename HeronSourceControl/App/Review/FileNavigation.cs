@@ -108,7 +108,7 @@ internal sealed partial class ScopeView
             {
                 if (menu.Count > 0) menu.Add(new Separator());
                 menu.Add(Item(T("核对并提交…", "Review and submit…"), () => OpenSubmit(files), ready && scope.OpenSubmit != null, "Ctrl+S"));
-                menu.Add(Item(T("仅还原未修改的文件…", "Revert unchanged files…"), () => RevertSelected(files, true), ready));
+                menu.Add(Item(T("仅还原未修改的文件", "Revert unchanged files"), () => RevertSelected(files, true), ready));
                 menu.Add(Item(RevertTitle(files.Length), () => RevertSelected(files), ready, "Ctrl+R"));
             }
             if (menu.Count > 0) menu.Add(new Separator());

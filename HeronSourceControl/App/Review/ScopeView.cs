@@ -10,7 +10,7 @@ internal sealed partial class ScopeView : UserControl, IDisposable
     readonly GridSplitter splitter;
     readonly ListBox tree;
     bool shelfExpanded;
-    bool pinned, disposed;
+    bool disposed;
     bool openingSubmit;
     string? submitNotice;
     public string Caption => scope.TabTitle;
@@ -60,9 +60,8 @@ internal sealed partial class ScopeView : UserControl, IDisposable
         Fit();
     }
 
-    internal void Activate(bool isPin)
+    internal void Activate()
     {
-        pinned = isPin;
         SetFileLayout(Settings.GetBool("review.tree", true));
         RenderHeading();
         foreach (var shelf in scope.Sections.Where(s => s.Load != null && s.Status == null &&
@@ -94,12 +93,6 @@ internal sealed partial class ScopeView : UserControl, IDisposable
             actions.Children.Add(Tip(button, T("核对文件后保存，或在 P4V 中确认提交", "Review files, then save or confirm in P4V")));
         }
         actions.Children.Add(Flat(source.Provider.Action, source.Manage));
-        if (!pinned)
-        {
-            var pin = Flat(T("固定为标签", "Pin tab"), () => host.Pin(scope.ID));
-            pin.Foreground = Jade;
-            actions.Children.Add(pin);
-        }
         var title = Columns("*,Auto", Tip(context, source.Name + "\n" + source.Detail), actions);
         Control summary = Label(scope.Title, Ink, 16, true);
         if (scope.ID.Change is > 0 and int number)

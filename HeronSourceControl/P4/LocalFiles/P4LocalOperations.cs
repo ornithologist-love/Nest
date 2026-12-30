@@ -875,7 +875,8 @@ public sealed partial class P4ChangelistSource
     }
 
     internal static async Task<int> RevertLocalFilesAsync(P4WorkspaceRecord ws, IReadOnlyList<P4LocalFile> selection,
-        bool unchangedOnly, CancellationToken token, bool getLatest = false, P4RevertReopen reopen = default)
+        bool unchangedOnly, CancellationToken token, bool getLatest = false, P4RevertReopen reopen = default,
+        HashSet<string>? revertedEdits = null)
     {
         if (selection.Count == 0 || selection.Any(f => !f.CanRevert))
             throw new ArgumentException("仅能还原选中的已打开文件。");
@@ -883,7 +884,10 @@ public sealed partial class P4ChangelistSource
             throw new ArgumentException("拉新和重新签出仅适用于普通编辑。");
         CheckRevertReopenRisk(selection, reopen);
         ValidateMovePairs(selection);
-        await CheckOpenedAsync(ws, selection, token, checkDisk: true).ConfigureAwait(false);
+        // Direct revert -a uses the fresh fstat selection without an intervening dialog.
+        // Interactive review and submit still revalidate the reviewed snapshot.
+        if (!unchangedOnly || revertedEdits == null)
+            await CheckOpenedAsync(ws, selection, token, checkDisk: true).ConfigureAwait(false);
         var count = 0;
         var synced = 0;
         var reopened = 0;
@@ -901,7 +905,9 @@ public sealed partial class P4ChangelistSource
             {
                 var rows = await WorkspaceCommandAsync(ws, unchangedOnly ? ["revert", "-a", "-c", cl] : ["revert", "-c", cl],
                     paths, token, allowEmpty: unchangedOnly).ConfigureAwait(false);
-                var done = rows.Select(r => Value(r, "depotFile")).Where(IsDepotPath).ToHashSet(StringComparer.Ordinal);
+                var done = rows.Where(r => !unchangedOnly || Value(r, "action") == "reverted")
+                    .Select(r => Value(r, "depotFile")).Where(IsDepotPath).ToHashSet(StringComparer.Ordinal);
+                revertedEdits?.UnionWith(done);
                 count += done.Count;
                 exclusiveReleased = group.Count(f => f.Exclusive && done.Contains(f.Depot));
                 if (!unchangedOnly && group.Any(f => !done.Contains(f.Depot)))

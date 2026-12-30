@@ -23,6 +23,7 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
     private readonly Dictionary<WorkspaceTab, SessionTab> sessionsByHeader = new(ReferenceEqualityComparer.Instance);
     private readonly SemaphoreSlim stagingSlots = new(2);
     private readonly PendingHomeView pendingHomeView = new();
+    internal PendingHomeView Pending => pendingHomeView;
     private readonly SessionTab homeTab;
     private bool pendingStarted;
     private (string Workspace, P4WorkspaceConnection? Connection) failedP4Target;
@@ -68,6 +69,7 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         pendingHomeView.AuthenticationFailed += OnWorkspaceAuthenticationFailed;
         P4ChangelistSource.LoginRequired += OnLoginRequired;
         homeTab = CreateHomeTab();
+        Sessions.IsVisible = false;
         DetachedFromVisualTree += (_, _) => CancelTabDrag();
     }
 
@@ -107,10 +109,11 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
     public async Task StartAsync(string[] arguments, P4WorkspaceRecord? workspace = null)
     {
         if (OperatingSystem.IsWindows()) RefreshP4VIntegrationButton();
+        if (workspace != null) pendingStarted = true;
         RestoreWorkspace(savedState);
         if (workspace == null) await BindLinkedWorkspaceAsync(arguments);
-        await OpenRequestAsync(arguments);
         if (workspace != null && !disposed) await ShowWorkspaceAsync(workspace);
+        await OpenRequestAsync(arguments);
         if (disposed) return;
         restoreOnSelection = true;
         ActivateSelectedChangelist();
@@ -172,7 +175,6 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         foreach (var tab in sessionsByHeader.Values.ToArray()) ReleaseTab(tab);
         pendingHomeView.Dispose();
         changelists.Dispose();
-        P4TransportEnvironment.DisposeDefault();
         closing.Dispose();
     }
 
@@ -636,6 +638,7 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
             SelectChangelistTab(index + 1 < tabs.Count ? tabs[index + 1] : index > 0 ? tabs[index - 1] : homeTab.Header);
         }
         Sessions.Remove(tab.Header);
+        Sessions.IsVisible = Sessions.Tabs.Count > 1;
         ReleaseTab(tab);
     }
 

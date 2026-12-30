@@ -26,15 +26,18 @@ internal static class P4FileReview
     internal static async Task<RevertChoice?> ChooseRevertAsync(Window owner, P4WorkspaceRecord ws,
         P4LocalFile[] files, bool unchangedOnly, P4ChangelistSource? source, CancellationToken token)
     {
+        if (unchangedOnly)
+        {
+            var eligible = files.Where(f => f.Action == "edit" && f.Exists && !f.Unresolved).ToArray();
+            return eligible.Length == 0 ? null : new RevertChoice(eligible, GetLatest: false, Reopen: default, KeepEdits: false);
+        }
         var unchanged = (await P4ChangelistSource.UnchangedEditsAsync(ws, files, token)).ToHashSet();
         bool KeepsContent(P4LocalFile file) => unchanged.Contains(file) || file.Action == "add";
         string Category(P4LocalFile file) => KeepsContent(file) ? "内容不变：只释放签出或取消新增" : "会丢弃本地修改或恢复文件";
-        files = files.Where(f => !unchangedOnly || unchanged.Contains(f)).OrderByDescending(KeepsContent).ToArray();
-        var title = unchangedOnly ? "仅还原未修改的文件" : "还原所选文件";
-        var undoMove = !unchangedOnly && P4ChangelistSource.CanUndoMove(files);
+        files = files.OrderByDescending(KeepsContent).ToArray();
+        const string title = "还原所选文件";
+        var undoMove = P4ChangelistSource.CanUndoMove(files);
         var detail = undoMove ? "下方列出「放弃修改并还原」的结果。「只恢复原名，保留修改」会保留当前内容和签出。" :
-            files.Length == 0 ? "所选文件里没有未修改的签出。所有文件都将保留。" :
-            unchangedOnly ? "只释放内容未变的编辑。已修改文件、新增、删除和改名均保留。" :
             "下方显示还原到的本地版本（Have），不是仓库最新版。勾选「还原后拉新」时，内容不变组也可能更新。";
         var sync = new CheckBox { Content = "还原后拉新" };
         ToolTip.SetTip(sync, "还原后再取仓库最新版，也可能更新「内容不变」组里的文件。");
@@ -44,7 +47,7 @@ internal static class P4FileReview
         if (owner.TryFindResource("TextWarningBrush", owner.ActualThemeVariant, out var brush) && brush is IBrush color)
             warning.Foreground = color;
         var acknowledge = new CheckBox { Content = "我接受风险，仍尝试重新签出", Name = "AcknowledgeExclusiveLockRelease", IsVisible = false };
-        var canReopen = !unchangedOnly && files.Length > 0 && files.All(f => f.Action == "edit");
+        var canReopen = files.Length > 0 && files.All(f => f.Action == "edit");
         var options = new StackPanel { Spacing = 4, Children = { warning } };
         if (canReopen) options.Children.AddRange([Line(sync, reopen), acknowledge]);
         var exclusiveSelection = new HashSet<string>(StringComparer.Ordinal);
@@ -65,7 +68,7 @@ internal static class P4FileReview
             detail, files, f => $"{LocalFilesView.DescribeOpen(ws, f)}\n{RevertTarget(f, KeepsContent(f))}" +
                 (f.Exclusive ? "  ·  独占锁 (+l)" : ""), token, canReopen || files.Any(f => f.Exclusive) ? options : null,
             alternative: undoMove ? "放弃修改并还原" : null, group: Group, applyLabel: undoMove ? "只恢复原名，保留修改" : null,
-            reviewTools: unchangedOnly || source == null ? null : new(null, null,
+            reviewTools: source == null ? null : new(null, null,
                 (dialog, rows, index, ct) => PreviewAsync(dialog, "还原前查看差异", source, ws, rows, index, ct)),
             validate: () => exclusiveSelection.Count == 0 || reopen.IsChecked != true || acknowledge.IsChecked == true,
             category: Category, showCategorySections: true,

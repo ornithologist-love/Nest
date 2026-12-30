@@ -320,6 +320,7 @@ public sealed partial class P4ChangelistSource
     private static async Task<byte[]> ReadRevisionBytesAsync(string workspace, P4WorkspaceConnection? connection,
         P4AssetRevision revision, int limit, bool headerOnly, CancellationToken token)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         ValidateSubmittedRevision(revision);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(PrintTimeout);

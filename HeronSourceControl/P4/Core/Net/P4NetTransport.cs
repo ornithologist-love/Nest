@@ -47,20 +47,22 @@ public sealed partial class P4NetTransport : IP4Transport
         _sessions.Dispose();
     }
 
-    public Task<P4Query<string>> ReadSetting(string name, CancellationToken token)
+    public async Task<P4Query<string>> ReadSetting(string name, CancellationToken token)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         token.ThrowIfCancellationRequested();
-        return Task.FromResult(P4Query<string>.Ok(P4Server.Get(name) ?? ""));
+        return P4Query<string>.Ok(P4Server.Get(name) ?? "");
     }
-    public Task<P4Outcome> SetDefaultClient(string client, CancellationToken token)
+    public async Task<P4Outcome> SetDefaultClient(string client, CancellationToken token)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         token.ThrowIfCancellationRequested();
         P4Server.Set("P4CLIENT", client);
         _sessions.Visit((context, session) =>
         {
             if (string.IsNullOrEmpty(context.Client)) session.Invalidate();
         });
-        return Task.FromResult(P4Outcome.Ok);
+        return P4Outcome.Ok;
     }
     // ---- 会话与身份 ----
 
@@ -491,6 +493,7 @@ public sealed partial class P4NetTransport : IP4Transport
     private async Task<P4NetRun> WithSessionAsync(P4CallContext context, CancellationToken token,
         Func<P4NetSession, Task<P4NetRun>> operation)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         token.ThrowIfCancellationRequested();
         try
         {

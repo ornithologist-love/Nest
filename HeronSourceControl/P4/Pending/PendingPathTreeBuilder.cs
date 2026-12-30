@@ -92,11 +92,25 @@ internal sealed class PendingTreeNode : INotifyPropertyChanged
     public bool HasSubmitLock => File?.OurLock == true;
 
     public bool IsChangelist => Kind == PendingNodeKind.Changelist;
+    public bool IsShelfOnly => IsChangelist && Changelist is { HasShelf: true, Files.Count: 0 };
     public bool IsFolder => Kind is PendingNodeKind.Folder or PendingNodeKind.Shelf;
     public bool IsDirectory => Kind == PendingNodeKind.Folder;
     public bool IsShelf => Kind == PendingNodeKind.Shelf;
     public bool ShowShelfBadge => IsShelf || File?.IsShelved == true;
     public bool IsFile => Kind == PendingNodeKind.File;
+    public string StatusLetter => File?.Action switch
+    {
+        "add" or "branch" => "A",
+        "delete" => "D",
+        "move/add" or "move/delete" => "R",
+        "edit" or "integrate" => "M",
+        null => "",
+        _ => "?"
+    };
+    public bool IsRename => StatusLetter == "R";
+    public bool ShowMetadata => !IsFile && HasSecondaryBadge;
+    public bool ShowPill => !IsFile && HasBadge;
+    public string StatusHint => $"{BadgeText}  {SecondaryBadgeText}".Trim();
     public bool HasIcon => Icon != null;
     public bool HasSubtitle => !string.IsNullOrWhiteSpace(Subtitle);
     public bool HasBadge => !string.IsNullOrWhiteSpace(BadgeText);
@@ -241,7 +255,8 @@ internal static class PendingPathTreeBuilder
                 : $"CL {cl.Number} @{cl.User}\n{cl.Description}";
 
             var expandFolders = visibleFiles.Count <= PendingTreeNode.PageSize;
-            var expandCl = showShelf || visibleFiles.Count > 0 && (expandFolders || query != null);
+            var expandCl = showShelf && (cl.Files.Count > 0 || query != null) ||
+                visibleFiles.Count > 0 && (expandFolders || query != null);
             var clNode = new PendingTreeNode(
                 PendingNodeKind.Changelist,
                 cl.Number,
@@ -251,7 +266,7 @@ internal static class PendingPathTreeBuilder
                 clUserBadge,
                 cl.DisplayNumber,
                 clTooltip,
-                P4VIcons.PendingChangelistIcon,
+                cl.HasShelf && cl.Files.Count == 0 ? null : P4VIcons.PendingChangelistIcon,
                 changelist: cl,
                 isExpanded: expandCl)
             {

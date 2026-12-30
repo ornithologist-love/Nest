@@ -73,7 +73,7 @@ public sealed partial class P4ChangelistSource
         try
         {
             const string fields = "depotFile,change,action,haveRev,headRev,ourLock,otherLock,otherLock0,unresolved";
-            await WorkspaceCommandAsync(ws, ["fstat", "-Ro", "-Or", "-T", fields], [LocalSpec(ws, ws.Root, true)],
+            await WorkspaceCommandAsync(ws, ["fstat", "-Ro", "-Or", "-T", fields], files.Keys.ToArray(),
                 token, allowEmpty: true, onRecord: row =>
                 {
                     if (!files.TryGetValue(Value(row, "depotFile"), out var file) ||

@@ -444,24 +444,25 @@ public sealed class P4CliTransport : IP4Transport
 
     // ---- 执行与解析 ----
 
-    private Task<ProcessResult> Run(P4CallContext context, IReadOnlyList<string> arguments, CancellationToken token,
+    private async Task<ProcessResult> Run(P4CallContext context, IReadOnlyList<string> arguments, CancellationToken token,
         Action<string>? accept = null, ProcessOutputCapture? capture = null, string? standardInput = null,
         Action<string>? onError = null)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         // Explicit connection options precede the command; ordinary calls retain their existing shape.
         var globals = new List<string>();
         if (context.User is { } user) globals.AddRange(["-u", user]);
         if (context.Port is { } port) globals.AddRange(["-p", port]);
         if (context.Client is { } client) globals.AddRange(["-c", client]);
         var complete = globals.Concat(arguments).ToArray();
-        return _runner.RunAsync("p4", complete, context.WorkingDirectory,
+        return await _runner.RunAsync("p4", complete, context.WorkingDirectory,
             standardInput: standardInput,
             output: (source, line) =>
             {
                 accept?.Invoke(line);
                 if (source == "stderr") onError?.Invoke(line);
             },
-            cancellationToken: token, capture: capture);
+            cancellationToken: token, capture: capture).ConfigureAwait(false);
     }
 
     private static P4Outcome Outcome(ProcessResult result)

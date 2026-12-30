@@ -84,7 +84,7 @@ public sealed partial class PendingHomeView
             UpdateSubmitLinks();
             return;
         }
-        Peek.Close(animate: false);
+        ClosePreview();
         Submitted.Reset();
         page = Page.Pending;
         onlySubmittedPaths = submitStatus.OpenFiles.Select(f => f.DepotPath).ToHashSet(StringComparer.Ordinal);

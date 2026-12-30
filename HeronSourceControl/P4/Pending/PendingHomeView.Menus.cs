@@ -37,7 +37,7 @@ public sealed partial class PendingHomeView
 
     private async Task RenamePendingAsync(PendingFileItem file)
     {
-        Peek.Close(animate: false);
+        ClosePreview();
         var result = await LocalFiles.RenameAsync(null, file);
         if (!disposed && result != null) SummaryText.Text = result;
     }
@@ -80,7 +80,7 @@ public sealed partial class PendingHomeView
                     () => _ = ResolvePendingAsync(opened), Key.G, P4ListMenu.CtrlShift);
             if (opened.Any(f => f.Unresolved) && opened.Length > 1)
                 menu.Add("逐个解决冲突…", () => _ = ResolvePendingAsync(opened, conflictsOnly: true));
-            menu.Add("仅还原未修改的文件…", () => _ = RevertPendingAsync(true),
+            menu.Add("仅还原未修改的文件", () => _ = RevertPendingAsync(true),
                 enabled: opened.Any(f => f.Action == "edit"));
             menu.Add($"还原所选 {opened.Length} 个文件…", () => _ = RevertPendingAsync(false), Key.R);
             menu.Group();

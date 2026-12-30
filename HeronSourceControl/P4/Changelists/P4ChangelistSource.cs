@@ -594,6 +594,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         TimeSpan timeout, CancellationToken token, string? input = null, P4WorkspaceConnection? connection = null,
         Action<IReadOnlyDictionary<string, string>>? onRecord = null, bool reportAuthentication = true)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(timeout);
         var cancellation = deadline.Token;

@@ -438,6 +438,7 @@ public sealed partial class LocalFilesView
         var selected = scope ?? (pending == null ? Selected() : []);
         if (scope == null && pending == null && (!RevertButton.IsEnabled || selected.Length == 0)) return Task.FromResult<string?>(null);
         string? restoredPath = null;
+        var reverted = unchangedOnly && pending != null ? new HashSet<string>(StringComparer.Ordinal) : null;
         return RunAsync("正在检查还原范围…", async (ws, token) =>
         {
             var files = pending == null && selected.Any(f => f.IsFolder)
@@ -446,17 +447,17 @@ public sealed partial class LocalFilesView
             files = unchangedOnly ? files.Where(f => f.Action == "edit").ToArray() : await IncludeMovedFilesAsync(ws, files, token);
             if (files.Length == 0) { SetMessage("没有可以还原的文件。"); return null; }
             var review = await P4FileReview.ChooseRevertAsync(Owner, ws, files, unchangedOnly, PreviewSource, token);
-            if (review == null) return null;
+            if (review == null) return unchangedOnly ? "所选文件中没有未修改的签出。" : null;
             EnsureSaved(review.Files.Select(f => f.Path));
             if (review.KeepEdits)
             {
                 restoredPath = await UndoMoveAsync(ws, review.Files, token);
                 return $"已恢复 {Relative(ws, restoredPath)}，保留本地修改及 {Label(review.Files[0].Change)} 的签出。";
             }
-            var count = await RevertLocalFilesAsync(ws, review.Files, unchangedOnly, token, review.GetLatest, review.Reopen);
+            var count = await RevertLocalFilesAsync(ws, review.Files, unchangedOnly, token, review.GetLatest, review.Reopen, reverted);
             return $"已还原 {count} 个文件" + (review.GetLatest ? "，已拉新" : "") +
                 (review.Reopen ? "，已重新签出" : "") + "。";
-        }, () => restoredPath);
+        }, () => restoredPath, reverted);
     }
 
     internal Task<string?> RestoreSummaryEditAsync(P4SummaryEdit edit, Action<P4SummaryEdit> save) =>
@@ -501,7 +502,7 @@ public sealed partial class LocalFilesView
     void EnsureSaved(IEnumerable<string> files) => P4FileReview.EnsureSaved(files, Drafts?.Invoke());
 
     internal async Task<string?> RunAsync(string status, Func<P4WorkspaceRecord, CancellationToken, Task<string?>> action,
-        Func<string?>? locateAfter = null)
+        Func<string?>? locateAfter = null, HashSet<string>? reverted = null)
     {
         if (disposed || Busy || reading != null || workspace is not { } ws) return "工作区正忙，请稍后重试。";
         using var request = new CancellationTokenSource();
@@ -533,7 +534,11 @@ public sealed partial class LocalFilesView
                         await NavigateAsync(Path.GetDirectoryName(location)!, focus: location);
                     else await NavigateAsync(folder, query);
                 }
-                if (!disposed && Edited != null) await Edited();
+                if (!disposed && Edited != null)
+                {
+                    if (failed || reverted == null || ApplyRevertedEdits?.Invoke(ws, reverted) != true)
+                        await Edited();
+                }
             }
             operation = null;
             if (!disposed)

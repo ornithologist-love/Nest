@@ -14,6 +14,7 @@ public sealed partial class P4NetTransport
     public async Task<string> RepairEnvironment(string user, string port, string client, string root,
         IReadOnlyList<string> directories, CancellationToken token, bool setDefault = true)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         await EnvironmentRepairGate.WaitAsync(token).ConfigureAwait(false);
         try { return await RepairEnvironmentCore(user, port, client, root, directories, token, setDefault).ConfigureAwait(false); }
         finally { EnvironmentRepairGate.Release(); }

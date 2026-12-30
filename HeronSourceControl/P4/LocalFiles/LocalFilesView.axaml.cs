@@ -67,6 +67,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
     internal event Action<bool>? BusyChanged;
     internal event Action<string?>? SyncStatus;
     internal void CancelSync() => operation?.Cancel();
+    internal Func<P4WorkspaceRecord, HashSet<string>, bool>? ApplyRevertedEdits { get; set; }
     internal Func<Task>? Edited { get; set; }
     internal event Action<P4LocalFile, bool>? PreviewRequested;
     internal event Action<PendingFileItem[], bool, int>? SubmitRequested;
@@ -78,7 +79,6 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
     public LocalFilesView()
     {
         InitializeComponent();
-        InitializeTree();
         InitializeBookmarks();
         Filter.SelectionChanged += (_, _) =>
         {
@@ -128,6 +128,8 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         listing = null;
         folder = next == null ? "" : Path.TrimEndingDirectorySeparator(next.Root);
         ResetTree();
+        if (next != null && Path.IsPathFullyQualified(folder))
+            _ = ToggleBranchAsync(new WorkspaceFolderRow(folder, next.Name, 0, "▸"));
         query = "";
         Location.Text = ".";
         Search.Text = "";
@@ -315,7 +317,8 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         var ready = !Busy && reading == null && workspace != null && listing is { Warning: null };
         Progress.IsVisible = Cancel.IsVisible = Busy || reading != null;
         Commands.IsEnabled = Target.IsEnabled = ready;
-        Navigation.IsEnabled = CurrentList.IsEnabled = GridHeader.IsEnabled = Folders.IsEnabled = !Busy;
+        Navigation.IsEnabled = CurrentList.IsEnabled = GridHeader.IsEnabled = !Busy;
+        if (Folders != null) Folders.IsEnabled = !Busy;
         BackButton.IsEnabled = backwards.Count != 0;
         ForwardButton.IsEnabled = forwards.Count != 0;
         RootButton.IsEnabled = UpButton.IsEnabled = workspace != null &&
@@ -495,7 +498,6 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
             OnTravel(e.Key == Key.Left ? BackButton : ForwardButton, e);
             return true;
         }
-        if (Folders.IsKeyboardFocusWithin && e.KeyModifiers == KeyModifiers.None) return FolderKey(e.Key);
         if (!CurrentList.IsKeyboardFocusWithin) return false;
         switch (e.KeyModifiers, e.Key)
         {
@@ -554,7 +556,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         menu.Group();
         if (RevertButton.IsEnabled)
         {
-            menu.Add("仅还原未修改的文件…", () => _ = RevertAsync(true));
+            menu.Add("仅还原未修改的文件", () => _ = RevertAsync(true));
             menu.Add("还原所选文件…", () => OnRevert(null, new()), Key.R);
         }
         if (SubmitButton.IsEnabled) menu.Add(SubmitButton.Content!.ToString()!, () => OnSubmit(null, new()), Key.S);

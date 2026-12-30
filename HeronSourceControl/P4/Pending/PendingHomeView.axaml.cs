@@ -24,13 +24,14 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
     private bool openingSubmit;
     private readonly CancellationTokenSource lifetime = new();
     private enum Page { Files, Pending, Submitted }
-    private Page page;
+    private Page page = Page.Pending;
     private bool localMode => page == Page.Files;
     private bool disposed;
 
     public PendingHomeView()
     {
         InitializeComponent();
+        LocalFiles.AttachTree(Folders, ShowFiles);
         ConnectLocalFiles();
         ConnectFileDrops();
         PendingTree.ItemsSource = visibleRows;
@@ -58,7 +59,8 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
     internal void BindWorkspace(P4WorkspaceRecord workspace)
     {
         CancelPendingLoad();
-        page = Page.Files;
+        WorkspacePicker.IsVisible = StatusDiscoverButton.IsVisible = false;
+        page = Page.Pending;
         PopulateWorkspaces([workspace, .. workspaces.Where(w => (w.P4Port, w.P4User, w.Name) !=
             (workspace.P4Port, workspace.P4User, workspace.Name))], workspace.Name);
     }
@@ -80,11 +82,31 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         await DiscoverWorkspacesAndRefreshAsync();
     }
 
+    private GridLength expandedFolderWidth;
+
+    private void OnToggleFolders(object? sender, RoutedEventArgs e)
+    {
+        var columns = WorkspaceLayout.ColumnDefinitions;
+        var expand = !Folders.IsVisible;
+        if (!expand) expandedFolderWidth = columns[0].Width;
+        columns[0].MinWidth = expand ? 140 : 29;
+        columns[0].Width = expand ? expandedFolderWidth : new GridLength(29);
+        columns[1].Width = new GridLength(expand ? 5 : 0);
+        FolderTitle.IsVisible = Folders.IsVisible = TreeSplitter.IsVisible = expand;
+        FolderChevron.RenderTransform = expand ? null : new RotateTransform(180);
+        var label = expand ? "收起工作区目录" : "展开工作区目录";
+        Avalonia.Automation.AutomationProperties.SetName(ToggleFolders, label);
+        ToolTip.SetTip(ToggleFolders, label);
+    }
+
+    private void OnExpandFolder(object? sender, RoutedEventArgs e) => LocalFiles.OnExpandFolder(sender, e);
+
     internal bool HandleShortcut(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && Peek.IsOpen && e.Source is not TextBox)
+        if (Folders.IsKeyboardFocusWithin && e.KeyModifiers == KeyModifiers.None && LocalFiles.FolderKey(e.Key)) return true;
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && Peek.IsVisible && e.Source is not TextBox)
         {
-            Peek.Close();
+            ClosePreview();
             FocusCurrentList();
             return true;
         }
@@ -151,7 +173,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
     private void UpdateWorkspaceMeta(P4WorkspaceRecord? ws)
     {
         if (submitCheck?.Workspace != ws) ClearSubmitNotice();
-        if (page == Page.Submitted) page = Page.Files;
+        if (page == Page.Submitted) page = Page.Pending;
         Submitted.Reset();
         LocalFiles.Bind(ws);
         UpdateMode();
@@ -171,7 +193,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
     {
         if (disposed) return;
         CancelPendingLoad();
-        Peek.Close(animate: false);
+        ClosePreview();
         CancelShelfRead();
         var cts = new CancellationTokenSource();
         loadCts = cts;
@@ -215,7 +237,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             return;
         }
         CancelPendingLoad();
-        Peek.Close(animate: false);
+        ClosePreview();
         CancelShelfRead();
         var cts = new CancellationTokenSource();
         loadCts = cts;
@@ -271,6 +293,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             currentSnapshot = null;
             roots = [];
             visibleRows.Clear();
+            UpdateTreeTools();
         }
         SetLoading(true, $"正在读取 {workspace.Name} 的待提交列表…");
         HideOverlay();
@@ -288,6 +311,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             currentSnapshot = null;
             roots = [];
             visibleRows.Clear();
+            UpdateTreeTools();
             LocalFiles.SetChangelists(null);
             PendingMode.Content = "待提交";
             SummaryText.Text = "待提交列表读取失败";
@@ -319,6 +343,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         }
         if (oldEnd > first) visibleRows.RemoveRange(first, oldEnd - first);
         if (newEnd > first) visibleRows.InsertRange(first, visible.Skip(first).Take(newEnd - first));
+        UpdateTreeTools();
         if (select != null && !ReferenceEquals(PendingTree.SelectedItem, select)) PendingTree.SelectedItem = select;
         if (scroll != null && offset is { } previousOffset)
             Dispatcher.UIThread.Post(() =>
@@ -338,11 +363,12 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         {
             roots = [];
             visibleRows.Clear();
+            UpdateTreeTools();
             return;
         }
 
         var state = retain ? visibleRows.Where(n => n.CanExpand && !n.IsMore)
-            .ToDictionary(n => RowKey(n, n.InShelf), n => (n.IsExpanded, n.PageLimit)) : null;
+            .ToDictionary(n => RowKey(n, n.InShelf), n => (n.IsExpanded, n.PageLimit, n.IsShelfOnly)) : null;
         // Clearing a filter must not turn a selected subset into a selected whole CL.
         var changedScope = !retain || appliedFilter != FilterInput.Text;
         var selected = SelectedNodes.Where(n => !n.IsMore && (!changedScope || n.IsFile))
@@ -364,7 +390,8 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             if (node.CanExpand && state!.TryGetValue(RowKey(node, shelf), out var saved))
             {
                 node.PageLimit = saved.PageLimit;
-                node.IsExpanded = saved.IsExpanded && !(node.Kind == PendingNodeKind.Shelf && node.Changelist?.ShelfFiles == null);
+                if (node.IsShelfOnly == saved.IsShelfOnly && !(changedScope && node.IsShelfOnly))
+                    node.IsExpanded = saved.IsExpanded && !(node.Kind == PendingNodeKind.Shelf && node.Changelist?.ShelfFiles == null);
             }
             if (node.IsExpanded)
                 foreach (var child in node.GetVisibleChildren()) RestoreExpanded(child, shelf);
@@ -413,8 +440,6 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
     private void SetViewMode(PendingViewMode mode, bool notify)
     {
         viewMode = mode;
-        TreeModeButton.Classes.Set("active", mode == PendingViewMode.Tree);
-        ListModeButton.Classes.Set("active", mode == PendingViewMode.List);
         RebuildTree();
         if (notify) PreferencesChanged?.Invoke(SelectedWorkspace?.Name, viewMode);
     }
@@ -487,15 +512,27 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         if (FilterInput.Text != appliedFilter) RebuildTree(retain: false);
     }
 
-    private void OnTreeModeClick(object? sender, RoutedEventArgs e) => SetViewMode(PendingViewMode.Tree, notify: true);
+    private Action<bool, bool, bool>? updateTreeTools;
 
-    private void OnListModeClick(object? sender, RoutedEventArgs e) => SetViewMode(PendingViewMode.List, notify: true);
+    internal void AttachTreeTools(Control tools, Action<bool, bool, bool> update)
+    {
+        TreeToolHost.Content = tools;
+        updateTreeTools = update;
+        UpdateTreeTools();
+    }
 
-    private void OnExpandAllClick(object? sender, RoutedEventArgs e) => SetAllExpanded(true);
+    internal void ToggleFileLayout() =>
+        SetViewMode(viewMode == PendingViewMode.Tree ? PendingViewMode.List : PendingViewMode.Tree, notify: true);
 
-    private void OnCollapseAllClick(object? sender, RoutedEventArgs e) => SetAllExpanded(false);
+    private void UpdateTreeTools()
+    {
+        // Expanding all never fetches an unread shelf. It must not keep the toggle in expand mode.
+        var collapsed = visibleRows.Any(n => n.CanExpand && !n.IsExpanded &&
+            !(n.IsShelf && n.Changelist?.ShelfFiles == null));
+        updateTreeTools?.Invoke(viewMode == PendingViewMode.Tree, collapsed, visibleRows.Any(n => n.CanExpand));
+    }
 
-    private void SetAllExpanded(bool expanded)
+    internal void SetAllExpanded(bool expanded)
     {
         foreach (var root in roots) root.SetExpandedRecursive(expanded);
         RefreshExpandedRows();
@@ -904,7 +941,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         LocalFiles.Dispose();
         Submitted.Dispose();
         CancelPendingLoad();
-        Peek.Close(animate: false);
+        ClosePreview();
         CancelShelfRead();
         peekSource.Dispose();
         OpenChangelistRequested = null;
