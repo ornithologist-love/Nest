@@ -32,22 +32,19 @@ class MemorySettingsTest(unittest.TestCase):
             worker.save_state(str(root / 'settings.json'), {
                 'embedder_url': 'http://canonical.invalid/v1', 'embedder_model': 'vector-fixture', 'embedding_dims': 12,
                 'llm_provider': 'fixture-provider', 'llm_model': 'chat-fixture', 'llm_reasoning_effort': 'low',
-                'extract_workers': 5, 'cluster_threshold': 0.84,
-                'auto_apply_triage': False, 'auto_apply_merge': False,
+                'extract_workers': 5,
             })
             args = memory_args(root)
             self.assertEqual((args.embedder_url, args.embedder_model, args.embedding_dims),
                              ('http://canonical.invalid/v1', 'vector-fixture', 12))
             self.assertEqual((args.llm_provider, args.llm_model, args.llm_reasoning_effort),
                              ('fixture-provider', 'chat-fixture', 'low'))
-            self.assertEqual((args.extract_workers, args.threshold, args.auto_apply_triage, args.auto_apply_merge),
-                             (5, 0.84, False, False))
-            args = memory_args(root, '--extract-workers', '2', '--threshold', '0.62',
-                               '--llm-model', 'cli-model', '--embedding-dims', '16',
-                               '--auto-apply-triage', '--auto-apply-merge')
-            self.assertEqual((args.extract_workers, args.threshold, args.llm_provider, args.llm_model,
-                              args.llm_reasoning_effort, args.embedding_dims, args.auto_apply_triage, args.auto_apply_merge),
-                             (2, 0.62, 'fixture-provider', 'cli-model', 'low', 16, True, True))
+            self.assertEqual(args.extract_workers, 5)
+            args = memory_args(root, '--extract-workers', '2',
+                               '--llm-model', 'cli-model', '--embedding-dims', '16')
+            self.assertEqual((args.extract_workers, args.llm_provider, args.llm_model,
+                              args.llm_reasoning_effort, args.embedding_dims),
+                             (2, 'fixture-provider', 'cli-model', 'low', 16))
 
     # Anchor: Source/SessionArchive/README.md#memory-settings
     def test_scheduled_run_reads_only_saved_configuration_and_rejects_drift(self):
@@ -256,10 +253,9 @@ class ExtractTest(unittest.TestCase):
     def extract(self, sessions, add, workers=3, round_number=1):
         (self.root / 'manifest.json').write_text(json.dumps({'sessions': sessions}), encoding='utf-8')
         args = SimpleNamespace(work=str(self.root), state_dir=str(self.root), extract_workers=workers,
-                               round=round_number, extract_prompt='')
+                               round=round_number)
         client = Mock(add=Mock(side_effect=add), get=Mock(return_value={}))
         with patch.object(worker, 'open_adapter'), \
-             patch.object(worker, 'install_flashcard_prompt'), \
              patch.object(worker, 'open_client', return_value=client) as open_client:
             summary = worker.extract(args, '')
         open_client.assert_called_once()
@@ -379,14 +375,14 @@ class ExtractTest(unittest.TestCase):
             return result
 
         client = Mock(add=Mock(side_effect=add), get_write_outcome=Mock(side_effect=receipts.get))
-        with patch.object(worker, 'open_adapter'), patch.object(worker, 'install_flashcard_prompt'), \
+        with patch.object(worker, 'open_adapter'), \
              patch.object(worker, 'open_client', return_value=client):
             for run in ('first', 'next'):
                 work = self.root / run
                 work.mkdir()
                 worker.save_state(str(work / 'manifest.json'), {'sessions': [session]})
                 args = SimpleNamespace(work=str(work), state_dir=str(self.root), extract_workers=1,
-                                       round=1, extract_prompt='', tracked=True)
+                                       round=1, tracked=True)
                 stats = worker.extract(args, '')
                 progress = worker.commit(args)
                 state = worker.load_state(str(self.root / 'state.json'))['sessions']['orchard']
@@ -399,6 +395,34 @@ class ExtractTest(unittest.TestCase):
                     self.assertEqual(state['turns_done'], session['last_turn'])
         self.assertEqual(requests, ['orchard-1', 'orchard-2', 'orchard-1'])
 
+    def test_native_session_uses_archive_id_and_unconfirmed_turn_advances_cursor(self):
+        session = dict(self.session('native-dsh-1', '/fictional/orchard', 1, 2), archive=False, signature=[10, 20], last_turn=2)
+        worker.save_state(str(self.root / 'state.json'), {'schema': worker.STATE_SCHEMA, 'sessions': {}})
+        seen_session_ids = []
+
+        def add(messages, *, session_id, **_):
+            seen_session_ids.append(session_id)
+            if messages[0]['content'] == 'native-dsh-1-1':
+                return {'success': False, 'l1_rollback': {'retry_safe': False}}
+            return {'success': True}
+
+        client = Mock(add=Mock(side_effect=add), get_write_outcome=Mock(return_value=None))
+        work = self.root / 'unconfirmed'
+        work.mkdir()
+        worker.save_state(str(work / 'manifest.json'), {'sessions': [session]})
+        args = SimpleNamespace(work=str(work), state_dir=str(self.root), extract_workers=1,
+                               round=1, tracked=True)
+        with patch.object(worker, 'open_adapter'), \
+             patch.object(worker, 'open_client', return_value=client):
+            worker.extract(args, '')
+            progress = worker.commit(args)
+        expected_id = worker.archive_session_id(session)
+        self.assertEqual(seen_session_ids, [expected_id, expected_id])
+        self.assertNotEqual(expected_id, 'native-dsh-1')
+        self.assertEqual(progress['pending'], 0)
+        saved = worker.load_state(str(self.root / 'state.json'))['sessions']['native-dsh-1']
+        self.assertEqual(saved, {'signature': [10, 20], 'turns_done': 2, 'unconfirmed_turns': [1]})
+
 
 class LexicalTest(unittest.TestCase):
     def test_identifiers_stay_whole_and_only_matching_cards_rank(self):
@@ -407,37 +431,6 @@ class LexicalTest(unittest.TestCase):
         cards = [{'id': 'a', 'task': 'xperf fails', 'text': 'error 0x80070057 on start', 'files': []},
                  {'id': 'b', 'task': 'unrelated', 'text': 'vue router', 'files': []}]
         self.assertEqual(worker.lexical_ranking('0x80070057', cards), ['a'])
-
-
-class TriageTest(unittest.TestCase):
-    """A malformed or partial model answer must never turn into a drop; drops need a known reason."""
-
-    def test_only_well_formed_drops_survive_parsing(self):
-        reply = '''说明文字
-[{"i": 1, "verdict": "drop", "reason": "process", "confidence": 0.9, "note": "过程"},
- {"i": 2, "verdict": "drop", "reason": "boring", "confidence": 0.9},
- {"i": 3, "verdict": "drop", "reason": "duplicate", "confidence": 0.8, "duplicate_of": 3},
- {"i": 4, "verdict": "drop", "reason": "duplicate", "confidence": 1.7, "duplicate_of": 1},
- {"i": 9, "verdict": "drop", "reason": "vague"}]'''
-        decided = worker.parse_triage(reply, 4)
-        self.assertEqual(decided[1]['verdict'], 'drop')
-        self.assertEqual(decided[2]['verdict'], 'keep')  # unknown reason
-        self.assertEqual(decided[3]['verdict'], 'keep')  # duplicate of itself
-        self.assertEqual((decided[4]['duplicate_of'], decided[4]['confidence']), (1, 1.0))
-        self.assertNotIn(9, decided)  # out of range
-        self.assertEqual(worker.parse_triage('not json', 3), {})
-
-    def test_user_words_from_evidence_reach_the_prompt(self):
-        card = {'kind': 'fact', 'category': 'fact', 'workspace_name': '', 'workspace': '', 'task': 't', 'text': 'body',
-                'evidence': [{'role': 'user', 'text': '审核编辑器做到面板里\n做一个新Tab'}, {'role': 'user', 'text': ''}]}
-        prompt = worker.triage_prompt([card, dict(card, evidence=[])])[1]['content']
-        self.assertEqual(prompt.count('来源：用户原话'), 1)
-        self.assertIn('「审核编辑器做到面板里 做一个新Tab」', prompt)
-
-    def test_fingerprint_follows_content(self):
-        card = {'id': 'x', 'kind': 'experience', 'task': 't', 'text': 'a'}
-        self.assertEqual(worker.card_fingerprint(card), worker.card_fingerprint(dict(card)))
-        self.assertNotEqual(worker.card_fingerprint(card), worker.card_fingerprint(dict(card, text='b')))
 
 
 class WorkspaceAliasTest(unittest.TestCase):
@@ -555,169 +548,6 @@ class RecallStatsTest(unittest.TestCase):
         worker.record_recall(self.state, ['a'], query='q')  # must not raise
         worker.record_adoption(self.state, ['a'])  # must not raise
         self.assertEqual(worker.load_recall(self.state), {})
-
-    def test_triage_requires_the_problem_to_recur(self):
-        self.assertIn('还会再遇到', worker.TRIAGE_SYSTEM)
-        self.assertIn('不会再遇到', worker.TRIAGE_SYSTEM)
-        self.assertIn('那一次任务', worker.TRIAGE_SYSTEM)
-
-
-class ConsolidateTest(unittest.TestCase):
-    """Close cards group across experience/fact, groups stay bounded, and a malformed draft never becomes a merge."""
-
-    def card(self, i, kind='experience'):
-        return {'id': i, 'kind': kind}
-
-    def test_clusters_cross_kind_and_bounded(self):
-        import math
-        base = [1.0, 0.0, 0.0]
-        near = lambda a: [math.cos(a), math.sin(a), 0.0]
-        vectors = {'a': base, 'b': near(0.1), 'c': near(0.2), 'f': near(0.05), 'x': [0.0, 0.0, 1.0]}
-        cards = [self.card('a'), self.card('b'), self.card('c'), self.card('f', 'fact'), self.card('x')]
-        [group] = worker.cluster_cards(cards, vectors, threshold=0.95)
-        self.assertEqual(sorted(c['id'] for c in group['cards']), ['a', 'b', 'c', 'f'])
-        chain = {str(n): near(n * 0.01) for n in range(20)}
-        groups = worker.cluster_cards([self.card(str(n)) for n in range(20)], chain, threshold=0.99, limit=8)
-        self.assertTrue(all(2 <= len(g['cards']) <= 8 for g in groups))
-        self.assertEqual(len({c['id'] for g in groups for c in g['cards']}), sum(len(g['cards']) for g in groups))
-
-    def test_only_complete_drafts_parse(self):
-        self.assertIsNone(worker.parse_draft('nope'))
-        self.assertIsNone(worker.parse_draft('{"same": true, "text": ""}'))
-        self.assertIsNone(worker.parse_draft('{"same": "yes", "text": "x"}'))
-        draft = worker.parse_draft('结果：{"same": true, "task": "t", "text": "body", "category": "weird",'
-                                   ' "conflicts": [{"point": "端口", "variants": ["8050", "5173"]}, "bad"]}')
-        self.assertEqual((draft['text'], draft['category'], len(draft['conflicts'])), ('body', '', 1))
-        self.assertFalse(worker.parse_draft('{"same": false, "note": "不同问题"}')['same'])
-
-
-class ReviewQueueTest(unittest.TestCase):
-    """A decided item stays decided until its cards change; a changed card voids its pending item;
-    a conflict verdict reaches the model as an explicit rule."""
-
-    def setUp(self):
-        self.state = tempfile.mkdtemp()
-        self.cards = {i: {'id': i, 'kind': 'experience', 'task': 't' + i, 'text': 'x' + i, 'category': 'lesson',
-                          'workspace': '', 'workspace_name': '', 'evidence': []} for i in 'abc'}
-        worker.read_cards = lambda _: list(self.cards.values())
-
-    def plan(self):
-        return {'schema': worker.CONSOLIDATE_PLAN, 'items': [
-            {'cards': [{'id': i, 'fingerprint': worker.card_fingerprint(self.cards[i])} for i in 'ab'],
-             'draft': {'same': True, 'task': 'm', 'text': 'merged', 'category': '', 'dropped_info': '',
-                       'conflicts': [{'point': '端口', 'variants': ['8050', '5173']}]}}]}
-
-    def test_decisions_are_remembered_and_changes_void_items(self):
-        self.assertEqual(worker.enqueue(self.state, self.plan())['added'], 1)
-        [item] = worker.queue_list(self.state)['items']
-        self.assertEqual(item['type'], 'conflict')
-        queue = worker.load_queue(self.state)
-        queue['decisions'][item['key']] = {'fingerprints': sorted(c['fingerprint'] for c in item['cards'])}
-        queue['items'] = {}
-        worker.save_state(worker.queue_file(self.state), queue)
-        self.assertEqual(worker.enqueue(self.state, self.plan())['added'], 0)  # same versions: stays decided
-        old_plan = self.plan()
-        self.cards['a'] = dict(self.cards['a'], text='changed')
-        self.assertEqual(worker.enqueue(self.state, old_plan)['added'], 0)  # plan made on the old version
-        self.assertEqual(worker.enqueue(self.state, self.plan())['added'], 1)  # a changed card may resurface
-        worker.save_state(worker.queue_file(self.state), {'items': {item['key']: item}, 'decisions': {}})
-        self.assertEqual(worker.queue_list(self.state)['items'], [])  # pending item on the old version is voided
-
-    def test_nightly_consolidation_drafts_only_clusters_with_unseen_cards(self):
-        import argparse
-        worker.card_vectors = lambda _: {'a': [1.0, 0.0], 'b': [0.99, 0.01], 'c': [0.0, 1.0], 'd': [0.01, 0.99]}
-        self.cards['d'] = dict(self.cards['c'], id='d', task='td', text='xd')
-        drafted = []
-
-        class Adapter:
-            def close(self): pass
-            def chat(self, request):
-                drafted.append(request['messages'][1]['content'])
-                return {'choices': [{'message': {'content': '{"same": false, "note": "n"}'}}]}
-        args = lambda: argparse.Namespace(state_dir=self.state, plan=os.path.join(self.state, 'p.json'), scope='new',
-                                          limit=0, threshold=0.9, llm_model='m')
-        with patch.object(worker, 'open_adapter', return_value=Adapter()):
-            self.assertTrue(worker.consolidate(args(), '')['groups'] == 0 and drafted == [])  # first run: baseline only
-            self.cards['c'] = dict(self.cards['c'], text='new version')
-            self.assertEqual(worker.consolidate(args(), '')['groups'], 1)
-            self.assertIn('new version', drafted[0])  # only the cluster holding the changed card
-            self.assertEqual(worker.consolidate(args(), '')['groups'], 0)  # seen now
-
-    def test_verdicts_become_rules(self):
-        worker.enqueue(self.state, self.plan())
-        [item] = worker.queue_list(self.state)['items']
-        prompt = worker.resolution_prompt(item, [1])[1]['content']
-        self.assertIn('「5173」', prompt)
-        self.assertIn('删去这一点', worker.resolution_prompt(item, [-1])[1]['content'])
-
-    def test_conflict_drop_deletes_every_card_in_the_group(self):
-        import argparse
-        worker.enqueue(self.state, self.plan())
-        [item] = worker.queue_list(self.state)['items']
-        deleted = []
-        orig_open = worker.open_client
-        class FakeClient:
-            def delete(self, cid, kind=None, variant=None):
-                deleted.append(cid)
-                return {'success': True}
-            def close(self): pass
-        worker.open_client = lambda *_: FakeClient()
-        try:
-            res = worker.queue_decide(argparse.Namespace(state_dir=self.state), '', {'key': item['key'], 'decision': 'drop'})
-            self.assertEqual((res['deleted'], sorted(deleted)), (2, ['a', 'b']))
-            self.assertEqual(worker.queue_list(self.state)['items'], [])
-        finally:
-            worker.open_client = orig_open
-
-    def test_curate_applies_or_queues_drops_and_clean_merges_as_configured(self):
-        applied_plans = []
-        orig_triage, orig_consolidate = worker.triage, worker.consolidate
-        orig_apply, orig_apply_cons = worker.apply_plan, worker.apply_consolidation
-        try:
-            def fake_triage(args, _):
-                os.makedirs(os.path.dirname(args.plan), exist_ok=True)
-                plan = {'schema': worker.TRIAGE_PLAN, 'items': [
-                    {'id': 'a', 'fingerprint': worker.card_fingerprint(self.cards['a']), 'verdict': 'drop',
-                     'reason': 'process', 'confidence': 0.99, 'note': 'fixture', 'apply': True}]}
-                worker.save_state(args.plan, plan)
-                return {'triaged': 1, 'drop': 1}
-            def fake_consolidate(args, _):
-                os.makedirs(os.path.dirname(args.plan), exist_ok=True)
-                plan = {'schema': worker.CONSOLIDATE_PLAN, 'items': [
-                    {'group': 1, 'apply': True, 'cards': [{'id': 'b', 'fingerprint': worker.card_fingerprint(self.cards['b'])}],
-                     'draft': {'same': True, 'task': 'm1', 'text': 'clean', 'conflicts': []}},
-                    {'group': 2, 'apply': False, 'cards': [{'id': 'c', 'fingerprint': worker.card_fingerprint(self.cards['c'])}],
-                     'draft': {'same': True, 'task': 'm2', 'text': 'conf', 'conflicts': [{'point': 'p', 'variants': ['1', '2']}]}}]}
-                worker.save_state(args.plan, plan)
-                return {'groups': 2, 'ready': 1, 'conflict': 1}
-            worker.triage = fake_triage
-            worker.consolidate = fake_consolidate
-            worker.apply_plan = lambda a, wait=False: (applied_plans.append(a.plan), {'applied': 1, 'skipped': 0, 'errors': []})[1]
-            worker.apply_consolidation = lambda a, p, wait=False: {'applied': 1, 'skipped': 0, 'errors': [], 'failed_groups': []}
-            res = worker.curate(argparse.Namespace(state_dir=self.state), '')
-            self.assertEqual(len(applied_plans), 1)
-            self.assertEqual((res['triage']['deleted'], res['triage']['queued']), (1, 0))
-            self.assertEqual((res['consolidate']['merged'], res['consolidate']['queued']), (1, 1))
-            self.assertEqual(res['queue'], {'conflict': 1, 'merge': 0, 'drop': 0})
-
-            worker.save_state(os.path.join(self.state, 'settings.json'), {
-                'auto_apply_triage': False, 'auto_apply_merge': False, 'cluster_threshold': 0.91,
-            })
-            with patch.object(worker, 'consolidate', wraps=fake_consolidate) as consolidate, \
-                    patch.object(worker, 'apply_consolidation') as apply_consolidation:
-                res = worker.curate(memory_args(self.state), '')
-                self.assertEqual(consolidate.call_args.args[0].threshold, 0.91)
-                apply_consolidation.assert_not_called()
-            self.assertEqual(res['errors'], [])
-            self.assertEqual(len(applied_plans), 1)
-            self.assertEqual((res['triage']['deleted'], res['triage']['queued']), (0, 1))
-            self.assertEqual((res['consolidate']['merged'], res['consolidate']['queued']), (0, 2))
-            self.assertEqual(res['queue'], {'conflict': 1, 'merge': 1, 'drop': 1})
-            self.assertEqual(worker.load_json(worker.triage_state_file(self.state))['reviewed']['a'],
-                             worker.card_fingerprint(self.cards['a']))
-        finally:
-            worker.triage, worker.consolidate = orig_triage, orig_consolidate
-            worker.apply_plan, worker.apply_consolidation = orig_apply, orig_apply_cons
 
 
 if __name__ == '__main__':

@@ -20,21 +20,7 @@ def load_worker():
     return worker
 
 
-def list_review_queue(worker, state_dir):
-    # A concurrent decision can be saving this same queue. Filter stale suggestions in memory.
-    queue = worker.load_queue(state_dir)['items']
-    current = {card['id']: card for card in worker.read_cards(state_dir)}
-    order = {'conflict': 0, 'merge': 1, 'drop': 2}
-    items = sorted((item for item in queue.values() if worker.fresh(item, current)),
-                   key=lambda item: (order[item['type']], item['created_at']))
-    return {'items': items, 'counts': {kind: sum(item['type'] == kind for item in items) for kind in order},
-            'removed_stale': len(queue) - len(items)}
-
-
 def handle_cards(worker, chromadb, args, dsh_home, request):
-    if request.get('action') == 'queue_list':
-        return list_review_queue(worker, args.state_dir)
-
     # HyMemoryClient.close() drops its Chroma references without closing Chroma's cached system.
     # Release each persistent client so the next request opens the current on-disk vector index.
     open_chroma = chromadb.PersistentClient

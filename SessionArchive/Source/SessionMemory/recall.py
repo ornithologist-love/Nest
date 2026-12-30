@@ -191,7 +191,12 @@ def receipt_status(root, session, scene=None, hit_ids=None):
     if not rows:
         return None
     request_id, status, payload = rows[0]
-    raw = json.loads(payload)
+    try:
+        raw = json.loads(payload) if payload else {}
+    except ValueError:
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
     info = receipt_summary(raw, status)
     memories = set(info.pop('ids'))
     if hit_ids is not None and info['status'] == 'stored':
@@ -201,8 +206,6 @@ def receipt_status(root, session, scene=None, hit_ids=None):
 
 
 def main(root, request):
-    if request.get('operation') == 'receipt':
-        return {'receipt': receipt_status(root, request['receipt_session'])}
     scene = request['scene']
     if scene not in ('coding', 'working', 'chat'):
         raise ValueError('Unsupported HY scene')

@@ -99,12 +99,14 @@ class HYRecall(unittest.TestCase):
                            ('unknown','failed',{'success':False,'l1_rollback':{'retry_safe':False}})]
                 db.executemany("INSERT INTO write_outcomes VALUES (?, ?, ?, ?, 'stable','add','1')",
                                [(name,status,json.dumps(result),name) for name,status,result in fixture])
+                db.execute("INSERT INTO write_outcomes VALUES ('in_flight', 'running', NULL, 'in_flight', 'stable', 'add', '1')")
             self.assertEqual(receipt_status(root,'stored','working',set())['status'], 'stored_not_recalled')
             self.assertEqual(receipt_status(root,'stored','working',{'fact'})['status'], 'recalled')
             self.assertEqual(receipt_status(root,'stored','coding',set())['status'], 'different_scene')
             self.assertEqual(receipt_status(root,'empty')['status'], 'no_new_memory')
             self.assertEqual(receipt_status(root,'failed')['status'], 'retry_pending')
             self.assertEqual(receipt_status(root,'unknown')['status'], 'unconfirmed')
+            self.assertEqual(receipt_status(root,'in_flight')['status'], 'unconfirmed')
             self.assertIsNone(receipt_status(root,'absent'))
 
     def test_applied_edits_use_hy_and_never_cross_branch_source_or_file(self):

@@ -6,7 +6,6 @@ namespace Heron.Plugins.SessionArchive;
 
 internal sealed partial class ArchiveLibrary
 {
-    private string QueueFile => Path.Combine(_memory, "review-queue.json");
     private static JsonObject OptionalObject(string file)
     {
         try { return File.Exists(file) ? Json(file) : []; }
@@ -69,7 +68,7 @@ internal sealed partial class ArchiveLibrary
             }
             var displayed = Text(extra, "workspace_name") is { Length: > 0 } name ? name : Get(4);
             yield return new(id, Clean(title.Length > 0 ? title : body), category, Clean(displayed), Date(Get(5)),
-                Body: notes == null ? "" : Clean(notes.ToString()), Version: summaryOnly ? null : CardVersion(id, Get(1), title, body),
+                Body: notes == null ? "" : Clean(notes.ToString()),
                 Evidence: origin ?? (Digest(Get(6)) ? Get(6) : null),
                 Memory: new(root, count, Date(Text(recall, "last_at")), Clean(body), Get(1), Clean(Get(7)), Clean(Get(8))));
         }
@@ -83,76 +82,5 @@ internal sealed partial class ArchiveLibrary
             '\b' => "\\b", '\f' => "\\f", < ' ' => $"\\u{(int)c:x4}", _ => c.ToString()
         });
         return b.Append('"').ToString();
-    }
-
-    // The existing review queue hashes JSON with a space after each comma and literal Unicode.
-    internal static string CardVersion(params string[] fields)
-    {
-        return Hash("[" + string.Join(", ", fields.Select(Quote)) + "]")[..16];
-    }
-
-    private JsonObject Queue()
-    {
-        var queue = Json(QueueFile);
-        if (Text(queue,"schema") != "session-memory/review-queue-v1" || queue["items"] is not JsonObject ||
-            queue["decisions"] is not JsonObject) throw new InvalidDataException("审核队列格式不匹配。");
-        return queue;
-    }
-
-    private Snapshot Reviews(CancellationToken token)
-    {
-        if (!File.Exists(QueueFile)) return new([], 0);
-        var items = Queue()["items"]!.AsObject();
-        var current = Cards(token).ToDictionary(c => c.Key);
-        var entries = new List<Entry>();
-        int stale = 0;
-        foreach (var (key, row) in items)
-        {
-            token.ThrowIfCancellationRequested();
-            if (row?["cards"] is not JsonArray { Count: > 0 } cards ||
-                cards.Any(c => current.GetValueOrDefault(Text(c,"id"))?.Version != Text(c,"fingerprint")))
-            { stale++; continue; }
-            var kind = Text(row,"type") switch { "drop" => "删除建议", "merge" => "合并建议", "conflict" => "冲突", _ => null };
-            if (kind is null) { stale++; continue; }
-            var first = current[Text(cards[0],"id")];
-            var body = new StringBuilder();
-            foreach (var value in new[] { Text(row,"reason"), Text(row,"note"), Text(row["draft"],"task"),
-                Text(row["draft"],"text"), Text(row["draft"],"solution"), Text(row["draft"],"conflicts") })
-                if (!string.IsNullOrEmpty(value) && value != "[]") body.AppendLine(value).AppendLine();
-            foreach (var card in cards) body.AppendLine(Text(card,"task")).AppendLine(Text(card,"text")).AppendLine();
-            entries.Add(new(key, first.Title, kind, first.Workspace, Date(Text(row,"created_at")), Body: Clean(body.ToString()),
-                Version: Hash(row.ToJsonString()), Decision: kind == "删除建议" ? "keep" : "skip"));
-        }
-        return new(entries.OrderByDescending(e => e.Time).ToList(), stale);
-    }
-
-    // Only decisions which do not mutate the vector store are safe alongside the legacy writer.
-    public void Decide(Entry entry, CancellationToken token)
-    {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-        using var gate = File.Open(Path.Combine(_memory, "writing.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
-        gate.Lock(0, 1);
-        var queue = Queue();
-        var items = queue["items"]!.AsObject();
-        var row = items[entry.Key];
-        if (row == null || entry.Version != Hash(row.ToJsonString()) || row["cards"] is not JsonArray { Count: > 0 } cards ||
-            entry.Decision != (Text(row,"type") == "drop" ? "keep" : "skip"))
-            throw new InvalidOperationException("建议已更新，请刷新。");
-        var current = Cards(token).ToDictionary(c => c.Key);
-        if (cards.Any(c => current.GetValueOrDefault(Text(c,"id"))?.Version != Text(c,"fingerprint")))
-            throw new InvalidOperationException("闪卡已更新，请刷新。");
-        queue["decisions"]![entry.Key] = new JsonObject {
-            ["at"] = DateTimeOffset.UtcNow, ["decision"] = entry.Decision, ["choices"] = null,
-            ["fingerprints"] = new JsonArray(cards.Select(c => Text(c,"fingerprint")).Order(StringComparer.Ordinal)
-                .Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()) };
-        items.Remove(entry.Key);
-        var tmp = QueueFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(tmp, queue.ToJsonString());
-            token.ThrowIfCancellationRequested();
-            File.Move(tmp, QueueFile, true);
-        }
-        finally { File.Delete(tmp); }
     }
 }

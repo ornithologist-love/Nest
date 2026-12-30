@@ -405,7 +405,7 @@ internal sealed class ArchivePage : UserControl
         _typing.Tick += (_, _) => { _typing.Stop(); if (!_loading) Filter(); };
         _copy.Click += async (_, _) => await CopyAsync();
         _export.Click += async (_, _) => await SaveAsync();
-        _action.Click += async (_, _) => await ActAsync();
+        _action.Click += (_, _) => OpenEvidence();
         _back.Click += (_, _) => { _showDetail = false; _list.SelectedIndex = -1; LayoutPanels(); };
         SizeChanged += (_, _) => LayoutPanels();
         AttachedToVisualTree += (_, _) => { if (_split.IsVisible) Load(); };
@@ -646,7 +646,7 @@ internal sealed class ArchivePage : UserControl
         _emptyList.Text = query.Length > 0 ? "没有匹配的记录" : _section switch
         {
             Section.Cards when MemoryScene == "chat" => "输入问题，查询个人偏好和对话事实",
-            Section.Cards => "暂无记忆", Section.Reviews => "暂无待审核项目", _ => "暂无会话记录"
+            Section.Cards => "暂无记忆", _ => "暂无会话记录"
         };
         _emptyList.IsVisible = rows.Count == 0;
         _list.ItemsSource = rows;
@@ -742,8 +742,8 @@ internal sealed class ArchivePage : UserControl
             _attach.IsVisible = _pickerMode && messages.Count > 0;
             _copy.IsVisible = !_pickerMode && (_export.IsVisible || item.Memory?.Summary.Length > 0);
             _copy.Text = item.Memory == null ? "复制 Markdown" : "复制摘要";
-            _action.IsVisible = !_pickerMode && (item.Decision != null || !string.IsNullOrEmpty(item.Evidence));
-            _action.Text = item.Decision switch { "keep" => "保留闪卡", "skip" => "跳过合并", _ => "查看来源" };
+            _action.IsVisible = !_pickerMode && !string.IsNullOrEmpty(item.Evidence);
+            _action.Text = "查看来源";
             Status(messages.Count == 0 ? "暂无正文" : "");
             if (session && !_pickerMode && item.File != null)
             {
@@ -771,19 +771,10 @@ internal sealed class ArchivePage : UserControl
         catch (Exception ex) { if (!token.IsCancellationRequested) Status(Error(ex)); }
     }
 
-    private async Task ActAsync()
+    private void OpenEvidence()
     {
-        if (_list.SelectedItem is not Entry item || _load == null) return;
-        if (item.Decision == null) { SelectSection(Section.Sessions, item.Evidence); return; }
-        var token = _load.Token;
-        _action.IsEnabled = false;
-        try
-        {
-            await Task.Run(() => _library.Decide(item, token), token);
-            if (!token.IsCancellationRequested) { _showDetail = false; Load(); }
-        }
-        catch (Exception ex) { if (!token.IsCancellationRequested) Status(Error(ex)); }
-        finally { _action.IsEnabled = true; }
+        if (_list.SelectedItem is not Entry item || string.IsNullOrEmpty(item.Evidence)) return;
+        SelectSection(Section.Sessions, item.Evidence);
     }
 
     private async Task CopyAsync()

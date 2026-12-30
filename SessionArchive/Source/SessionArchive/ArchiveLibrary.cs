@@ -6,9 +6,9 @@ using System.Text.RegularExpressions;
 
 namespace Heron.Plugins.SessionArchive;
 
-internal enum Section { Sessions, Cards, Reviews }
+internal enum Section { Sessions, Cards }
 internal sealed record Entry(string Key, string Title, string Source, string Workspace, DateTimeOffset Time,
-    string? File = null, string Body = "", string? Decision = null, string? Version = null, string? Evidence = null,
+    string? File = null, string Body = "", string? Evidence = null,
     bool Automation = false, long SourceTicks = 0, long SourceLength = 0, CardInfo? Memory = null, string? SourceId = null,
     string? Evolution = null, string? Edits = null)
 {
@@ -61,7 +61,6 @@ internal sealed partial class ArchiveLibrary
     public Snapshot Read(Section section, CancellationToken token, string scene = "coding")
     {
         if (section == Section.Cards) return new(scene == "chat" ? [] : Cards(token, scene: scene).OrderByDescending(c => c.Time).ToList(), 0);
-        if (section == Section.Reviews) return Reviews(token);
         var entries = new Dictionary<string, Entry>();
         var chatKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var skipped = 0;

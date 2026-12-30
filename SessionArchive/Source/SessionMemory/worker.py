@@ -19,25 +19,12 @@ summary line on stdout; progress goes to stderr.
 update / delete / merge_draft / merge). Listing and search read the store read-only; every change goes through
 hy-memory so vectors follow the text, holds the same lock as extract, and first appends the card's
 previous content to card-edits.jsonl.
-
-`triage` asks the model whether each card is worth keeping and writes a plan (JSON plus a readable Markdown
-report) without touching the store. `apply --plan` executes a reviewed plan: only items still marked to apply,
-and only on cards whose content is unchanged since they were judged. Judged cards are remembered in
-triage-state.json so the default `--scope new` only looks at cards added or changed since.
-
-`consolidate` groups same-kind cards whose stored vectors are close, asks the model for one merged draft per
-group, and writes a plan the same way. Groups with conflicting statements are not preselected. `apply` on a
-consolidation plan replaces each approved group by its draft; the merged card keeps every source.
-
-`enqueue --plan` turns a plan into review items for the panel's 审核 tab (`cards` actions queue_list and
-queue_decide). A conflict is settled by picking one statement or rejecting all of them, never by free text.
 """
-import argparse, asyncio, hashlib, json, ntpath, os, posixpath, re, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, uuid
+import argparse, asyncio, hashlib, json, ntpath, os, posixpath, re, subprocess, sys, tempfile, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote
 
 TOOL_RESULT_LIMIT = 2000  # Tool output is cut so one turn stays a reasonable extraction prompt.
 STATE_SCHEMA = 'session-memory/state-v1'
@@ -171,11 +158,6 @@ def eligible(header, ksf_home):
     return header.get('delegationDepth', 0) == 0 and not automation_path(header.get('cwd'), ksf_home)
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 class MafAdapter:
     """HY expects an OpenAI URL. Only the fixed memory model and plain chat input cross this boundary."""
 
@@ -292,9 +274,6 @@ def add_memory_arguments(parser):
     parser.add_argument('--llm-model')
     parser.add_argument('--llm-reasoning-effort')
     parser.add_argument('--extract-workers', type=int, choices=range(1, 9))
-    parser.add_argument('--threshold', type=float, help='consolidate: cosine similarity that links two cards')
-    parser.add_argument('--auto-apply-triage', action=argparse.BooleanOptionalAction)
-    parser.add_argument('--auto-apply-merge', action=argparse.BooleanOptionalAction)
 
 
 def resolve_memory_settings(args):
@@ -317,11 +296,10 @@ def resolve_memory_settings(args):
 
     defaults = {'embedder_url': '', 'embedder_model': 'qwen3-embedding-4b', 'embedding_dims': 2560,
                 'llm_provider': 'codebuddy', 'llm_model': 'deepseek-v4.1-flash', 'llm_reasoning_effort': '',
-                'backfill_days': 0, 'extract_workers': 3, 'threshold': CLUSTER_THRESHOLD, 'auto_apply_triage': True, 'auto_apply_merge': True}
+                'backfill_days': 0, 'extract_workers': 3}
     for field, default in defaults.items():
         if args.settings_sha256 or getattr(args, field) is None:
-            setting = 'cluster_threshold' if field == 'threshold' else field
-            setattr(args, field, settings.get(setting, legacy.get(setting, default)))
+            setattr(args, field, settings.get(field, legacy.get(field, default)))
     if args.settings_sha256 or args.embedder_key_file is None:
         args.embedder_key_file = str(root / (settings.get('embedder_key_file') or legacy.get('embedder_key_file') or 'embedder.key'))
     if args.settings_sha256:
@@ -338,7 +316,6 @@ def resolve_memory_settings(args):
         import math
         if type(args.backfill_days) not in (float, int) or not math.isfinite(args.backfill_days) or args.backfill_days < 0:
             raise ValueError('首次回补天数不能为负数。')
-    args.extract_prompt = settings.get('extract_prompt', '')
     args.native_scene_routing = settings.get('native_scene_routing', False) is True
     args.capture_edit_history = settings.get('capture_edit_history') is True
     return args
@@ -397,10 +374,14 @@ def freeze(args, ksf_home, sessions_root, *, realtime=False):
                 state['sessions'][name] = {'turns_done': done}
             else:
                 done = (entry or {}).get('turns_done') or 0
-            todo = [t for t in turns if t['turn'] > done and not t.get('inherited') and any(m['role'] == 'user' for m in t['messages'])]
+            unconfirmed = set((entry or {}).get('unconfirmed_turns') or [])
+            todo = [t for t in turns if t['turn'] > done and t['turn'] not in unconfirmed and not t.get('inherited') and any(m['role'] == 'user' for m in t['messages'])]
             todo = skip_idle(todo, manifest, 'ksfai')
             if not todo:
-                state['sessions'][name] = {'signature': signature, 'turns_done': max(last, done)}
+                updated = {'signature': signature, 'turns_done': max(last, done)}
+                if unconfirmed:
+                    updated['unconfirmed_turns'] = sorted(unconfirmed)
+                state['sessions'][name] = updated
                 continue
             # The frozen copy is what every round writes from, so later edits to the session wait for the next run.
             manifest['sessions'].append({'id': name, 'title': title, 'cwd': header.get('cwd'), 'signature': signature,
@@ -574,7 +555,8 @@ def freeze_archive(state, manifest, archive_root, ksf_home, backfill_days):
             done = last  # Baseline: history before enabling the source is not extracted.
         else:
             done = max([t['turn'] for t in turns if t['ended_at'] < cutoff_ms], default=0)
-        todo = [t for t in turns if t['turn'] > done and any(m['role'] == 'user' for m in t['messages'])
+        unconfirmed = set((known or {}).get('unconfirmed_turns') or [])
+        todo = [t for t in turns if t['turn'] > done and t['turn'] not in unconfirmed and any(m['role'] == 'user' for m in t['messages'])
                 and any(m['role'] == 'assistant' for m in t['messages'])]
         # The archive marks an unfinished tail; that turn waits for the next archive version.
         if session.get('partial_tail') and todo and todo[-1]['turn'] == last:
@@ -584,8 +566,11 @@ def freeze_archive(state, manifest, archive_root, ksf_home, backfill_days):
         todo = skip_idle(todo, manifest, entry['provider'])
         todo = skip_copied(todo, archive_state, archive_id, manifest, entry['provider'])
         if not todo:
-            tracked[archive_id] = {'fingerprint': fingerprint,
-                                   'turns_done': max(done, handled or 0) if session.get('partial_tail') else max(done, last)}
+            updated = {'fingerprint': fingerprint,
+                       'turns_done': max(done, handled or 0) if session.get('partial_tail') else max(done, last)}
+            if unconfirmed:
+                updated['unconfirmed_turns'] = sorted(unconfirmed)
+            tracked[archive_id] = updated
             continue
         if known is None and (first_run or maf):
             tracked[archive_id] = {'turns_done': done}
@@ -659,17 +644,24 @@ def open_client(args, llm_url, llm_key='loopback'):
     return HyMemoryClient(mode='pro')
 
 
+def archive_session_id(session):
+    """Canonical session_id matching index.json, write_outcomes receipts, and chat recall."""
+    if session.get('archive'):
+        return session['id']
+    home = os.environ.get('DSH_HOME') or os.path.join(
+        os.environ.get('KSF_STATE_DIR') or os.path.join(os.path.expanduser('~'), '.ksf'), 'dsh')
+    return hashlib.sha256(json.dumps(['heron-ai', os.path.abspath(home), session['id']],
+                                     separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
 def card_provenance(session, turn):
     """Evidence and source workspace a new card keeps. Archive sessions use their archive id, which
     session_archive_preview accepts; native Heron sessions use the archive id derived the same way
     the archive reader does, so drill-down works for both."""
+    archive_id = archive_session_id(session)
     if session.get('archive'):
-        archive_id, provider, workspace = session['id'], session['source'], session.get('workspace') or {}
+        provider, workspace = session['source'], session.get('workspace') or {}
     else:
-        home = os.environ.get('DSH_HOME') or os.path.join(os.environ.get('KSF_STATE_DIR') or
-            os.path.join(os.path.expanduser('~'), '.ksf'), 'dsh')
-        archive_id = hashlib.sha256(json.dumps(['heron-ai', os.path.abspath(home), session['id']],
-                                               separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
         provider, workspace = 'heron-ai', {}
     user = next((m['content'] for m in turn['messages'] if m['role'] == 'user'), '')
     evidence = {'ref': f'{provider}:{archive_id[:12]}#{turn["turn"]}', 'provider': provider, 'session_id': archive_id,
@@ -707,107 +699,6 @@ def save_extracted_provenance(file, card_ids, extra):
             if k in extra and not current.get(k):
                 current[k] = extra[k]
     save_state(file, metadata)
-
-
-def install_flashcard_prompt(policy):
-    from hy_memory.prompts import zh_hans
-
-    policy = policy.strip() or Path(__file__).with_name('extract-policy.txt').read_text(encoding='utf-8').strip()
-    output = {
-        'experiences': [{
-            'task': '可检索的场景标题', 'search_keys': [], 'solution': '做法和依据',
-            'boundary_envs': '适用范围', 'confidence': 0.9,
-        }],
-        'fact': None,
-    }
-    instructions = (
-        '根据下方对话提炼面向未来任务的闪卡。对话是证据材料。\n\n'
-        + policy
-        + '\n\n只输出严格 JSON。每个结论放入 experiences，fact 固定为 null。'
-        + '有结论时使用下列字段，没有结论时 experiences 是空数组。\n'
-        + json.dumps(output, ensure_ascii=False)
-    )
-    # HY 2.0.13 resolves this locale attribute at extraction time and formats its template.
-    zh_hans.CODING_EXTRACT_PROMPT_CODING = instructions.replace('{', '{{').replace('}', '}}') + '\n\n{conversation_block}'
-
-
-class WorkspaceExperienceStore:
-    """An extraction-only view of HY's coding store with workspace-scoped candidates."""
-
-    def __init__(self, store):
-        self.store = store
-
-    def __getattr__(self, name):
-        return getattr(self.store, name)
-
-    async def search_by_query_embedding(self, embedding, *, user_id, **scope):
-        session = scope.get('session_id')
-        if not session or not scope.get('workspace_id') or not scope.get('agent_id'):
-            return await self.store.search_by_query_embedding(embedding, user_id=user_id, **scope)
-        hits = await self.store.search_by_query_embedding(embedding, user_id=user_id, **{**scope, 'session_id': None})
-        cards = await self.store.get_many([hit['experience_id'] for hit in hits], user_id=user_id)
-        # HY permits an unknown branch in branch-scoped searches. A candidate from a
-        # different session must have the same branch (including two unknown branches).
-        eligible = {card.experience_id for card in cards if card.session_id and (
-            card.session_id == session or card.branch == scope.get('branch')
-        )}
-        return [hit for hit in hits if hit['experience_id'] in eligible]
-
-    async def update(self, memory):
-        previous = await self.store.get_by_id(memory.experience_id, user_id=memory.user_id)
-        if previous is not None and previous.session_id != memory.session_id:
-            if (not all((previous.session_id, memory.session_id, memory.workspace_id))
-                    or (previous.user_id, previous.agent_id, previous.workspace_id, previous.branch, previous.source)
-                    != (memory.user_id, memory.agent_id, memory.workspace_id, memory.branch, memory.source)):
-                raise ValueError('workspace_experience_update_scope_mismatch')
-            # Keep the original write scope for HY's update guard. The worker
-            # appends the new session provenance to this same experience ID.
-            memory.session_id = previous.session_id
-            memory.search_keys = list(dict.fromkeys(previous.search_keys + memory.search_keys))
-            memory.files = list(dict.fromkeys(previous.files + memory.files))
-        await self.store.update(memory)
-
-
-def install_workspace_recall(client):
-    get_writer = client._get_coding_writer
-
-    async def get_worker_writer(variant='working'):
-        writer = await get_writer(variant)
-        reconciler = writer.reconciler
-        if variant != 'coding' or isinstance(reconciler.store, WorkspaceExperienceStore):
-            return writer
-
-        reconciler.store = WorkspaceExperienceStore(reconciler.store)
-        plan_experiences = reconciler.plan
-
-        async def plan(drafts, **options):
-            result = await plan_experiences(drafts, **options)
-            allowed, blocked = [], {}
-            for op in result.ops:
-                index = op.draft_idx
-                if op.action in ('UPDATE', 'DELETE') and index is not None and 0 <= index < len(result.drafts):
-                    draft = result.drafts[index]
-                    target = next((candidate for candidate in result.candidates_per_draft[index]
-                                   if candidate.experience_id == op.target_experience_id), None)
-                    if target is not None:
-                        newer = target.memory_at is not None and (
-                            draft.memory_at is None or target.memory_at.timestamp() > draft.memory_at.timestamp())
-                        cross_delete = op.action == 'DELETE' and target.session_id != draft.session_id
-                        if newer or cross_delete:
-                            op.action = 'SKIP'
-                            op.reason = ('the stored card has newer evidence' if newer
-                                         else 'workspace recall does not delete cards from another session')
-                            blocked.setdefault(index, op)
-                            continue
-                allowed.append(op)
-            handled = {op.draft_idx for op in allowed if op.action in ('ADD', 'UPDATE', 'SKIP')}
-            result.ops = allowed + [op for index, op in blocked.items() if index not in handled]
-            return result
-
-        reconciler.plan = plan
-        return writer
-
-    client._get_coding_writer = get_worker_writer
 
 
 def branch_name(value):
@@ -920,7 +811,7 @@ def native_edit_history(user, workspace, branch, source, fact, query):
 def add_turn(client, session, turn, user, tracked, workspace_id=None, *, scene='coding'):
     source = session.get('source') or 'ksfai'
     workspace = workspace_id if workspace_id is not None else session.get('cwd')
-    options = {'scene': scene, 'user_id': user, 'session_id': session['id'],
+    options = {'scene': scene, 'user_id': user, 'session_id': archive_session_id(session),
                'workspace_id': workspace, 'source': source, 'branch': branch_name(turn.get('branch')),
                'meta': {'archive_workspace': workspace} if workspace else None,
                'memory_at': datetime.fromtimestamp(turn['ended_at'] / 1000, timezone.utc)}
@@ -982,20 +873,21 @@ def extract(args, dsh_home, *, locked=False):
                     if reused:
                         outcome['reused'] = True
                 else:
-                    outcome = {'status': 'failed', 'code': receipt['code'] or 'failed'}
+                    outcome = {'status': 'unconfirmed' if receipt['status'] == 'unconfirmed' else 'failed',
+                               'code': receipt['code'] or 'failed'}
                 if result.get('request_id'):
                     outcome['receipt'] = {k: v for k, v in receipt.items() if k != 'ids'}
                     outcome['receipt']['request_id'] = result['request_id']
             except Exception as e:
                 outcome = {'status': 'failed', 'code': type(e).__name__}
             status = outcome['status']
-            if status == 'failed':
-                log(f'turn {t["turn"]} failed: {outcome["code"]}')
+            if status in ('failed', 'unconfirmed'):
+                log(f'turn {t["turn"]} {status}: {outcome["code"]}')
             with state_lock:
                 entry = results['turns'].setdefault(key, {'attempts': 0})
                 reused = outcome.get('reused', False)
                 entry.update(outcome, round=args.round, attempts=entry['attempts'] + (0 if reused else 1))
-                summary['reused' if reused else status] += 1
+                summary['reused' if reused else ('failed' if status == 'unconfirmed' else status)] += 1
                 results_pending = True
                 try:
                     save_state(results_file, results)
@@ -1009,7 +901,7 @@ def extract(args, dsh_home, *, locked=False):
     with (nullcontext() if locked else StoreLock(args.state_dir, wait=True)):
         results = load_json(results_file, {'turns': {}})
         todo = [(s, t) for s in manifest['sessions'] for t in s['turns']
-                if results['turns'].get(f'{s["id"]}#{t["turn"]}', {}).get('status') != 'written']
+                if results['turns'].get(f'{s["id"]}#{t["turn"]}', {}).get('status') not in ('written', 'unconfirmed')]
         summary = {'round': args.round, 'attempted': len(todo), 'written': 0, 'failed': 0}
         if tracked:
             summary['reused'] = 0
@@ -1492,10 +1384,6 @@ def cards(args, dsh_home):
         return {'adopted': len(request.get('ids') or [])}
     if action == 'search':
         return search_cards(args, request)
-    if action == 'queue_list':
-        return queue_list(args.state_dir)
-    if action == 'queue_decide':
-        return queue_decide(args, dsh_home, request)
     ids = request.get('ids') or ([request['id']] if request.get('id') else [])
     if action != 'create' and (not ids or len(ids) != len(set(ids)) or len(ids) > CARD_PAGE):
         raise RuntimeError('请选择 1～50 张不重复的记忆卡。')
@@ -1575,714 +1463,6 @@ def cards(args, dsh_home):
             client.close()
 
 
-# ---- triage -------------------------------------------------------------------------------------
-# Triage only decides keep or drop for each card; rewriting belongs to consolidation. It writes a plan
-# file and changes nothing. `apply` executes the drops that are still marked to apply, after review.
-
-TRIAGE_PLAN = 'session-memory/triage-plan-v1'
-TRIAGE_BATCH = 25
-TRIAGE_TEXT = 1200
-TRIAGE_SOURCE = 200  # characters of the user's own words shown per evidence item
-TRIAGE_REASONS = ('process', 'transient', 'vague', 'sensitive', 'duplicate')
-TRIAGE_SYSTEM = '''你在给编程助手的长期记忆库做严格清洗：对每张记忆卡判断保留（keep）还是丢弃（drop）。只判断去留，不改写内容。
-
-唯一准入门槛：以后开一个新任务时，这张卡描述的情况**还会再遇到**，并且它能直接帮你少踩一次坑、遵守一条长期约束/偏好、或复用一套做法。
-判断「会不会再遇到」看的是问题的性质，不是内容是否具体：
-- 会再遇到：工具/引擎/框架/环境/协议/平台的暗坑与根因；长期生效的规则、边界、红线；用户的长期偏好与工作约定；跨任务通用的排查套路与接口用法。
-- 不会再遇到：某一次需求、某一次 bug、某一次重构、某一个页面或组件的实现细节。哪怕写清了文件名、函数名、行号和步骤，只要它绑定的是「那一次任务」，就判 drop。
-
-判为 drop 的情形，reason 取其一：
-- process：一次性任务记录或过程流水账。包括：①某次开发/UI 改动/重构/修 bug 的实现记录（即使有具体路径和步骤）；②「会话日记」：形如「用户要求做 X」「本次会话完成了 Y」「当前在做 Z」「用户确认/同意了方案」；③只对那一个文件、那一个页面、那一次构建成立的细节。
-- transient：只描述某一时刻的状态（某次构建失败、当时的分支或进度、某次运行的数值），以后不再成立。
-- vague：空泛或常识，没有具体的路径、命令、配置、错误、结论或理由，换任何项目都一样。
-- sensitive：含有凭据、令牌、密码或个人隐私。
-- duplicate：与本批另一张卡讲同一件事且没有新增信息；保留信息更全的那张，被丢弃的那张在 duplicate_of 写对方编号。
-
-应当 keep 的情形（从严，必须同时满足「会再遇到」且「有可操作信息」）：
-- 跨任务复用的踩坑与根因（以后还会踩）
-- 长期生效的硬约束、规则、架构边界、构建/部署/发布红线
-- 用户明确的长期偏好与工作约定（模型选择、风格禁忌、工作流习惯等）
-- 可复用的外部接口/命令行/排查套路（非一次性业务代码修改）
-
-宁缺毋滥：拿不准、或觉得「虽然具体但以后大概率用不上」时，一律判 drop（reason 取 process 或 vague）。
-卡下若附有「来源：用户原话」，那是产生这张卡的对话里用户说的话，用来判断卡是否忠实、是否只是那次对话的流水账；它本身不是卡的内容。
-
-只输出一个 JSON 数组，每张卡一项，不要输出其他文字：
-[{"i": 编号, "verdict": "keep" 或 "drop", "reason": drop 时取上面五个值之一、keep 时为 "", "confidence": 0 到 1, "note": "一句中文理由", "duplicate_of": 仅 duplicate 时填对方编号}]'''
-
-
-def card_fingerprint(card):
-    """Identifies the exact card version a decision was made on; apply skips a card that changed since."""
-    body = json.dumps([card['id'], card['kind'], card['task'], card['text']], ensure_ascii=False)
-    return hashlib.sha256(body.encode()).hexdigest()[:16]
-
-
-def triage_prompt(batch):
-    def show(i, c):
-        text = c['text'] if len(c['text']) <= TRIAGE_TEXT else c['text'][:TRIAGE_TEXT] + '…（截断）'
-        said = [re.sub(r'\s+', ' ', e.get('text') or '').strip()[:TRIAGE_SOURCE]
-                for e in c.get('evidence') or [] if e.get('role') == 'user' and (e.get('text') or '').strip()]
-        source = ''.join(f'\n来源：用户原话「{s}」' for s in list(dict.fromkeys(said))[-2:])
-        return (f'【{i}】类型：{c["kind"]} / {c["category"]}　工作区：{c["workspace_name"] or c["workspace"] or "无"}\n'
-                f'主题：{c["task"] or "（无）"}\n正文：{text}{source}')
-    return [{'role': 'system', 'content': TRIAGE_SYSTEM},
-            {'role': 'user', 'content': '\n\n'.join(show(i + 1, c) for i, c in enumerate(batch))}]
-
-
-def parse_triage(reply, size):
-    """Validated decisions keyed by 1-based index; anything malformed or missing becomes keep, never drop."""
-    match = re.search(r'\[[\s\S]*\]', reply or '')
-    try:
-        rows = json.loads(match.group(0)) if match else []
-    except ValueError:
-        rows = []
-    decided = {}
-    for row in rows if isinstance(rows, list) else []:
-        if not isinstance(row, dict):
-            continue
-        try:
-            i = int(row.get('i'))
-            confidence = max(0.0, min(1.0, float(row.get('confidence', 0))))
-        except (TypeError, ValueError):
-            continue
-        if not 1 <= i <= size or i in decided:
-            continue
-        verdict, reason = row.get('verdict'), row.get('reason') or ''
-        if verdict == 'drop' and reason not in TRIAGE_REASONS:
-            verdict = 'keep'
-        decision = {'verdict': 'drop' if verdict == 'drop' else 'keep', 'reason': reason if verdict == 'drop' else '',
-                    'confidence': confidence, 'note': str(row.get('note') or '')[:200]}
-        if decision['reason'] == 'duplicate':
-            try:
-                other = int(row.get('duplicate_of'))
-            except (TypeError, ValueError):
-                other = 0
-            if not 1 <= other <= size or other == i:
-                decision.update(verdict='keep', reason='')
-            else:
-                decision['duplicate_of'] = other
-        decided[i] = decision
-    return decided
-
-
-def triage_state_file(state_dir):
-    return os.path.join(state_dir, 'triage-state.json')
-
-
-def triage(args, dsh_home):
-    """Plans keep/drop for every card (--scope all) or for cards not reviewed in their current version (new)."""
-    cards_all = read_cards(args.state_dir)
-    reviewed = load_json(triage_state_file(args.state_dir), {}).get('reviewed', {})
-    todo = [c for c in cards_all if args.scope == 'all' or reviewed.get(c['id']) != card_fingerprint(c)]
-    if args.limit:
-        todo = todo[:args.limit]
-    # Neighbouring cards share a batch so the model can see same-topic duplicates.
-    todo.sort(key=lambda c: (c['kind'], c['workspace'], c['category'], c['task']))
-    batches = [todo[i:i + TRIAGE_BATCH] for i in range(0, len(todo), TRIAGE_BATCH)]
-    items, failed = [], []
-    if batches:
-        from concurrent.futures import ThreadPoolExecutor
-        adapter = open_adapter(args, dsh_home)
-
-        def run(batch):
-            for attempt in range(2):
-                try:
-                    reply = adapter.chat({'model': args.llm_model, 'messages': triage_prompt(batch), 'temperature': 0})
-                    decided = parse_triage(reply['choices'][0]['message']['content'], len(batch))
-                    if len(decided) >= len(batch) * 0.8 or attempt:
-                        return decided
-                except Exception as e:
-                    log(f'triage batch failed: {type(e).__name__}')
-            return None
-
-        try:
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                for n, (batch, decided) in enumerate(zip(batches, pool.map(run, batches))):
-                    log(f'triage batch {n + 1}/{len(batches)}')
-                    if decided is None:
-                        failed += [c['id'] for c in batch]
-                        continue
-                    for i, card in enumerate(batch, 1):
-                        decision = decided.get(i) or {'verdict': 'keep', 'reason': '', 'confidence': 0.0, 'note': '模型未给出判断'}
-                        if 'duplicate_of' in decision:
-                            decision = dict(decision, duplicate_of=batch[decision.pop('duplicate_of') - 1]['id'])
-                        items.append({'id': card['id'], 'fingerprint': card_fingerprint(card), 'kind': card['kind'],
-                                      'category': card['category'], 'workspace': card['workspace_name'] or card['workspace'],
-                                      'task': card['task'], 'text': card['text'][:400], **decision,
-                                      'apply': decision['verdict'] == 'drop'})
-        finally:
-            adapter.close()
-    # A duplicate is only dropped while the card it defers to stays; never drop both sides of a pair.
-    dropping = {i['id'] for i in items if i['verdict'] == 'drop'}
-    for item in items:
-        if item.get('duplicate_of') in dropping:
-            item.update(verdict='keep', reason='', apply=False, note=item['note'] + '（对方也被判丢弃，改为保留）')
-            item.pop('duplicate_of')
-    plan = {'schema': TRIAGE_PLAN, 'created_at': datetime.now(timezone.utc).isoformat(), 'model': args.llm_model,
-            'scope': args.scope, 'total_cards': len(cards_all), 'failed': failed, 'items': items}
-    path = args.plan or os.path.join(args.state_dir, 'triage', datetime.now().strftime('plan-%Y%m%d-%H%M%S.json'))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    save_state(path, plan)
-    report = path[:-5] + '.md' if path.endswith('.json') else path + '.md'
-    with open(report, 'w', encoding='utf-8') as f:
-        f.write(triage_report(plan))
-    drops = [i for i in items if i['verdict'] == 'drop']
-    return {'plan': path, 'report': report, 'triaged': len(items), 'drop': len(drops), 'failed': len(failed),
-            'by_reason': {r: sum(i['reason'] == r for i in drops) for r in TRIAGE_REASONS}}
-
-
-def triage_report(plan):
-    items = plan['items']
-    drops = [i for i in items if i['verdict'] == 'drop']
-    names = {'process': '过程记录', 'transient': '时效状态', 'vague': '空泛', 'sensitive': '敏感信息', 'duplicate': '重复'}
-    lines = [f'# 闪卡分诊计划', '', f'- 生成：{plan["created_at"]}　模型：{plan["model"]}　范围：{plan["scope"]}',
-             f'- 库内 {plan["total_cards"]} 张，本次判断 {len(items)} 张：保留 {len(items) - len(drops)}，建议丢弃 {len(drops)}'
-             + (f'，判断失败 {len(plan["failed"])}（按保留处理）' if plan['failed'] else ''), '']
-    for reason in TRIAGE_REASONS:
-        group = sorted((i for i in drops if i['reason'] == reason), key=lambda i: -i['confidence'])
-        if not group:
-            continue
-        lines += [f'## {names[reason]}（{len(group)}）', '']
-        for i in group:
-            text = re.sub(r'\s+', ' ', i['text'])[:160]
-            extra = f'　重复于 `{i["duplicate_of"][:8]}`' if i.get('duplicate_of') else ''
-            lines += [f'- `{i["id"][:8]}` **{i["task"] or "（无主题）"}**　置信 {i["confidence"]:.2f}{extra}',
-                      f'  - 理由：{i["note"]}', f'  - 正文：{text}']
-        lines.append('')
-    low = sorted((i for i in items if i['verdict'] == 'keep' and i['confidence'] < 0.6), key=lambda i: i['confidence'])
-    if low:
-        lines += [f'## 拿不准而保留的（{len(low)}）', '']
-        lines += [f'- `{i["id"][:8]}` **{i["task"] or "（无主题）"}**　置信 {i["confidence"]:.2f}　{i["note"]}' for i in low]
-        lines.append('')
-    return '\n'.join(lines)
-
-
-def apply_plan(args, wait=False):
-    """Executes a reviewed plan. Each item is checked against the card's current version and applied alone."""
-    plan = load_json(args.plan)
-    if plan and plan.get('schema') == CONSOLIDATE_PLAN:
-        return apply_consolidation(args, plan, wait=wait)
-    if not plan or plan.get('schema') != TRIAGE_PLAN:
-        raise RuntimeError('不认识的计划文件：' + str(args.plan))
-    state_file = triage_state_file(args.state_dir)
-    applied, skipped, errors = [], [], []
-    with StoreLock(args.state_dir, wait=wait):
-        current = {c['id']: c for c in read_cards(args.state_dir)}
-        client = open_client(args, 'http://127.0.0.1:9/v1')  # Deletes only; no LLM call is made.
-        try:
-            for item in plan['items']:
-                if item['verdict'] != 'drop' or not item.get('apply'):
-                    continue
-                card = current.get(item['id'])
-                if card is None or card_fingerprint(card) != item['fingerprint']:
-                    skipped.append(item['id'])
-                    continue
-                record_edit(args.state_dir, 'triage-drop', [dict(card, triage={k: item.get(k) for k in
-                                                                           ('reason', 'confidence', 'note', 'duplicate_of')})])
-                try:
-                    ok = client.delete(card['id'], kind=card['kind'], variant='coding').get('success')
-                except Exception as e:
-                    ok, errors = False, errors + [f'{card["id"]}: {type(e).__name__}']
-                (applied if ok else skipped).append(card['id'])
-        finally:
-            client.close()
-        # Every card the plan judged, in the version it judged, counts as reviewed; dropped ones are gone anyway.
-        triage_state = load_json(state_file, {'reviewed': {}})
-        for item in plan['items']:
-            if item['id'] in current and card_fingerprint(current[item['id']]) == item['fingerprint']:
-                triage_state['reviewed'][item['id']] = item['fingerprint']
-        save_state(state_file, triage_state)
-    return {'applied': len(applied), 'skipped': len(skipped), 'errors': errors}
-
-
-# ---- consolidation ------------------------------------------------------------------------------
-# Cards of the same kind whose stored vectors are close are grouped; the model drafts one card per group
-# and flags conflicting statements. Planning is read-only; apply replaces each approved group through
-# replace_cards, so the merged card keeps every source of the cards it replaces.
-
-CONSOLIDATE_PLAN = 'session-memory/consolidate-plan-v1'
-CLUSTER_THRESHOLD = 0.78
-CLUSTER_MAX = 8
-CONSOLIDATE_SYSTEM = '''你在整理编程助手的长期记忆卡。下面几张卡被向量聚类判定为可能讲同一件事。请：
-1. 判断它们是否真的讲同一件事；不是的话 same=false，在 note 说明，不要硬合。
-2. 是的话，合并成一张卡：保留所有不重复的具体信息（路径、命令、端口、配置、错误、结论、理由），去掉重复和过程叙述，写成以后遇到同类问题能直接照做的形式。与这张卡主题无关的句子（顺带记下的别的事）删掉，不要带进来。
-3. 如果几张卡在同一事实上说法冲突（例如不同的端口、不同的根因），不要自行取舍，列入 conflicts；正文里两种说法都保留并注明待确认。
-只输出一个 JSON 对象，不要输出其他文字：
-{"same": true 或 false, "note": "一句话说明", "task": "一句话主题", "text": "合并后正文", "category": "lesson|pitfall|constraint|fact|preference|regret", "conflicts": [{"point": "冲突点", "variants": ["说法一", "说法二"]}], "dropped_info": "合并时有意舍弃的信息，没有则为空字符串"}'''
-CATEGORIES = ('lesson', 'regret', 'pitfall', 'constraint', 'fact', 'preference')
-
-
-def card_vectors(state_dir):
-    """The stored embedding for each card: an experience's task key, a fact's own vector. Read-only."""
-    import chromadb
-    client = chromadb.PersistentClient(path=os.path.join(state_dir, 'data', 'data', 'vector_db'))
-    names = {c.name for c in client.list_collections()}
-    vectors = {}
-    for name in names:
-        if name.startswith('agent_memories_coding_keys_'):
-            got = client.get_collection(name).get(include=['metadatas', 'embeddings'])
-            for meta, vector in zip(got['metadatas'], got['embeddings']):
-                custom = json.loads(meta.get('custom') or '{}')
-                if custom.get('coding_key_kind') == 'task' and custom.get('coding_experience_id'):
-                    vectors[custom['coding_experience_id']] = vector
-        elif name.startswith('agent_memories_working_facts_'):
-            got = client.get_collection(name).get(include=['embeddings'])
-            vectors.update(zip(got['ids'], got['embeddings']))
-    return vectors
-
-
-def cluster_cards(cards, vectors, threshold=CLUSTER_THRESHOLD, limit=CLUSTER_MAX):
-    """Groups of 2..limit cards linked by cosine similarity >= threshold (across experiences and facts).
-    A component larger than limit is split greedily around its most connected card, so a chain of loosely
-    similar cards cannot snowball."""
-    import numpy as np
-    usable = [c for c in cards if c['id'] in vectors]
-    if len(usable) < 2:
-        return []
-    matrix = np.array([vectors[c['id']] for c in usable], dtype=np.float32)
-    matrix /= np.linalg.norm(matrix, axis=1, keepdims=True)
-    similarity = matrix @ matrix.T
-    np.fill_diagonal(similarity, 0)
-    linked = similarity >= threshold
-    seen, groups = set(), []
-    for start in range(len(usable)):
-        if start in seen or not linked[start].any():
-            continue
-        stack, component = [start], []
-        while stack:
-            node = stack.pop()
-            if node in seen:
-                continue
-            seen.add(node)
-            component.append(node)
-            stack.extend(int(n) for n in np.nonzero(linked[node])[0] if n not in seen)
-        while len(component) > 1:
-            if len(component) <= limit:
-                groups.append(component)
-                break
-            center = max(component, key=lambda n: sum(linked[n][m] for m in component))
-            nearest = sorted((m for m in component if m != center), key=lambda m: -similarity[center][m])[:limit - 1]
-            groups.append([center] + nearest)
-            component = [m for m in component if m not in nearest and m != center]
-    result = []
-    for group in groups:
-        pairs = [similarity[a][b] for a in group for b in group if a < b]
-        result.append({'cards': [usable[n] for n in group], 'min_similarity': round(float(min(pairs)), 3)})
-    return result
-
-
-def consolidate_prompt(group):
-    body = '\n\n'.join(f'【{n + 1}】分类：{c["category"]}　工作区：{c.get("workspace_name") or c.get("workspace") or "无"}\n'
-                       f'主题：{c["task"] or "（无）"}\n正文：{c["text"]}' for n, c in enumerate(group))
-    return [{'role': 'system', 'content': CONSOLIDATE_SYSTEM}, {'role': 'user', 'content': body}]
-
-
-def parse_draft(reply):
-    """A usable draft or None. A malformed answer never becomes a merge."""
-    match = re.search(r'\{[\s\S]*\}', reply or '')
-    try:
-        draft = json.loads(match.group(0)) if match else None
-    except ValueError:
-        return None
-    if not isinstance(draft, dict) or not isinstance(draft.get('same'), bool):
-        return None
-    if draft['same'] and not str(draft.get('text') or '').strip():
-        return None
-    conflicts = [c for c in draft.get('conflicts') or [] if isinstance(c, dict) and c.get('point')]
-    return {'same': draft['same'], 'note': str(draft.get('note') or '')[:300], 'task': str(draft.get('task') or '')[:200],
-            'text': str(draft.get('text') or '').strip(),
-            'category': draft.get('category') if draft.get('category') in CATEGORIES else '',
-            'conflicts': [{'point': str(c['point']), 'variants': [str(v) for v in c.get('variants') or []]} for c in conflicts],
-            'dropped_info': str(draft.get('dropped_info') or '')}
-
-
-def consolidate_state_file(state_dir):
-    return os.path.join(state_dir, 'consolidate-state.json')
-
-
-def consolidate(args, dsh_home):
-    """Drafts a merge per cluster. --scope new drafts only clusters holding a card whose current version no
-    consolidation run has seen; without that state yet, the current cards become the baseline and nothing
-    is drafted (use --scope all for the stock)."""
-    cards_all = read_cards(args.state_dir)
-    state_file = consolidate_state_file(args.state_dir)
-    seen = load_json(state_file)
-    groups = cluster_cards(cards_all, card_vectors(args.state_dir), args.threshold)
-    if args.scope == 'new':
-        known = (seen or {}).get('seen', {})
-        groups = [] if seen is None else [g for g in groups if any(known.get(c['id']) != card_fingerprint(c) for c in g['cards'])]
-    if args.limit:
-        groups = groups[:args.limit]
-    items = []
-    if groups:
-        from concurrent.futures import ThreadPoolExecutor
-        adapter = open_adapter(args, dsh_home)
-
-        def run(group):
-            for _ in range(2):
-                try:
-                    reply = adapter.chat({'model': args.llm_model, 'messages': consolidate_prompt(group['cards']), 'temperature': 0})
-                    draft = parse_draft(reply['choices'][0]['message']['content'])
-                    if draft:
-                        return draft
-                except Exception as e:
-                    log(f'consolidate group failed: {type(e).__name__}')
-            return None
-
-        try:
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                for n, (group, draft) in enumerate(zip(groups, pool.map(run, groups))):
-                    log(f'consolidate group {n + 1}/{len(groups)}')
-                    members = group['cards']
-                    item = {'group': n + 1, 'kind': members[0]['kind'], 'min_similarity': group['min_similarity'],
-                            'cards': [{'id': c['id'], 'fingerprint': card_fingerprint(c), 'task': c['task'], 'category': c['category'],
-                                       'workspace': c['workspace_name'] or c['workspace'], 'text': c['text']} for c in members],
-                            'draft': draft, 'status': 'failed' if draft is None else 'not_same' if not draft['same']
-                            else 'conflict' if draft['conflicts'] else 'ready'}
-                    # Groups with conflicts wait for a person; only clean drafts are preselected.
-                    item['apply'] = item['status'] == 'ready'
-                    items.append(item)
-        finally:
-            adapter.close()
-    # Every card counts as seen in this version, except members of groups whose draft failed: those retry next run.
-    retry = {c['id'] for i in items if i['status'] == 'failed' for c in i['cards']}
-    save_state(state_file, {'seen': {c['id']: card_fingerprint(c) for c in cards_all if c['id'] not in retry}})
-    plan = {'schema': CONSOLIDATE_PLAN, 'created_at': datetime.now(timezone.utc).isoformat(), 'model': args.llm_model,
-            'threshold': args.threshold, 'scope': args.scope, 'baseline': seen is None and args.scope == 'new',
-            'total_cards': len(cards_all), 'items': items}
-    path = args.plan or os.path.join(args.state_dir, 'consolidate', datetime.now().strftime('plan-%Y%m%d-%H%M%S.json'))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    save_state(path, plan)
-    report = path[:-5] + '.md' if path.endswith('.json') else path + '.md'
-    with open(report, 'w', encoding='utf-8') as f:
-        f.write(consolidate_report(plan))
-    count = lambda s: sum(i['status'] == s for i in items)
-    return {'plan': path, 'report': report, 'groups': len(items), 'cards': sum(len(i['cards']) for i in items),
-            'ready': count('ready'), 'conflict': count('conflict'), 'not_same': count('not_same'), 'failed': count('failed')}
-
-
-def consolidate_report(plan):
-    items = plan['items']
-    titles = {'ready': '可直接合并', 'conflict': '有冲突，待裁决', 'not_same': '模型判定不是同一件事（不合并）', 'failed': '起草失败（不合并）'}
-    lines = ['# 闪卡合并计划', '', f'- 生成：{plan["created_at"]}　模型：{plan["model"]}　相似度阈值：{plan["threshold"]}',
-             f'- 库内 {plan["total_cards"]} 张，聚成 {len(items)} 组、涉及 {sum(len(i["cards"]) for i in items)} 张卡',
-             '- ' + '，'.join(f'{titles[s]} {sum(i["status"] == s for i in items)}' for s in titles), '']
-    for status in ('conflict', 'ready', 'not_same', 'failed'):
-        group = [i for i in items if i['status'] == status]
-        if not group:
-            continue
-        lines += [f'## {titles[status]}（{len(group)}）', '']
-        for item in group:
-            draft = item['draft'] or {}
-            lines += [f'### 第 {item["group"]} 组：{draft.get("task") or item["cards"][0]["task"] or "（无主题）"}',
-                      f'{len(item["cards"])} 张{"经验" if item["kind"] == "experience" else "事实"}卡，组内最低相似度 {item["min_similarity"]}', '',
-                      '原卡：']
-            lines += [f'- `{c["id"][:8]}` {c["task"] or re.sub(chr(10), " ", c["text"])[:60]}' for c in item['cards']]
-            if draft.get('same'):
-                lines += ['', f'合并稿（分类 {draft["category"] or "沿用"}）：', '', '> ' + draft['text'].replace('\n', '\n> ')]
-                for conflict in draft['conflicts']:
-                    lines.append(f'- **冲突**：{conflict["point"]}：' + ' / '.join(conflict['variants']))
-                if draft['dropped_info']:
-                    lines.append(f'- 舍弃：{draft["dropped_info"]}')
-            elif draft:
-                lines.append(f'- 说明：{draft["note"]}')
-            lines.append('')
-    return '\n'.join(lines)
-
-
-def apply_consolidation(args, plan, wait=False):
-    applied, skipped, errors, failed_groups = [], [], [], []
-    with StoreLock(args.state_dir, wait=wait):
-        current = {c['id']: c for c in read_cards(args.state_dir)}
-        client = open_client(args, 'http://127.0.0.1:9/v1')  # Re-embeds the merged card; no LLM call is made.
-        try:
-            for item in plan['items']:
-                draft = item.get('draft') or {}
-                if not item.get('apply') or not draft.get('same'):
-                    continue
-                chosen = [current.get(c['id']) for c in item['cards']]
-                if any(card is None or card_fingerprint(card) != c['fingerprint'] for card, c in zip(chosen, item['cards'])):
-                    skipped.append(item['group'])
-                    continue
-                request = {'task': draft['task'] or chosen[0]['task'], 'text': draft['text']}
-                if draft.get('category'):
-                    request['category'] = draft['category']
-                record_edit(args.state_dir, 'consolidate', [dict(c, consolidate={'group': item['group']}) for c in chosen])
-                try:
-                    asyncio.run(replace_cards(args.state_dir, client, chosen, request))
-                    applied.append(item['group'])
-                except Exception as e:
-                    errors.append(f'第 {item["group"]} 组：{e}')
-                    failed_groups.append(item['group'])
-        finally:
-            client.close()
-    return {'applied': len(applied), 'skipped': len(skipped), 'errors': errors, 'failed_groups': failed_groups}
-
-
-# ---- review queue -------------------------------------------------------------------------------
-# Plans feed one queue the panel reviews item by item: a suggested drop (delete / keep), a clean merge
-# (merge / skip) or a merge with conflicts, where each conflict is settled by picking one statement or
-# rejecting all of them. Every decision is remembered with the card versions it was made on, so an item
-# the user turned down does not come back until one of its cards changes.
-
-QUEUE_SCHEMA = 'session-memory/review-queue-v1'
-
-
-def queue_file(state_dir):
-    return os.path.join(state_dir, 'review-queue.json')
-
-
-def load_queue(state_dir):
-    queue = load_json(queue_file(state_dir)) or {}
-    return {'schema': QUEUE_SCHEMA, 'items': queue.get('items', {}), 'decisions': queue.get('decisions', {})}
-
-
-def queue_key(kind, ids):
-    return kind + ':' + hashlib.sha256('|'.join(sorted(ids)).encode()).hexdigest()[:16]
-
-
-def snapshot(card):
-    return {'id': card['id'], 'fingerprint': card_fingerprint(card), 'kind': card['kind'], 'task': card['task'],
-            'text': card['text'], 'category': card['category'], 'workspace': card['workspace_name'] or card['workspace'],
-            'evidence': len(card['evidence'])}
-
-
-def fresh(item, current):
-    return all(c['id'] in current and card_fingerprint(current[c['id']]) == c['fingerprint'] for c in item['cards'])
-
-
-def enqueue(state_dir, plan):
-    """Adds a plan's actionable items. Stale items (a card changed or is gone) and items already decided on
-    the same card versions are skipped; an existing item for the same cards is replaced."""
-    queue, current = load_queue(state_dir), {c['id']: c for c in read_cards(state_dir)}
-    candidates = []
-    if plan.get('schema') == TRIAGE_PLAN:
-        for i in plan['items']:
-            if i['verdict'] == 'drop' and i['id'] in current and card_fingerprint(current[i['id']]) == i['fingerprint']:
-                candidates.append({'type': 'drop', 'cards': [snapshot(current[i['id']])], 'reason': i['reason'],
-                                   'confidence': i['confidence'], 'note': i['note'], 'duplicate_of': i.get('duplicate_of', '')})
-    elif plan.get('schema') == CONSOLIDATE_PLAN:
-        for i in plan['items']:
-            draft = i.get('draft') or {}
-            if not draft.get('same') or not all(c['id'] in current and card_fingerprint(current[c['id']]) == c['fingerprint']
-                                                for c in i['cards']):
-                continue
-            candidates.append({'type': 'conflict' if draft['conflicts'] else 'merge',
-                               'cards': [snapshot(current[c['id']]) for c in i['cards']], 'draft': draft,
-                               'similarity': i.get('min_similarity')})
-    else:
-        raise RuntimeError('不认识的计划文件。')
-    added = 0
-    for item in candidates:
-        key = queue_key(item['type'] if item['type'] == 'drop' else 'merge', [c['id'] for c in item['cards']])
-        fingerprints = sorted(c['fingerprint'] for c in item['cards'])
-        decided = queue['decisions'].get(key)
-        if decided and decided.get('fingerprints') == fingerprints:
-            continue
-        queue['items'][key] = dict(item, key=key, created_at=datetime.now(timezone.utc).isoformat())
-        added += 1
-    save_state(queue_file(state_dir), queue)
-    return {'added': added, 'pending': len(queue['items'])}
-
-
-def mark_triaged(state_dir, plan):
-    """Cards the plan judged, in the version it judged, are not judged again; suggested drops wait in the queue."""
-    current = {c['id']: c for c in read_cards(state_dir)}
-    state = load_json(triage_state_file(state_dir), {'reviewed': {}})
-    for item in plan['items']:
-        if item['id'] in current and card_fingerprint(current[item['id']]) == item['fingerprint']:
-            state['reviewed'][item['id']] = item['fingerprint']
-    save_state(triage_state_file(state_dir), state)
-
-
-def curate(args, dsh_home):
-    """Triage new card versions and draft merges. Apply drops and clean merges as configured, otherwise queue
-    them for review alongside conflicts. A failed step is reported and the other still runs."""
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
-    summary = {'errors': []}
-    triage_path = os.path.join(args.state_dir, 'triage', f'nightly-{stamp}.json')
-    try:
-        triage_args = argparse.Namespace(**dict(vars(args), plan=triage_path, scope='new', limit=0))
-        result = triage(triage_args, dsh_home)
-        if getattr(args, 'auto_apply_triage', True):
-            applied = apply_plan(triage_args, wait=True)
-            result.update(deleted=applied['applied'], queued=0)
-            summary['errors'].extend(applied['errors'])
-        else:
-            plan = load_json(triage_path)
-            with StoreLock(args.state_dir, wait=True):
-                queued = enqueue(args.state_dir, plan)['added']
-                mark_triaged(args.state_dir, plan)
-            result.update(deleted=0, queued=queued)
-        summary['triage'] = result
-    except Exception as e:
-        log(f'curate triage failed: {type(e).__name__}: {e}')
-        summary['errors'].append(f'triage: {type(e).__name__}: {str(e)[:200]}')
-
-    consolidate_path = os.path.join(args.state_dir, 'consolidate', f'nightly-{stamp}.json')
-    try:
-        cons_args = argparse.Namespace(**dict(vars(args), plan=consolidate_path, scope='new', limit=0))
-        result = consolidate(cons_args, dsh_home)
-        plan = load_json(consolidate_path)
-        auto_merge = getattr(args, 'auto_apply_merge', True)
-        applied = apply_consolidation(cons_args, plan, wait=True) if auto_merge else {'applied': 0, 'errors': []}
-        result['merged'] = applied['applied']
-        summary['errors'].extend(applied['errors'])
-        # Failed ready groups stay unseen so the next run retries them automatically.
-        if applied.get('failed_groups'):
-            failed_ids = {c['id'] for i in plan['items'] if i['group'] in applied['failed_groups'] for c in i['cards']}
-            state = load_json(consolidate_state_file(args.state_dir), {'seen': {}})
-            for cid in failed_ids:
-                state['seen'].pop(cid, None)
-            save_state(consolidate_state_file(args.state_dir), state)
-        pending = [i for i in plan['items'] if (i.get('draft') or {}).get('same')
-                   and (not auto_merge or i['draft']['conflicts'])]
-        with StoreLock(args.state_dir, wait=True):
-            result['queued'] = enqueue(args.state_dir, dict(plan, items=pending))['added'] if pending else 0
-        summary['consolidate'] = result
-    except Exception as e:
-        log(f'curate consolidate failed: {type(e).__name__}: {e}')
-        summary['errors'].append(f'consolidate: {type(e).__name__}: {str(e)[:200]}')
-    summary['queue'] = queue_list(args.state_dir)['counts']
-    return summary
-
-
-def queue_list(state_dir):
-    queue, current = load_queue(state_dir), {c['id']: c for c in read_cards(state_dir)}
-    stale = [k for k, item in queue['items'].items() if not fresh(item, current)]
-    for key in stale:
-        del queue['items'][key]
-    if stale:
-        save_state(queue_file(state_dir), queue)
-    order = {'conflict': 0, 'merge': 1, 'drop': 2}
-    items = sorted(queue['items'].values(), key=lambda i: (order[i['type']], i['created_at']))
-    return {'items': items, 'counts': {t: sum(i['type'] == t for i in items) for t in order}, 'removed_stale': len(stale)}
-
-
-def resolution_prompt(item, choices):
-    """The original merge prompt plus the user's verdict on every conflict, which the model must follow."""
-    rules = []
-    for n, (conflict, choice) in enumerate(zip(item['draft']['conflicts'], choices), 1):
-        if choice < 0:
-            rules.append(f'{n}. {conflict["point"]}：几种说法都不对，合并稿里删去这一点，不要保留任何一种说法。')
-        else:
-            rules.append(f'{n}. {conflict["point"]}：正确的是「{conflict["variants"][choice]}」，只写这一种，删去其他说法。')
-    messages = consolidate_prompt(item['cards'])
-    messages[1]['content'] += '\n\n用户已裁决冲突，必须照此执行，conflicts 输出空数组：\n' + '\n'.join(rules)
-    return messages
-
-
-def embedder_problem(args):
-    """None when the embedding endpoint answers; otherwise a short reason. Checked before a merge so a busy
-    build machine fails fast instead of after an LLM redraft."""
-    try:
-        key = Path(args.embedder_key_file).read_text(encoding='utf-8-sig').strip()
-        url = args.embedder_url.rstrip('/').removesuffix('/embeddings') + '/embeddings'
-        req = urllib.request.Request(url,
-                                     data=json.dumps({'model': args.embedder_model, 'input': ['ping'], 'dimensions': args.embedding_dims}).encode(),
-                                     headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
-        with urllib.request.build_opener(NoRedirect()).open(req, timeout=20) as r:
-            json.load(r)
-        return None
-    except urllib.error.HTTPError as e:
-        e.close()
-        return f'HTTP {e.code}'
-    except Exception as e:
-        return type(e).__name__
-
-
-def review_progress(state_dir, key, step):
-    """The step a review decision is on, for the panel's progress line. Best effort: never fails the decision."""
-    path = os.path.join(state_dir, 'review-progress.json')
-    try:
-        current = load_json(path, {})
-        if step is None:
-            current.pop(key, None)
-        else:
-            current[key] = {'step': step, 'at': datetime.now(timezone.utc).isoformat()}
-        save_state(path, current)
-    except Exception:
-        pass
-
-
-def queue_decide(args, dsh_home, request):
-    key = request.get('key')
-    try:
-        return decide_item(args, dsh_home, request, lambda step: review_progress(args.state_dir, key, step))
-    finally:
-        review_progress(args.state_dir, key, None)
-
-
-def decide_item(args, dsh_home, request, progress):
-    queue = load_queue(args.state_dir)
-    key, decision = request.get('key'), request.get('decision')
-    item = queue['items'].get(key)
-    if item is None:
-        raise RuntimeError('这一项已处理或已失效，请刷新。')
-    allowed = {'drop': ('drop', 'keep'), 'merge': ('merge', 'drop', 'skip'), 'conflict': ('merge', 'drop', 'skip')}[item['type']]
-    if decision not in allowed:
-        raise RuntimeError('无效的审核操作。')
-    with StoreLock(args.state_dir, wait=False):
-        current = {c['id']: c for c in read_cards(args.state_dir)}
-        if not fresh(item, current):
-            del queue['items'][key]
-            save_state(queue_file(args.state_dir), queue)
-            raise RuntimeError('相关闪卡在生成建议后已被修改或删除，这一项已作废。')
-        chosen = [current[c['id']] for c in item['cards']]
-        result = {'deleted': 0, 'items': []}
-        if decision == 'drop':
-            progress('delete')
-            record_edit(args.state_dir, 'review-drop', [dict(c, review={k: item.get(k) for k in ('reason', 'note') if item.get(k)}) for c in chosen])
-            client = open_client(args, 'http://127.0.0.1:9/v1')
-            try:
-                for card in chosen:
-                    if not client.delete(card['id'], kind=card['kind'], variant='coding').get('success'):
-                        raise RuntimeError('删除失败：' + card['id'])
-            finally:
-                client.close()
-            result['deleted'] = len(chosen)
-        elif decision == 'merge':
-            progress('check')
-            problem = embedder_problem(args)
-            if problem:
-                raise RuntimeError('向量服务暂不可用，闪卡没有改动，稍后再合并：' + problem[:200])
-            draft = item['draft']
-            if item['type'] == 'conflict':
-                choices = request.get('choices')
-                conflicts = draft['conflicts']
-                if not isinstance(choices, list) or len(choices) != len(conflicts) or not all(
-                        isinstance(c, int) and -1 <= c < len(conflict['variants']) for c, conflict in zip(choices, conflicts)):
-                    raise RuntimeError('请对每个冲突选一种说法，或选「都不要」。')
-                progress('redraft')
-                adapter = open_adapter(args, dsh_home)
-                try:
-                    reply = adapter.chat({'model': args.llm_model, 'messages': resolution_prompt(item, choices), 'temperature': 0})
-                finally:
-                    adapter.close()
-                draft = parse_draft(reply['choices'][0]['message']['content'])
-                if not draft or not draft['same']:
-                    raise RuntimeError('按裁决重写合并稿失败，闪卡没有改动，请重试。')
-            request_card = {'task': draft['task'] or chosen[0]['task'], 'text': draft['text']}
-            if draft.get('category'):
-                request_card['category'] = draft['category']
-            progress('write')
-            record_edit(args.state_dir, 'review-merge', [dict(c, review={'key': key}) for c in chosen])
-            client = open_client(args, 'http://127.0.0.1:9/v1')
-            try:
-                result = asyncio.run(replace_cards(args.state_dir, client, chosen, request_card))
-            except Exception:
-                # The before-images above stay; this marks that attempt as not applied.
-                record_edit(args.state_dir, 'review-merge-failed', [{'id': c['id']} for c in chosen])
-                raise
-            finally:
-                client.close()
-        queue['decisions'][key] = {'decision': decision, 'choices': request.get('choices'), 'at': datetime.now(timezone.utc).isoformat(),
-                                   'fingerprints': sorted(c['fingerprint'] for c in item['cards'])}
-        del queue['items'][key]
-        save_state(queue_file(args.state_dir), queue)
-    return dict(result, decision=decision)
-
-
 def commit(args, *, realtime=False):
     manifest = load_json(os.path.join(args.work, 'manifest.json'))
     results = load_json(os.path.join(args.work, 'results.json'), {'turns': {}})
@@ -2290,41 +1470,44 @@ def commit(args, *, realtime=False):
     state = load_state(state_file)
     pending = 0
     for session in manifest['sessions']:
-        unfinished = [t['turn'] for t in session['turns']
-                      if results['turns'].get(f'{session["id"]}#{t["turn"]}', {}).get('status') != 'written']
-        pending += len(unfinished)
-        last_done = session['last_turn']
         if session.get('archive'):
             sessions = state[ARCHIVE_STATE]['sessions']
             signature_key = 'fingerprint'
         else:
             sessions = state['sessions']
             signature_key = 'signature'
-        if unfinished:
+        unconfirmed = set((sessions.get(session['id']) or {}).get('unconfirmed_turns') or [])
+        retryable = []
+        for t in session['turns']:
+            status = results['turns'].get(f'{session["id"]}#{t["turn"]}', {}).get('status')
+            if status == 'unconfirmed':
+                unconfirmed.add(t['turn'])
+            elif status != 'written':
+                retryable.append(t['turn'])
+        pending += len(retryable)
+        last_done = session['last_turn']
+        if retryable:
             # Later successes are replayable HY receipts. Leave the signature unset so the next
-            # scan will still see the first failed turn, even if the source file has not changed.
-            last_done = min(unfinished) - 1
-            sessions[session['id']] = {'turns_done': last_done}
+            # scan will still see the first retryable failed turn, even if the source file has not changed.
+            last_done = min(retryable) - 1
+            updated = {'turns_done': last_done}
         else:
-            sessions[session['id']] = {signature_key: session['signature'], 'turns_done': last_done}
+            updated = {signature_key: session['signature'], 'turns_done': last_done}
+        if unconfirmed:
+            updated['unconfirmed_turns'] = sorted(unconfirmed)
+        sessions[session['id']] = updated
     save_state(state_file, state)
     return {'sessions': len(manifest['sessions']), 'pending': pending}
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('command', choices=['freeze', 'extract', 'commit', 'realtime', 'cards', 'triage', 'consolidate', 'apply', 'enqueue', 'curate'])
+    p.add_argument('command', choices=['freeze', 'extract', 'commit', 'realtime', 'cards'])
     add_memory_arguments(p)
     p.add_argument('--work')
     p.add_argument('--round', type=int, default=1)
     p.add_argument('--tracked', action='store_true', help='reuse durable HY receipts across runs')
     p.add_argument('--since-ms', type=int, help='realtime: first activation time as Unix milliseconds')
-    p.add_argument('--workspace-recall', action='store_true',
-                   help='extract: include experiences from other sessions in the same workspace and source')
-    p.add_argument('--plan', help='triage: where to write the plan; apply: the reviewed plan to execute')
-    p.add_argument('--scope', choices=['new', 'all'], default='new',
-                   help='triage: unreviewed cards only, or every card; consolidate: clusters with a card version not seen before, or all')
-    p.add_argument('--limit', type=int, default=0, help='triage: judge at most this many cards; consolidate: draft at most this many groups (0 = no limit)')
     p.add_argument('--archive-dir', default=os.environ.get('HERON_AI_SESSION_ARCHIVE_DIR'),
                    help='session-archive output; defaults to ~/.ksf/session-archive')
     try:
@@ -2351,16 +1534,6 @@ def main():
             summary = cards(args, dsh_home)
         except RuntimeError as e:
             summary = {'error': str(e)}
-    elif args.command == 'triage':
-        summary = triage(args, dsh_home)
-    elif args.command == 'consolidate':
-        summary = consolidate(args, dsh_home)
-    elif args.command == 'apply':
-        summary = apply_plan(args)
-    elif args.command == 'enqueue':
-        summary = enqueue(args.state_dir, load_json(args.plan) or {})
-    elif args.command == 'curate':
-        summary = curate(args, dsh_home)
     else:
         summary = commit(args)
     print(json.dumps(summary), file=stdout, flush=True)  # ASCII-escaped: safe under any console code page

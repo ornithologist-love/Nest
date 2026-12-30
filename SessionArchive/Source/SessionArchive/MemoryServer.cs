@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 
 namespace Heron.Plugins.SessionArchive;
 
@@ -114,11 +116,124 @@ internal sealed partial class ArchiveLibrary
         return new(rows, 0, Summary: receipt?.Label ?? "", Details: receipt?.Description ?? "");
     }
 
-    public async Task<WriteReceipt?> GetReceiptAsync(string archiveKey, CancellationToken token)
+    private static readonly Regex ReceiptCodePattern = new(@"^[A-Za-z0-9_-]{1,80}$", RegexOptions.CultureInvariant);
+
+    public Task<WriteReceipt?> GetReceiptAsync(string archiveKey, CancellationToken token)
     {
-        if (!Digest(archiveKey) || !File.Exists(Path.Combine(_memory, "data", "data", "cache.db"))) return null;
-        return (await InvokeRecallAsync(new { operation = "receipt", receipt_session = archiveKey }, token)).receipt;
+        if (!Digest(archiveKey)) return Task.FromResult<WriteReceipt?>(null);
+        return Task.Run(() => ReadReceipt(archiveKey, token), token);
     }
+
+    private WriteReceipt? ReadReceipt(string archiveKey, CancellationToken token)
+    {
+        var dbPath = Path.Combine(_memory, "data", "data", "cache.db");
+        if (!File.Exists(dbPath)) return null;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var owners = ReadHyIdentityOwners();
+            using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = dbPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false, DefaultTimeout = 1
+            }.ToString());
+            conn.Open();
+            using (var check = conn.CreateCommand())
+            {
+                check.CommandText = "SELECT 1 FROM sqlite_master WHERE name='write_outcomes'";
+                if (check.ExecuteScalar() is null) return null;
+            }
+            using var cmd = conn.CreateCommand();
+            var placeholders = new string[owners.Length];
+            for (var i = 0; i < owners.Length; i++)
+            {
+                placeholders[i] = $"$u{i}";
+                cmd.Parameters.AddWithValue(placeholders[i], owners[i]);
+            }
+            cmd.Parameters.AddWithValue("$session", archiveKey);
+            cmd.CommandText =
+                $"SELECT request_id, status, result_json FROM write_outcomes WHERE session_id=$session " +
+                $"AND user_id IN ({string.Join(",", placeholders)}) AND operation='add' " +
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1";
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read()) return null;
+            var requestId = reader.IsDBNull(0) ? "" : reader.GetString(0);
+            var durable = reader.IsDBNull(1) ? null : reader.GetString(1);
+            var payload = reader.IsDBNull(2) ? null : reader.GetString(2);
+            return SummarizeReceipt(requestId, durable, payload);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException
+            or InvalidDataException or JsonException or InvalidOperationException)
+        {
+            throw new MemoryQueryException(Unavailable);
+        }
+    }
+
+    private string[] ReadHyIdentityOwners()
+    {
+        var path = Path.Combine(_memory, "hy-identity.json");
+        if (!File.Exists(path))
+            return [(Environment.GetEnvironmentVariable("USERNAME") ?? "user").ToLowerInvariant()];
+        var doc = Json(path);
+        if (doc.Count == 0)
+            return [(Environment.GetEnvironmentVariable("USERNAME") ?? "user").ToLowerInvariant()];
+        if (doc["user_id"] is not JsonValue userVal || !userVal.TryGetValue<string>(out var user) || string.IsNullOrWhiteSpace(user))
+            throw new InvalidDataException("HY identity configuration is invalid");
+        var owners = new List<string> { user };
+        if (doc["legacy_user_ids"] is { } legacyNode)
+        {
+            if (legacyNode is not JsonArray legacy) throw new InvalidDataException("HY identity configuration is invalid");
+            foreach (var item in legacy)
+            {
+                if (item is not JsonValue val || !val.TryGetValue<string>(out var id) || string.IsNullOrWhiteSpace(id))
+                    throw new InvalidDataException("HY identity configuration is invalid");
+                if (!owners.Contains(id, StringComparer.Ordinal)) owners.Add(id);
+            }
+        }
+        return owners.ToArray();
+    }
+
+    internal static WriteReceipt SummarizeReceipt(string requestId, string? durable, string? payload)
+    {
+        JsonObject raw;
+        try { raw = string.IsNullOrWhiteSpace(payload) ? [] : JsonNode.Parse(payload) as JsonObject ?? []; }
+        catch (JsonException) { raw = []; }
+        var scene = Text(raw, "variant");
+        if (scene.Length == 0) scene = Text(raw, "scene");
+        var hasIds = new[] { "fact_ids", "experience_ids", "memory_ids" }.Any(field =>
+            raw[field] is JsonArray arr && arr.Any(item => item is JsonValue v && v.TryGetValue<string>(out _)));
+        var rawCode = Text(raw, "agent_error_code");
+        if (rawCode.Length == 0) rawCode = Text(raw, "error_code");
+        var code = ReceiptCodePattern.IsMatch(rawCode) ? rawCode : "";
+        var rollback = raw["l1_rollback"] as JsonObject;
+        var isUnsafe = IsTruthy(raw["partial_agent_persist"])
+            || IsTruthy(raw["l1_rollback_failed"])
+            || (rollback?["retry_safe"] is JsonValue rs && rs.TryGetValue<bool>(out var retrySafe) && !retrySafe);
+        var succeeded = raw["success"] is JsonValue sv && sv.TryGetValue<bool>(out var ok) && ok;
+        string status;
+        if (durable is not (null or "succeeded" or "failed") || isUnsafe
+            || code is "write_outcome_unconfirmed" or "write_outcome_unknown" or "write_outcome_not_terminal")
+            status = "unconfirmed";
+        else if (durable == "failed" || !succeeded)
+            status = "retry_pending";
+        else if (hasIds)
+            status = "stored";
+        else
+            status = "no_new_memory";
+        return new WriteReceipt(status, scene, code, requestId);
+    }
+
+    private static bool IsTruthy(JsonNode? node) => node switch
+    {
+        null => false,
+        JsonValue v when v.TryGetValue<bool>(out var b) => b,
+        JsonValue v when v.TryGetValue<long>(out var n) => n != 0,
+        JsonValue v when v.TryGetValue<double>(out var d) => d != 0,
+        JsonValue v when v.TryGetValue<string>(out var s) => s.Length > 0,
+        JsonArray a => a.Count > 0,
+        JsonObject o => o.Count > 0,
+        _ => false
+    };
 
     private static string Clip(string value, int length) => value.Length <= length ? value :
         value[..(length - (char.IsHighSurrogate(value[length - 1]) ? 1 : 0))] + "…";
