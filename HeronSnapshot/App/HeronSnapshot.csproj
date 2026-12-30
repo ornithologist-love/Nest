@@ -23,6 +23,7 @@
   <!-- Snap UI and desktop capture imported from amixmon/snap-windows at c0d2192 (MIT). -->
   <ItemGroup>
     <AvaloniaResource Include="Assets/HeronSnapshot.png" />
+    <HeronText Include="I18n/*.json" />
     <None Update="LICENSE;THIRD-PARTY.txt;APACHE-2.0.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Semi.Avalonia" />
@@ -48,4 +49,5 @@
              Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);Version=$(Version);PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))" />
   </Target>
   <Import Project="$(SnapshotDistributionTargets)" Condition="'$(SnapshotDistributionTargets)' != ''" />
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

@@ -1,8 +1,15 @@
 namespace GitDeck.Desktop;
 
-internal sealed partial class ScopeView : UserControl, IDisposable
+
+internal sealed partial class ChangeReview : UserControl, IDisposable
 {
-    readonly MainWindow host;
+    internal delegate Task NavigateP4(HeronUAssetDiff.P4WorkspaceRecord workspace, Key key, string? depot = null,
+        HeronUAssetDiff.HistoryStart start = HeronUAssetDiff.HistoryStart.List);
+
+    internal bool Submitting => openingSubmit;
+    readonly Window host;
+    readonly NavigateP4? navigate;
+    readonly Func<StackPanel, Func<IEnumerable<Choice>>, Control>? tabStrip;
     ChangeSource source;
     ChangeScope scope;
     readonly Border heading = new(), documents = new(), status = new();
@@ -23,16 +30,19 @@ internal sealed partial class ScopeView : UserControl, IDisposable
         public (ChangeLayer Section, string Path) Key => (Section.ID, Node?.Path ?? "");
     }
 
-    public ScopeView(MainWindow window, ChangeSource source, ChangeScope scope)
+    public ChangeReview(Window window, ChangeSource source, ChangeScope scope, NavigateP4? navigate = null,
+        Func<StackPanel, Func<IEnumerable<Choice>>, Control>? tabStrip = null)
     {
         host = window;
+        this.navigate = navigate;
+        this.tabStrip = tabStrip;
         this.source = source;
         this.scope = scope;
-        previous = Tool(IconId.ChevronUp, T("上一个文件", "Previous file") + "   Alt+↑", () => MoveFile(-1), 15);
-        next = Tool(IconId.ChevronDown, T("下一个文件", "Next file") + "   Alt+↓", () => MoveFile(1), 15);
-        treeButton = Tool(IconId.Tree, T("树形", "Tree"), () => SetFileLayout(true, remember: true), 15);
-        listButton = Tool(IconId.List, T("列表", "List"), () => SetFileLayout(false, remember: true), 15);
-        revertButton = Tool(IconId.Rollback, T("还原所选文件 (Revert)…", "Revert selected files…"),
+        previous = Tool(IconId.ChevronUp, Tr("review.previousFile") + "   Alt+↑", () => MoveFile(-1), 15);
+        next = Tool(IconId.ChevronDown, Tr("review.nextFile") + "   Alt+↓", () => MoveFile(1), 15);
+        treeButton = Tool(IconId.Tree, Tr("review.tree"), () => SetFileLayout(true, remember: true), 15);
+        listButton = Tool(IconId.List, Tr("review.list"), () => SetFileLayout(false, remember: true), 15);
+        revertButton = Tool(IconId.Rollback, Tr("review.revertSelectedFiles"),
             () => RevertSelected(OpenedSelection()), 15);
         ShowFileLayout();
         tree = List<TreeRow>(RenderRow, multiple: scope.ID.Change.HasValue);
@@ -40,7 +50,7 @@ internal sealed partial class ScopeView : UserControl, IDisposable
         FileTree.Connect<TreeRow>(tree, row => row.Depth, row => row.File == null, Closed,
             row => row.File is { } file ? OpenFile(file, false) : Toggle(row),
             row => row.File is { Module: true, Open: { } open } ? open() :
-                row.File is { } file ? OpenFile(file, true) : Task.CompletedTask, pinOnEnter: true);
+                row.File is { } file ? OpenFile(file, !scope.ID.Change.HasValue) : Task.CompletedTask, pinOnEnter: true);
         tree.KeyUp += (_, e) =>
         {
             if (e.KeyModifiers == KeyModifiers.None && e.Key is Key.Up or Key.Down && tree.SelectedItem is TreeRow { File: { } file })
@@ -83,23 +93,23 @@ internal sealed partial class ScopeView : UserControl, IDisposable
         name.MaxWidth = Math.Max(170, host.ClientSize.Width * .28);
         var context = Columns("Auto,Auto,Auto,*", name, Pad(Label("/", Dim), 8, 0),
             Label(source.Provider.Name, Jade, 12), Pad(Label(source.Location, Dim, 12), 8, 0));
-        var actions = Line(4, Tool(IconId.Refresh, T("刷新", "Refresh") + "   F5", Refresh));
+        var actions = Line(4, Tool(IconId.Refresh, Tr("git.action.refresh") + "   F5", Refresh));
         if (scope.OpenSubmit != null)
         {
             var button = Flat("", () => OpenSubmit(SubmitSelection()));
             button.IsEnabled = !openingSubmit;
             button.Content = Line(5, Icons.Create(IconId.External, 15),
-                Label(openingSubmit ? T("正在核对…", "Checking…") : T("核对并提交…", "Review and submit…"), Ink, 13, true));
-            actions.Children.Add(Tip(button, T("核对文件后保存，或在 P4V 中确认提交", "Review files, then save or confirm in P4V")));
+                Label(openingSubmit ? Tr("review.checking") : Tr("review.reviewAndSubmit"), Ink, 13, true));
+            actions.Children.Add(Tip(button, Tr("review.reviewFilesThenSaveOr")));
         }
-        actions.Children.Add(Flat(source.Provider.Action, source.Manage));
+        if (source.Manage != null) actions.Children.Add(Flat(source.Provider.Action, source.Manage));
         var title = Columns("*,Auto", Tip(context, source.Name + "\n" + source.Detail), actions);
         Control summary = Label(scope.Title, Ink, 16, true);
         if (scope.ID.Change is > 0 and int number)
         {
             var message = (scope.Description ?? scope.Summary).TrimEnd('\r', '\n');
             var text = string.IsNullOrWhiteSpace(message) ? scope.Title : scope.Title + " " + message;
-            var hint = T("复制 CL 编号和描述", "Copy CL number and description");
+            var hint = Tr("review.copyClNumberAndDescription");
             var copy = CopyButton(hint, () => Task.FromResult(text));
             copy.Margin = new(5, 0, 0, 0);
             var description = Label(scope.Summary, Ink, 16, true);
@@ -108,14 +118,14 @@ internal sealed partial class ScopeView : UserControl, IDisposable
             summary.HorizontalAlignment = H.Left;
             MenuFor(summary, () => [
                 Item(hint, () => CopyText(this, text)),
-                Item(T("复制 CL 编号", "Copy CL number"), () => CopyText(this, number.ToString())),
-                Item(T("复制描述", "Copy description"), () => CopyText(this, message), message.Length > 0)
+                Item(Tr("review.copyClNumber"), () => CopyText(this, number.ToString())),
+                Item(Tr("review.copyDescription"), () => CopyText(this, message), message.Length > 0)
             ]);
         }
         var lines = Stack(4, title, summary);
         if (submitNotice != null && scope.OpenSubmit != null)
             lines.Children.Add(Columns("*,Auto", Wrap(submitNotice, Yellow),
-                Tool(IconId.Close, T("关闭", "Dismiss"), () => { submitNotice = null; RenderHeading(); }, 13)));
+                Tool(IconId.Close, Tr("review.dismiss"), () => { submitNotice = null; RenderHeading(); }, 13)));
         heading.Child = Pad(lines, 14, 9);
         heading.BorderThickness = new(0, 0, 0, 1);
         heading.BorderBrush = Rule;
@@ -130,7 +140,7 @@ internal sealed partial class ScopeView : UserControl, IDisposable
         RenderHeading();
         try
         {
-            submitNotice = files.Length == 0 ? T("请在已打开文件中选择要提交的文件。", "Select opened files to submit.")
+            submitNotice = files.Length == 0 ? Tr("review.selectOpenedFilesToSubmit")
                 : await open(files);
         }
         catch (OperationCanceledException) { }
@@ -251,7 +261,7 @@ internal sealed partial class ScopeView : UserControl, IDisposable
         UpdatePosition();
         UpdateRevert();
         status.IsVisible = rows.Count == 0;
-        var empty = Filtering ? T("没有匹配的文件", "No matching files") : T("没有本地变更", "No local changes");
+        var empty = Filtering ? Tr("commit.noMatchingFiles") : Tr("review.noLocalChanges");
         status.Child = status.IsVisible ? Pad(Label(source.Status ?? empty, Dim), 14, 12) : null;
         status.VerticalAlignment = V.Top;
     }
@@ -263,7 +273,7 @@ internal sealed partial class ScopeView : UserControl, IDisposable
             var section = row.Section;
             var icon = Closed(row) ? IconId.ChevronRight : IconId.ChevronDown;
             var info = section.Status ?? (section.Load != null
-                ? Filtering ? T("展开筛选", "Expand to filter") : T("展开查看", "Expand")
+                ? Filtering ? Tr("review.expandToFilter") : Tr("review.expand")
                 : Filtering ? $"{row.Count} / {section.Files.Length}" : row.Count.ToString());
             var count = Label(info, Dim, 12);
             var view = Columns("19,Auto,*", Icons.Create(icon, 13, Dim),
@@ -276,7 +286,7 @@ internal sealed partial class ScopeView : UserControl, IDisposable
             treeMode ? null : Path.GetDirectoryName(file.TreePath)?.Replace('\\', '/'));
         if (file.Stage == null || file.Conflict) return WithFileMenu(row, leaf);
         var stage = Tool(file.Staged ? IconId.Minus : IconId.Plus,
-            file.Staged ? T("取消暂存", "Unstage") : T("暂存", "Stage"), file.Stage, 14);
+            file.Staged ? Tr("review.unstage") : Tr("review.stage"), file.Stage, 14);
         return Columns("*,26", leaf, stage);
     }
 

@@ -13,7 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="$(ApplicationIcon)" Link="Assets/SessionArchive.ico" />
-    <Compile Include="../Heron/SessionArchive/ArchivePage.cs;../Heron/SessionArchive/ArchiveTranscript.cs;../Heron/SessionArchive/MemorySettingsView.cs;../Heron/SessionArchive/ArchiveAuditView.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../Heron/SessionArchive/ArchivePage.cs;../Heron/SessionArchive/ArchiveTranscript.cs;../Heron/SessionArchive/MemorySettingsView.cs;../Heron/SessionArchive/ArchiveAuditView.cs;../Heron/SessionArchive/L10n.cs;../Heron/SessionArchive/UiLanguage.cs" Link="%(Filename)%(Extension)" />
+    <HeronText Include="../Heron/SessionArchive/I18n/*.json" />
     <ProjectReference Include="../../Source/SessionArchive/Heron.SessionArchive.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Heron.ClientControls.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
     <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Abstractions/Heron.ClientFramework.Abstractions.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
@@ -21,4 +22,5 @@
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
     <PackageReference Include="Semi.Avalonia" Version="12.1.0.1" />
   </ItemGroup>
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

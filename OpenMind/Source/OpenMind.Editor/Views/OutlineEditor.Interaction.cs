@@ -178,14 +178,14 @@ public partial class OutlineEditor
                 var line = BranchGeometry.Create(new Point(parent.Left + 5, parent.Bottom), new Point(bounds.Left, bounds.Center.Y), BranchLine.Elbow, true);
                 edges.Add(new(line, stroke));
             }
-            var label = string.IsNullOrWhiteSpace(item.Node.Title) ? "主题" : item.Node.Title;
+            var label = string.IsNullOrWhiteSpace(item.Node.Title) ? Tr("defaults.topic") : item.Node.Title;
             topics.Add(new(bounds, SubtreeDragGhost.Label(label, bounds, text, 12, item.Depth == 0 ? FontWeight.SemiBold : FontWeight.Normal), fill, accent));
             foreach (var child in item.Node.VisibleChildren.Reverse()) pending.Push((child, item.Depth + 1, bounds));
         }
         if (pending.Count > 0)
         {
             var bounds = new Rect(12, topics.Count * 25 + 2, width - 10, 22);
-            topics.Add(new(bounds, SubtreeDragGhost.Label("… 更多子主题", bounds, text, 12, FontWeight.Normal), fill, accent));
+            topics.Add(new(bounds, SubtreeDragGhost.Label(Tr("topic.moreChildren"), bounds, text, 12, FontWeight.Normal), fill, accent));
         }
         _outlineDragGhost.Begin(topics, edges, default);
     }

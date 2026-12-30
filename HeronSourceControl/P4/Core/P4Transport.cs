@@ -82,7 +82,7 @@ internal static class P4OpenedRevisionRecords
         if (!depotFile.StartsWith("//", StringComparison.Ordinal)
             || !TryRevision(Value(record, "haveRev"), out var haveRev)
             || !TryRevision(Value(record, "headRev"), out var headRev))
-            return P4Query<P4OpenedRevision>.Fail(P4FailureKind.Unknown, $"fstat 返回无法识别的版本信息：{depotFile}");
+            return P4Query<P4OpenedRevision>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.fstat.badRevision", "fstat 返回无法识别的版本信息：{0}", depotFile));
         return P4Query<P4OpenedRevision>.Ok(new(depotFile, haveRev, headRev, Value(record, "headType"), Value(record, "action"))
         {
             HeadAction = Value(record, "headAction")
@@ -171,7 +171,7 @@ public interface IP4Transport : IDisposable
     /// <summary>验证当前账号的已有票据后修正本地环境；拉新预检不改变默认工作区。</summary>
     Task<string> RepairEnvironment(string user, string port, string client, string root,
         IReadOnlyList<string> directories, CancellationToken token, bool setDefault = true) =>
-        throw new NotSupportedException("当前 P4 传输不支持环境修正。");
+        throw new NotSupportedException(P4Text.Tr("transport.unsupported.repairEnvironment", "当前 P4 传输不支持环境修正。"));
     Task<P4Query<string>> ReadSetting(string name, CancellationToken token);
     Task<P4Outcome> SetDefaultClient(string client, CancellationToken token);
     // ---- 会话与身份 ----
@@ -195,18 +195,18 @@ public interface IP4Transport : IDisposable
 
     /// <summary>Return client paths for mapped files with a live head revision (fstat -Op).</summary>
     Task<P4Query<IReadOnlyList<string>>> LiveClientFiles(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token) =>
-        Task.FromResult(P4Query<IReadOnlyList<string>>.Fail(P4FailureKind.Unknown, "当前传输不支持批量查询已映射文件。"));
+        Task.FromResult(P4Query<IReadOnlyList<string>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.liveClientFiles", "当前传输不支持批量查询已映射文件。")));
 
     /// <summary>目录浏览（等价 -ztag dirs [-C] dirSpec）；无子目录（"no such file(s)"）视为空结果而非失败。</summary>
     Task<P4Query<IReadOnlyList<string>>> Dirs(P4CallContext context, string dirSpec, CancellationToken token, bool clientMappedOnly = true) =>
-        Task.FromResult(P4Query<IReadOnlyList<string>>.Fail(P4FailureKind.Unknown, "当前传输不支持目录浏览。"));
+        Task.FromResult(P4Query<IReadOnlyList<string>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.dirs", "当前传输不支持目录浏览。")));
 
     /// <summary>同步预估（等价 -ztag sync -n），返回文件数、字节数与逐文件大小。</summary>
     Task<P4Query<P4SyncEstimate>> PreviewSync(P4CallContext context, string fileSpec, CancellationToken token);
 
     /// <summary>同一条 sync -n 预估一批显式文件。缺失文件报错，空集合不得退化为整个工作区。</summary>
     Task<P4Query<P4SyncEstimate>> PreviewSyncBatch(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token) =>
-        Task.FromResult(P4Query<P4SyncEstimate>.Fail(P4FailureKind.Unknown, "当前传输不支持批量同步预估。"));
+        Task.FromResult(P4Query<P4SyncEstimate>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.previewSyncBatch", "当前传输不支持批量同步预估。")));
 
     /// <summary>sync -n 的预览行（待更新文件的用户可见行）；"file(s) up-to-date" 视为空结果而非失败。</summary>
     Task<P4Query<IReadOnlyList<string>>> SyncPreview(P4CallContext context, string fileSpec, CancellationToken token);
@@ -216,7 +216,7 @@ public interface IP4Transport : IDisposable
 
     /// <summary>opened 完整条目（等价 -ztag opened）；返回每个已打开文件的 depot 路径、所属 CL、动作、版本与类型。</summary>
     Task<P4Query<IReadOnlyList<P4OpenedEntry>>> OpenedEntries(P4CallContext context, string? fileSpec, CancellationToken token) =>
-        Task.FromResult(P4Query<IReadOnlyList<P4OpenedEntry>>.Fail(P4FailureKind.Unknown, "当前传输不支持查询 opened 详情。"));
+        Task.FromResult(P4Query<IReadOnlyList<P4OpenedEntry>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.openedEntries", "当前传输不支持查询 opened 详情。")));
 
     /// <summary>只查询当前工作区已打开文件的 have/head 版本及文件类型（fstat -Ro）。</summary>
     Task<P4Query<IReadOnlyList<P4OpenedRevision>>> OpenedRevisions(P4CallContext context, string fileSpec, CancellationToken token);
@@ -235,7 +235,7 @@ public interface IP4Transport : IDisposable
 
     /// <summary>读取现有流的定义（stream -o），包含 Paths、Remapped、Ignored 等映射字段。</summary>
     Task<P4Query<IReadOnlyDictionary<string, string>>> ReadStreamSpec(P4CallContext context, string stream, CancellationToken token) =>
-        Task.FromResult(P4Query<IReadOnlyDictionary<string, string>>.Fail(P4FailureKind.Unknown, "当前传输不支持读取 Stream 定义。"));
+        Task.FromResult(P4Query<IReadOnlyDictionary<string, string>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.readStreamSpec", "当前传输不支持读取 Stream 定义。")));
 
     // ---- changelist ----
 
@@ -249,28 +249,28 @@ public interface IP4Transport : IDisposable
 
     /// <summary>读取 CL 表单（等价 change -o N），返回原始 spec 文本，供调用方只改需要改的字段。</summary>
     Task<P4Query<string>> ReadChangeSpec(P4CallContext context, long change, CancellationToken token) =>
-        Task.FromResult(P4Query<string>.Fail(P4FailureKind.Unknown, "当前 P4 传输不支持读取 CL 表单。"));
+        Task.FromResult(P4Query<string>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.readChangeSpec", "当前 P4 传输不支持读取 CL 表单。")));
 
     /// <summary>
     /// 提交 CL 表单（等价 change -i，spec 经输入通道传入，绝不进命令行）。
     /// 用于新建 CL 与修改已有 CL 的描述；成功时返回 p4 的输出行（新建时含 "Change N created."）。
     /// </summary>
     Task<P4Outcome> WriteChangeSpec(P4CallContext context, string specForm, CancellationToken token) =>
-        Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, "当前 P4 传输不支持写入 CL 表单。"));
+        Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.writeChangeSpec", "当前 P4 传输不支持写入 CL 表单。")));
 
     /// <summary>
     /// 把已打开文件挪到另一个 CL（等价 reopen -c N specs）。<paramref name="change"/> 为 0 表示移回 default。
     /// 这是“移动”而非“复制”：文件会从原 CL 迁走。
     /// </summary>
     Task<P4Outcome> ReopenFiles(P4CallContext context, long change, IReadOnlyList<string> fileSpecs, CancellationToken token) =>
-        Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, "当前 P4 传输不支持挪动 CL 文件。"));
+        Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.reopenFiles", "当前 P4 传输不支持挪动 CL 文件。")));
 
     /// <summary>
     /// 提交 CL（等价 submit -c N）。服务端 trigger（提交检测、白名单）在此照常生效，
     /// 因为这就是一次普通的 p4 submit。
     /// </summary>
     Task<P4Outcome> SubmitChange(P4CallContext context, long change, CancellationToken token) =>
-        Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, "当前 P4 传输不支持提交 CL。"));
+        Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.submitChange", "当前 P4 传输不支持提交 CL。")));
 
     // ---- 变更操作 ----
 
@@ -308,7 +308,7 @@ public interface IP4Transport : IDisposable
 
     /// <summary>只读查询当前 P4 用户的最高权限（protects -m）；无法确认时不能执行管理员删除命令。</summary>
     Task<P4Query<string>> GetMaxProtection(P4CallContext context, CancellationToken token) =>
-        Task.FromResult(P4Query<string>.Fail(P4FailureKind.PermissionDenied, "当前 P4 传输无法确认管理员权限。"));
+        Task.FromResult(P4Query<string>.Fail(P4FailureKind.PermissionDenied, P4Text.Tr("transport.unsupported.maxProtection", "当前 P4 传输无法确认管理员权限。")));
 
     /// <summary>删除 client（等价 client -d [-f [-Fs|-Fd]]）；<paramref name="force"/> 用于删除他人 Workspace，
     ///     <paramref name="dropShelves"/>（需 force）以 -Fd 连同 shelved 内容一起删除。</summary>

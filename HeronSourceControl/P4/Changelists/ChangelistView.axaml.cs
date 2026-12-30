@@ -89,7 +89,7 @@ public sealed partial class ChangelistView : UserControl, IDisposable
                 return;
             }
             ClearResults();
-            SetStatus("请输入有效的 CL 编号，可用逗号、空格、分号或换行分隔。", isError: true);
+            SetStatus(Tr("changelists.invalidNumbers"), isError: true);
             ResultsPopup.IsOpen = true;
         }
         finally
@@ -114,7 +114,7 @@ public sealed partial class ChangelistView : UserControl, IDisposable
         P4WorkspaceConnection? connection = null;
         try
         {
-            SetStatus("正在准备查询…");
+            SetStatus(Tr("changelists.preparingQuery"));
             ResultsPopup.IsOpen = true;
             var explicitWorkspace = string.IsNullOrWhiteSpace(workspaceDirectory) ? null : workspaceDirectory.Trim();
             var detected = explicitWorkspace == null ? await FindDefaultWorkspaceAsync(changelists, request.Token) : null;
@@ -125,7 +125,7 @@ public sealed partial class ChangelistView : UserControl, IDisposable
             foreach (var change in changes)
             {
                 if (request.IsCancellationRequested) break;
-                SetStatus($"正在查询 CL {change}（{loaded.Count + failed + 1}/{changes.Count}）…");
+                SetStatus(Tr("changelists.queryingCl", change, loaded.Count + failed + 1, changes.Count));
                 try
                 {
                     var submitted = await changelists.ReadAsync(change, workspace, request.Token, connection);
@@ -139,7 +139,7 @@ public sealed partial class ChangelistView : UserControl, IDisposable
                 catch (Exception error) when (error is not P4ConnectionException)
                 {
                     failed++;
-                    alerts.Add($"CL {change} 查询失败：{error.GetBaseException().Message}");
+                    alerts.Add(Tr("changelists.queryFailed", change, error.GetBaseException().Message));
                 }
             }
         }
@@ -176,7 +176,7 @@ public sealed partial class ChangelistView : UserControl, IDisposable
                 Assets = change.Assets.Where(asset => wanted.Contains(asset.DepotPath)).ToArray(),
             }).ToList();
             var missing = wanted.Except(matches.SelectMany(change => change.Assets).Select(asset => asset.DepotPath));
-            alerts.AddRange(missing.Select(path => $"所选提交单中找不到：{path}"));
+            alerts.AddRange(missing.Select(path => Tr("changelists.missingInSelected", path)));
             if (alerts.Count == 0) loaded = matches;
             else loaded.Clear();
         }
@@ -188,8 +188,8 @@ public sealed partial class ChangelistView : UserControl, IDisposable
         }
 
         SetStatus(loaded.Count > 0
-            ? $"已找到 {loaded.Count}/{changes.Count} 个 CL · {loaded.Sum(change => change.Assets.Count)} 个文件"
-            : "没有可打开的 CL", isError: loaded.Count == 0);
+            ? Tr("changelists.foundSummary", loaded.Count, changes.Count, loaded.Sum(change => change.Assets.Count))
+            : Tr("changelists.noneToOpen"), isError: loaded.Count == 0);
         LookupWarning.Text = string.Join('\n', alerts);
         LookupAlerts.IsVisible = alerts.Count > 0;
         if (workspace == null || loaded.Count == 0)
@@ -316,7 +316,7 @@ public sealed partial class ChangelistView : UserControl, IDisposable
         if (activeQuery == null) return;
         activeQuery.Cancel();
         CancelButton.IsEnabled = false;
-        SetStatus("正在取消查询…");
+        SetStatus(Tr("changelists.cancellingQuery"));
     }
 
     private void UpdateControls()
@@ -347,6 +347,6 @@ internal sealed record ChangelistSearchResult(P4SubmittedChangelist Change)
 {
     public Bitmap Icon => Change.IsPending ? P4VIcons.PendingChangelistIcon : P4VIcons.SubmittedChangelistIcon;
     public string Title => $"CL {Change.Number}";
-    public string FileCount => $"{Change.Assets.Count} 个文件";
+    public string FileCount => Tr("common.fileCount", Change.Assets.Count);
     public string Description => Change.Description;
 }

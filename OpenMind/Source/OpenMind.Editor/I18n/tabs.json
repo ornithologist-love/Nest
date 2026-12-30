@@ -1,0 +1,10 @@
+{
+  "tabs.closeNamed": { "zh-Hans": "关闭 {0}", "en": "Close {0}" },
+  "tabs.closeTip": { "zh-Hans": "关闭标签页 · Ctrl+W", "en": "Close tab · Ctrl+W" },
+  "tabs.close": { "zh-Hans": "关闭标签页", "en": "Close tab" },
+  "tabs.closeOthers": { "zh-Hans": "关闭其他标签页", "en": "Close other tabs" },
+  "tabs.copyPath": { "zh-Hans": "复制文件路径", "en": "Copy file path" },
+  "tabs.all": { "zh-Hans": "所有标签页", "en": "All tabs" },
+  "tabs.new": { "zh-Hans": "新建标签页", "en": "New tab" },
+  "tabs.newTip": { "zh-Hans": "新建脑图 · Ctrl+N", "en": "New map · Ctrl+N" }
+}

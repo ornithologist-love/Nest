@@ -21,7 +21,7 @@ public static class MindMapFileFormatRegistry
         new(MindMapFileFormat.MindMaster, "MindMaster", ["emmx", "eddx", "mind"], "emmx", canWrite: false, isText: false, requiresBinary: true),
         new(
             MindMapFileFormat.BaiduMindMap,
-            "百度脑图",
+            Tr("formatName.baidu"),
             ["km"],
             "km",
             canWrite: false,
@@ -30,7 +30,7 @@ public static class MindMapFileFormatRegistry
         new(MindMapFileFormat.MindNow, "MindNow", ["mindnow"], "mindnow", canWrite: false, isText: false, requiresBinary: true),
         new(
             MindMapFileFormat.Image,
-            "图片",
+            Tr("topic.picture"),
             ["png", "jpg", "jpeg", "gif"],
             "png",
             canWrite: false,

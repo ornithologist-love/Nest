@@ -18,7 +18,7 @@ internal sealed class DesktopFonts : FontCollectionBase
         {
             var name = $"{face}-{weight}.ttf";
             using var stream = File.OpenRead(Path.Combine(directory, name));
-            if (!TryAddGlyphTypeface(stream, out _)) throw new InvalidOperationException($"无法加载桌面字体 {name}");
+            if (!TryAddGlyphTypeface(stream, out _)) throw new InvalidOperationException(Tr("fonts.loadFailed", name));
         }
     }
 

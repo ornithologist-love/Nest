@@ -92,7 +92,7 @@ internal static class P4VIntegration
     internal static P4VIntegrationResult Install(string? executablePath = null, bool? fileShortcut = null)
     {
         if (IsP4VRunning())
-            return new(false, "检测到 P4V 正在运行，请先关闭 P4V 再点击接入（否则 P4V 退出时会覆盖配置）。");
+            return new(false, Tr("integration.p4vRunningInstall"));
 
         var exe = Path.GetFullPath(executablePath ?? CurrentExecutablePath);
         var dir = P4QtDirectory;
@@ -107,19 +107,19 @@ internal static class P4VIntegration
             UpdateDiffAssociations(settingsPath, exe, install: true);
             UpdateCustomTools(toolsPath, exe, install: true, fileShortcut);
             return new(true, fileShortcut == true
-                ? "重启 P4V 后，Ctrl+D 打开 HeronSourceControl 文件对比，Ctrl+Alt+D 使用原生对比。"
-                : "已同步文件对比与整单对比右键菜单，重启 P4V 生效。");
+                ? Tr("integration.shortcutInstalled")
+                : Tr("integration.menusInstalled"));
         }
         catch (Exception error)
         {
-            return new(false, "写入 P4V 配置失败：" + error.GetBaseException().Message);
+            return new(false, Tr("integration.writeFailed", error.GetBaseException().Message));
         }
     }
 
     internal static P4VIntegrationResult Uninstall()
     {
         if (IsP4VRunning())
-            return new(false, "检测到 P4V 正在运行，请先关闭 P4V 再取消接入。");
+            return new(false, Tr("integration.p4vRunningUninstall"));
 
         var dir = P4QtDirectory;
         try
@@ -128,11 +128,11 @@ internal static class P4VIntegration
             var toolsPath = Path.Combine(dir, "customtools.xml");
             if (File.Exists(toolsPath)) UpdateCustomTools(toolsPath, "", install: false, fileShortcut: false);
             if (File.Exists(settingsPath)) UpdateDiffAssociations(settingsPath, "", install: false);
-            return new(true, "已取消 P4V 接入，重启 P4V 后恢复默认。");
+            return new(true, Tr("integration.uninstalled"));
         }
         catch (Exception error)
         {
-            return new(false, "移除 P4V 配置失败：" + error.GetBaseException().Message);
+            return new(false, Tr("integration.removeFailed", error.GetBaseException().Message));
         }
     }
 
@@ -201,7 +201,7 @@ internal static class P4VIntegration
 
         var root = doc.Root;
         if (root?.Name != "PropertyList" || (string?)root.Attribute("varName") != "ApplicationSettings")
-            throw new InvalidDataException("无法识别 P4V ApplicationSettings.xml 格式。");
+            throw new InvalidDataException(Tr("integration.badAppSettings"));
 
         var diff = root.Elements("Associations")
             .FirstOrDefault(e => (string?)e.Attribute("varName") == "DiffAssociations");
@@ -218,7 +218,7 @@ internal static class P4VIntegration
             if (diff.Element("RunExternal") is not { } runExternal)
                 diff.AddFirst(new XElement("RunExternal", "true"));
             else if (!IsEnabled(runExternal))
-                throw new InvalidOperationException("P4V 已关闭外部 Diff；请在 P4V 设置中先开启，不会自动覆盖全局开关。");
+                throw new InvalidOperationException(Tr("integration.externalDiffOff"));
 
             foreach (var ext in DiffExtensions)
             {
@@ -234,7 +234,7 @@ internal static class P4VIntegration
                 {
                     var current = existing.Element("Application")?.Value.Trim().Trim('"');
                     if (!IsHeronSourceControlExecutable(current))
-                        throw new InvalidOperationException($"P4V 中 {ext} 已有对比设置，不会覆盖。请在 P4V 中先调整该条目。");
+                        throw new InvalidOperationException(Tr("integration.diffExists", ext));
                     SetOrAddChild(existing, "Application", exe);
                     SetOrAddChild(existing, "Arguments", DiffArguments);
                 }
@@ -283,7 +283,7 @@ internal static class P4VIntegration
         XDocument? keys = null;
         if (fileShortcut is { } enable && enable != wasEnabled)
         {
-            if (!File.Exists(keysPath)) throw new InvalidOperationException("请先运行一次 P4V 并关闭，生成快捷键配置。");
+            if (!File.Exists(keysPath)) throw new InvalidOperationException(Tr("integration.runP4VOnce"));
             keysBytes = File.ReadAllBytes(keysPath);
             keys = XDocument.Load(new MemoryStream(keysBytes), LoadOptions.PreserveWhitespace);
             ConfigureShortcut(keys, doc, enable);
@@ -301,7 +301,7 @@ internal static class P4VIntegration
     internal static void ConfigureShortcut(XDocument keys, XDocument tools, bool enable)
     {
         if ((string?)keys.Root?.Attribute("varName") != "ApplicationShortcuts")
-            throw new InvalidDataException("无法识别 P4V 快捷键配置。");
+            throw new InvalidDataException(Tr("integration.badKeys"));
         var actions = keys.Root!.Elements("String").ToArray();
         var native = actions.Where(e => (string?)e.Attribute("varName") is "diff" or "diffAgainstFile").ToArray();
         var def = Tool(tools, FileToolName)?.Element("Definition");
@@ -310,7 +310,7 @@ internal static class P4VIntegration
             if (def == null || !string.IsNullOrEmpty(def.Element("Shortcut")?.Value) ||
                 native.Length == 0 || native.Any(e => e.Value != FileKey) ||
                 actions.Except(native).Concat(tools.Descendants("Shortcut")).Any(e => e.Value is FileKey or NativeKey))
-                throw new InvalidOperationException("P4V 快捷键已有自定义设置。请保留现有绑定，使用 HeronSourceControl 的文件对比右键菜单。");
+                throw new InvalidOperationException(Tr("integration.customKeys"));
         }
         foreach (var action in native)
             if (enable || action.Value == NativeKey) action.Value = enable ? NativeKey : FileKey;
@@ -321,7 +321,7 @@ internal static class P4VIntegration
     {
         var root = doc.Root;
         if (root?.Name != "CustomToolDefList")
-            throw new InvalidDataException("无法识别 P4V customtools.xml 格式。");
+            throw new InvalidDataException(Tr("integration.badCustomTools"));
 
         var existing = Tool(doc, name);
 
@@ -340,7 +340,7 @@ internal static class P4VIntegration
             {
                 var def = existing.Element("Definition")!;
                 if (!IsHeronSourceControlExecutable(def.Element("Command")?.Value.Trim().Trim('"')))
-                    throw new InvalidOperationException("P4V 已有同名自定义工具，不会覆盖。请在 P4V 中先调整该条目。");
+                    throw new InvalidOperationException(Tr("integration.toolExists"));
                 SetOrAddChild(def, "Name", name);
                 SetOrAddChild(def, "Command", exe);
                 SetOrAddChild(def, "Arguments", arguments);
@@ -362,7 +362,7 @@ internal static class P4VIntegration
         {
             doc.Save(temp, disableFormatting ? SaveOptions.DisableFormatting : SaveOptions.None);
             if (IsP4VRunning())
-                throw new InvalidOperationException("P4V 在写入期间启动，已中止写入。");
+                throw new InvalidOperationException(Tr("integration.p4vStartedDuringWrite"));
             if (original != null) File.Replace(temp, path, null);
             else File.Move(temp, path, overwrite: true);
         }

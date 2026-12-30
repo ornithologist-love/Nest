@@ -42,42 +42,42 @@ public sealed partial class PendingHomeView
                     Owned.Add(change.Number);
             if (Local != null)
             {
-                if (Local.Files.Any(f => !f.Exists)) Problem = "所选项目中有本地缺失的文件，请先移出选择。";
+                if (Local.Files.Any(f => !f.Exists)) Problem = Tr("pending.dragMissingLocal");
                 return;
             }
             if (Pressed == null || Rows.Any(n => n.IsMore || n.IsChangelist || n.InShelf != Pressed.InShelf))
             {
-                Problem = "请单独拖动签出文件或搁置文件，不要混选整单。";
+                Problem = Tr("pending.dragOpenedOrShelf");
                 return;
             }
             if (Rows.Any(n => !Owned.Contains(n.ChangeNumber)))
             {
-                Problem = "只能拖动当前工作区中自己的文件。";
+                Problem = Tr("pending.dragOwnFilesOnly");
                 return;
             }
             if (Pressed.InShelf)
             {
                 if (Rows.Any(n => n.ChangeNumber != Pressed.ChangeNumber))
                 {
-                    Problem = "每次只能从一个搁置单取回文件。";
+                    Problem = Tr("pending.dragOneShelf");
                     return;
                 }
                 Shelf = view.SelectedShelf(Rows);
-                if (Shelf == null) Problem = "没有符合当前筛选条件的搁置文件。";
+                if (Shelf == null) Problem = Tr("pending.noMatchingShelfFiles");
                 else
                 {
                     ShelfLabel = $"CL {Shelf.Number}";
                     if (Shelf.ShelfFiles != null)
                     {
                         var count = Rows.SelectMany(view.SummaryFiles).DistinctBy(f => f.DepotPath, StringComparer.Ordinal).Count();
-                        if (count == 0) Problem = "没有符合当前筛选条件的搁置文件。";
-                        ShelfLabel += $" 的 {count} 个文件";
+                        if (count == 0) Problem = Tr("pending.noMatchingShelfFiles");
+                        ShelfLabel += Tr("pending.shelfFilesSuffix", count);
                     }
                 }
                 return;
             }
             Files = Rows.SelectMany(n => n.OpenedFiles()).DistinctBy(f => f.DepotPath, StringComparer.Ordinal).ToArray();
-            if (Files.Length == 0) Problem = "没有符合当前筛选条件的签出文件。";
+            if (Files.Length == 0) Problem = Tr("pending.noMatchingOpenedFiles");
             foreach (var file in Files)
             {
                 Counts[file.ChangeNumber] = Counts.GetValueOrDefault(file.ChangeNumber) + 1;
@@ -89,18 +89,18 @@ public sealed partial class PendingHomeView
         {
             if (Problem != null) return new(DropAction.None, Problem);
             if (row == null || row.IsMore)
-                return new(DropAction.None, "拖到待提交单的标题、目录或文件，也可以拖到上方按钮。");
-            if (!Owned.Contains(row.ChangeNumber)) return new(DropAction.None, "目标单不属于当前用户。");
+                return new(DropAction.None, Tr("pending.dropHint"));
+            if (!Owned.Contains(row.ChangeNumber)) return new(DropAction.None, Tr("pending.targetNotOwned"));
             var number = row.ChangeNumber;
             if (Local != null)
-                return row.InShelf ? new(DropAction.None, "请拖到待提交单，不能直接写入搁置。")
+                return row.InShelf ? new(DropAction.None, Tr("pending.dropPendingNotShelf"))
                     : new(DropAction.Incoming, FileDropHint(number), number);
             var label = number == 0 ? "default" : $"CL {number}";
             if (row.InShelf)
             {
                 if (row.IsShelf && Shelf == null && Counts.Count == 1 && Counts.ContainsKey(number))
-                    return new(DropAction.Shelve, $"搁置到 {label} · {Files.Length} 个文件…", number);
-                return new(DropAction.None, Shelf == null ? "请拖到同一单的「搁置的文件」标题。" : "请拖到待提交单的标题或签出文件。");
+                    return new(DropAction.Shelve, Tr("pending.shelveToCount", label, Files.Length), number);
+                return new(DropAction.None, Shelf == null ? Tr("pending.dropSameShelfTitle") : Tr("pending.dropPendingOrOpened"));
             }
             if (Shelf != null)
             {
@@ -108,16 +108,16 @@ public sealed partial class PendingHomeView
                 {
                     if (source.IsRemoved || local.IsRemoved || !P4ChangelistSource.CanPreview(source) ||
                         !P4ChangelistSource.CanPreview(local))
-                        return new(DropAction.None, "无法对比该文件。要取回，请拖到待提交单标题。");
-                    return new(DropAction.Compare, "对比搁置版与本地 · " + source.FileName, number);
+                        return new(DropAction.None, Tr("pending.cannotCompareDropTitle"));
+                    return new(DropAction.Compare, Tr("pending.compareShelfLocal", source.FileName), number);
                 }
-                return new(DropAction.Unshelve, $"从 {ShelfLabel} 取回到 {label}…", number);
+                return new(DropAction.Unshelve, Tr("pending.unshelveFromTo", ShelfLabel, label), number);
             }
             var count = Files.Length - Counts.GetValueOrDefault(number);
             var paired = MoveSources.Count > (MoveSources.Contains(number) ? 1 : 0)
-                ? " · 改名会连同另一端移入" : "";
-            return count == 0 ? new(DropAction.None, $"这些文件已经在 {label} 中。")
-                : new(DropAction.Move, $"移到 {label} · {count} 个文件{paired}", number);
+                ? Tr("pending.renameMovesPair") : "";
+            return count == 0 ? new(DropAction.None, Tr("pending.alreadyInTarget", label))
+                : new(DropAction.Move, Tr("pending.moveToCount", label, count, paired), number);
         }
     }
 
@@ -245,18 +245,18 @@ public sealed partial class PendingHomeView
         {
             if (button == PendingMode) return new(DropAction.Incoming, FileDropHint(null));
             if (button == NewChangelistButton) return new(DropAction.Incoming, FileDropHint(-1), -1);
-            return new(DropAction.None, "拖到「待提交」选择目标单，或拖到「新建 CL」。");
+            return new(DropAction.None, Tr("pending.dropPendingOrNew"));
         }
         if (button == NewChangelistButton)
-            return drag.Shelf != null ? new(DropAction.Unshelve, $"从 {drag.ShelfLabel} 取回到新建待提交单…", -1)
-                : new(DropAction.Create, $"新建待提交单，移入 {drag.Files.Length} 个文件…");
+            return drag.Shelf != null ? new(DropAction.Unshelve, Tr("pending.unshelveToNew", drag.ShelfLabel), -1)
+                : new(DropAction.Create, Tr("pending.createAndMove", drag.Files.Length));
         if (button == MovePendingButton && drag.Shelf == null)
-            return new(DropAction.Move, $"为 {drag.Files.Length} 个文件选择目标单…");
+            return new(DropAction.Move, Tr("pending.chooseTargetForCount", drag.Files.Length));
         if (button == ShelvePendingButton && drag.Shelf == null && drag.Counts.Count == 1)
-            return new(DropAction.Shelve, $"搁置 {drag.Files.Length} 个文件…");
+            return new(DropAction.Shelve, Tr("pending.shelveCount", drag.Files.Length));
         if (button == UnshelvePendingButton && drag.Shelf != null)
-            return new(DropAction.Unshelve, $"取回 {drag.ShelfLabel}…");
-        return new(DropAction.None, "当前选择不支持这个操作。");
+            return new(DropAction.Unshelve, Tr("pending.unshelveLabel", drag.ShelfLabel));
+        return new(DropAction.None, Tr("pending.selectionUnsupported"));
     }
 
     private (PendingTreeNode? Row, Button? Tool) HitDragTarget(Point point)
@@ -273,10 +273,10 @@ public sealed partial class PendingHomeView
     {
         var (hover, tool) = HitDragTarget(drag.Position);
         var target = tool != null ? ButtonDrop(drag, tool) : drag.Local != null && localMode
-            ? new PendingDrop(DropAction.None, drag.Problem ?? $"已选 {drag.Local.Files.Length} 项，拖到「待提交」选单或「新建 CL」。")
+            ? new PendingDrop(DropAction.None, drag.Problem ?? Tr("pending.selectedDragHint", drag.Local.Files.Length))
             : drag.Target(hover);
         var valid = target.Action != DropAction.None;
-        DragHint.Text = target.Hint + "   ·   Esc 取消";
+        DragHint.Text = Tr("pending.escCancel", target.Hint);
         DragHint.Classes.Set("blocked", !valid);
         foreach (var button in dragButtons) button.Classes.Set("activeTarget", button == tool && valid);
         // Auto-scrolling reuses containers. Reapply the state to realized rows only.
@@ -334,7 +334,8 @@ public sealed partial class PendingHomeView
                 e.Handled = true;
                 PendingTree.SelectedItem = row;
             }
-            if (row.File is { } file && !SummaryDock.IsVisible) _ = OpenPeekAsync(drag.Snapshot.Workspace, file);
+            if (row.File is { } file && !SummaryDock.IsVisible && (!Embedded || Peek.IsVisible))
+                _ = OpenPeekAsync(drag.Snapshot.Workspace, file);
             else if (row is { IsShelf: true, Changelist.ShelfFiles: null }) _ = LoadShelfAsync(row);
             return;
         }

@@ -28,20 +28,20 @@ public partial class MainWindowViewModel
             await TopicClipboard.WriteAsync(_applicationActionService.Clipboard, branches);
             if (!cut)
             {
-                StatusText = $"已复制 {branches.Length} 个分支";
+                StatusText = Tr("status.copiedBranches", branches.Length);
                 return;
             }
             // 剪贴板写入期间可能换了文档、编辑了主题或重新选中节点。
             if (!ReferenceEquals(selection, SelectedNodes) || !ReferenceEquals(step, History[HistoryIndex]))
             {
-                StatusText = "内容或选择已改变，已复制并保留原主题";
+                StatusText = Tr("status.copiedKeep");
                 return;
             }
-            RemoveSelected("剪切");
+            RemoveSelected(Tr("edit.cut"));
         }
         catch (Exception ex)
         {
-            StatusText = $"{(cut ? "剪切" : "复制")}失败，{ex.Message}";
+            StatusText = Tr("status.editFailed", (cut ? Tr("edit.cut") : Tr("edit.copy")), ex.Message);
         }
         finally
         {
@@ -52,7 +52,7 @@ public partial class MainWindowViewModel
     void IMindMapEditorController.PastePicture(MindMapNode node, PictureAsset picture)
     {
         if (IsPreview || IsDocumentBusy || !_observedNodes.Contains(node) || SelectedNode != node || SelectedNodes.Count != 1) return;
-        StyleSelection(style => style.WithPicture(picture), "粘贴图片");
+        StyleSelection(style => style.WithPicture(picture), Tr("history.pasteImage"));
     }
 
     public async Task PasteTopicsAsync()
@@ -66,23 +66,23 @@ public partial class MainWindowViewModel
             var (branches, picture) = await TopicClipboard.ReadAsync(_applicationActionService.Clipboard);
             if (!ReferenceEquals(selection, SelectedNodes) || !_observedNodes.Contains(target))
             {
-                StatusText = "选择已改变，已取消粘贴";
+                StatusText = Tr("status.pasteCanceled");
                 return;
             }
             if (picture != null)
             {
                 if (!HasSelection) SelectNodes([Root]);
-                StyleSelection(style => style.WithPicture(picture), "粘贴图片");
+                StyleSelection(style => style.WithPicture(picture), Tr("history.pasteImage"));
             }
             else if (branches.Length > 0)
             {
                 InsertBranches(target, branches);
             }
-            else StatusText = "剪贴板里没有可粘贴的主题、文字或图片";
+            else StatusText = Tr("status.clipboardEmpty");
         }
         catch (Exception ex)
         {
-            StatusText = $"粘贴失败，{ex.Message}";
+            StatusText = Tr("edit.pasteFailed", ex.Message);
         }
         finally
         {

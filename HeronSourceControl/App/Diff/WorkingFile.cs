@@ -20,7 +20,7 @@ internal sealed record WorkingFile(string Path, Encoding Encoding)
 
     internal void Save(string expected, string text)
     {
-        if (!Writable(Path)) throw new IOException(T("工作区文件已删除或不可写。", "The working file is missing or read-only."));
+        if (!Writable(Path)) throw new IOException(Tr("diff.edit.theWorkingFileIsMissing"));
         var temp = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Path)!, $".heron-{Guid.NewGuid():N}.tmp");
         // Encode before replacing anything. Strict encodings reject characters
         // that cannot round-trip through the original code page.
@@ -38,8 +38,7 @@ internal sealed record WorkingFile(string Path, Encoding Encoding)
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(temp, File.GetUnixFileMode(Path));
             using var input = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             if (input.Length != preamble.Length + previous.Length || !Matches(input, preamble) || !Matches(input, previous))
-                throw new IOException(T("磁盘文件已被其他程序修改。未覆盖磁盘，请重新核对差异。",
-                    "The file changed on disk. Nothing was overwritten. Review the changes again."));
+                throw new IOException(Tr("diff.theFileChangedOnDisk"));
             File.Replace(temp, Path, null);
         }
         finally { File.Delete(temp); }

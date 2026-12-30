@@ -21,9 +21,9 @@ namespace OpenMind.Views;
 
 public partial class OutlineEditor : UserControl
 {
-    private const string DefaultCenterTopicPlaceholder = "中心主题";
-    private const string DefaultTopicPlaceholder = "主题";
-    private const string DefaultNotePlaceholder = "备注";
+    private static string DefaultCenterTopicPlaceholder => Tr("defaults.center");
+    private static string DefaultTopicPlaceholder => Tr("defaults.topic");
+    private static string DefaultNotePlaceholder => Tr("defaults.note");
 
     private const double IndentSize = 14;
     private const double BranchHandleColumnWidth = 18;
@@ -395,7 +395,7 @@ public partial class OutlineEditor : UserControl
                 ? "M3 0 L8 5 3 10 1.8 8.8 5.6 5 1.8 1.2Z"
                 : "M0 3 L1.2 1.8 5 5.6 8.8 1.8 10 3 5 8Z")
         };
-        OutlineToolTip.SetTip(handle, node.IsCollapsed ? "展开分支" : "折叠分支");
+        OutlineToolTip.SetTip(handle, node.IsCollapsed ? Tr("topic.expandBranch") : Tr("topic.collapseBranch"));
     }
 
     private Control CreateOutlineDot(MindMapNode node)

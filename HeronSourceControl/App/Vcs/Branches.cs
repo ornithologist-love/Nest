@@ -120,15 +120,15 @@ internal sealed partial class WorkspaceView
             Item(title, async () => { close?.Invoke(); await action(); }, enabled);
         yield return Command(Tr("branches.menu.checkout"), () => Checkout(root, name, h.Branch?.Kind), other);
         yield return Command(Tr("branches.menu.newFrom", name), () => NewBranch(root, name));
-        yield return Command(T("在日志中显示", "Show in log"), Sync(() => SetRef(new(root, h.Branch?.FullRef ?? "refs/tags/" + name, name))));
+        yield return Command(Tr("branches.showInLog"), Sync(() => SetRef(new(root, h.Branch?.FullRef ?? "refs/tags/" + name, name))));
         yield return Command(Tr("branches.menu.compare", current), () => Compare(root, name), other);
         yield return Command(Tr("branches.menu.showDiff"), () => CompareWorking(root, name));
         yield return Command(Tr("branches.menu.aiReview", current, name), () => Review(root, new ReviewScope.BranchCompare(name, "HEAD")), other);
         yield return new Separator();
         if (h.Tag != null)
         {
-            yield return Command(T("推送标签…", "Push tag…"), () => RemoteTag(root, name, false));
-            yield return Command(T("删除远程标签…", "Delete remote tag…"), () => RemoteTag(root, name, true));
+            yield return Command(Tr("branches.pushTag"), () => RemoteTag(root, name, false));
+            yield return Command(Tr("branches.deleteRemoteTag"), () => RemoteTag(root, name, true));
             yield return Command(Tr("branches.menu.delete"), async () =>
             {
                 if (await Forms.Confirm(host, Tr("tag.delete.title"), Tr("tag.delete.message", name)))
@@ -158,13 +158,13 @@ internal sealed partial class WorkspaceView
 
     async Task NewBranch(Root root, string? start = null)
     {
-        var name = Input(T("分支名称", "Branch name"));
+        var name = Input(Tr("branches.branchName"));
         var checkout = Check(Tr("ops.newBranch.checkout"), true);
-        var sync = Check(T("在全部仓库新建分支", "Create in all roots"), Settings.GetBool("sync", false));
+        var sync = Check(Tr("branches.createInAllRoots"), Settings.GetBool("sync", false));
         sync.IsVisible = Roots.Count > 1 && start == null;
         if (!await Forms.Show(host, Tr("ops.newBranch.title"), Stack(10, Label(root.Name + "   /   " + (start ?? root.Branch)),
             name, checkout, sync), Tr("ops.newBranch.confirm"), focus: name,
-            validate: () => Empty(name.Text) == null ? T("请输入分支名称", "Enter a branch name") : null)) return;
+            validate: () => Empty(name.Text) == null ? Tr("branches.enterABranchName") : null)) return;
         var branch = name.Text!.Trim();
         var switchTo = checkout.IsChecked == true;
         var targets = sync.IsVisible && sync.IsChecked == true ? Roots.ToArray() : [root];
@@ -209,10 +209,10 @@ internal sealed partial class WorkspaceView
                     var force = Check(Tr("ops.checkoutProblem.force"));
                     if (!await Forms.Show(host, Tr("ops.checkoutProblem.title"), Stack(8, Wrap(r.Name),
                         Wrap(Tr("ops.checkoutProblem.message", string.Join("\n", e.files.Take(30)))), force),
-                        T("继续", "Continue"))) return;
+                        Tr("menu.continue"))) return;
                     var mode = force.IsChecked == true ? CheckoutMode.Force : CheckoutMode.Smart;
                     if (mode == CheckoutMode.Force && !await Forms.Confirm(host, Tr("ops.checkoutProblem.force"),
-                        T("将丢弃冲突的本地修改。", "Conflicting local changes will be discarded."))) return;
+                        Tr("branches.conflictingLocalChangesWillBe"))) return;
                     outcome = await Task.Run(() => Go(mode));
                 }
                 Notice(Tr(outcome.StashConflicts ? "ops.checkout.stashConflicts" : "ops.checkout.done", name), outcome.StashConflicts);
@@ -243,19 +243,19 @@ internal sealed partial class WorkspaceView
     async Task NewTag(Root root, string? hash = null)
     {
         var name = Input(Tr("tag.new.name"));
-        var annotation = Input(T("留空创建轻量标签", "Leave blank for a lightweight tag"), multi: true);
+        var annotation = Input(Tr("branches.leaveBlankForALightweight"), multi: true);
         var revision = Input("HEAD", hash);
         if (!await Forms.Show(host, Tr("tag.new.title"), Stack(10, Forms.Field(Tr("tag.new.name"), name),
-            Forms.Field(T("目标", "Target"), revision), Forms.Field(Tr("tag.new.message"), annotation)),
+            Forms.Field(Tr("branches.target"), revision), Forms.Field(Tr("tag.new.message"), annotation)),
             Tr("tag.new.confirm"), focus: name)) return;
         if (Empty(name.Text) is not string tag || !await Task.Run(() => root.Repo.IsValidTagName(tag)))
-            throw new InvalidOperationException(T("标签名称无效", "Invalid tag name"));
+            throw new InvalidOperationException(Tr("branches.invalidTagName"));
         string? target = Empty(revision.Text), note = Empty(annotation.Text);
         await Change(root, Tr("tag.new.confirm"), r => r.CreateTag(tag, target, note));
     }
     async Task RemoteTag(Root root, string tag, bool delete)
     {
-        var title = delete ? T("删除远程标签", "Delete remote tag") : T("推送标签", "Push tag");
+        var title = delete ? Tr("branches.deleteRemoteTag2") : Tr("branches.pushTag2");
         if (await Forms.Pick(host, title, await Task.Run(root.Repo.Remotes), x => x.Name + "   " + x.Url) is not { } remote) return;
         if (await Forms.Confirm(host, title, $"{root.Name}   /   {remote.Name}   /   {tag}"))
             await Change(root, title, repo =>
@@ -291,7 +291,7 @@ internal sealed partial class WorkspaceView
 
     async Task Integrate(Root root, string title, Func<Repository, MergeOutcome> op, bool confirm = true)
     {
-        if (confirm && !await Forms.Confirm(host, title, root.Name + "   ·   " + root.Branch + "\n" + title, T("继续", "Continue"))) return;
+        if (confirm && !await Forms.Confirm(host, title, root.Name + "   ·   " + root.Branch + "\n" + title, Tr("menu.continue"))) return;
         MergeOutcome? outcome = null;
         await Run(title, async () =>
         {
@@ -311,7 +311,7 @@ internal sealed partial class WorkspaceView
             message.Focus();
             return;
         }
-        await Integrate(root, T("继续", "Continue"), repo => root.State.State switch
+        await Integrate(root, Tr("menu.continue"), repo => root.State.State switch
         {
             RepositoryState.Rebasing => repo.ContinueRebase(),
             RepositoryState.CherryPicking => repo.ContinueCherryPick(),
@@ -321,8 +321,8 @@ internal sealed partial class WorkspaceView
     }
     async Task Abort(Root root)
     {
-        var title = T("中止", "Abort") + " " + root.State.State;
-        if (!await Forms.Confirm(host, title, root.Name + "\n" + T("本次操作中的冲突解决结果将丢失。", "This discards resolutions made during the operation."))) return;
+        var title = Tr("menu.abort") + " " + RepoStateLabel(root.State.State);
+        if (!await Forms.Confirm(host, title, root.Name + "\n" + Tr("branches.thisDiscardsResolutionsMadeDuring"))) return;
         await Change(root, title, r =>
         {
             switch (root.State.State)

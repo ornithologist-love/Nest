@@ -102,12 +102,12 @@ internal sealed class SkillTextEditor : TextCanvas
         if (markdown) SetSyntax("SKILL.md");
         if (readOnly) return;
         var menu = new ContextMenu();
-        Add("撤销", () => Undo());
-        Add("重做", () => Redo());
-        Add("剪切", Cut);
-        Add("复制", Copy);
-        Add("粘贴", Paste);
-        Add("全选", SelectAll);
+        Add(Tr("editor.undo"), () => Undo());
+        Add(Tr("editor.redo"), () => Redo());
+        Add(Tr("editor.cut"), Cut);
+        Add(Tr("editor.copy"), Copy);
+        Add(Tr("editor.paste"), Paste);
+        Add(Tr("editor.selectAll"), SelectAll);
         ContextMenu = menu;
 
         void Add(string title, Action action)

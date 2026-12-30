@@ -28,16 +28,20 @@ internal sealed class ArchivePage : UserControl
     {
         public override string ToString() => Label;
     }
+    private sealed record FilterChoice(string? Source, string Label)
+    {
+        public override string ToString() => Label;
+    }
     private readonly ArchiveLibrary _library;
     private readonly ComboBox _workspace = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0,0,0,8), IsVisible = false };
-    private readonly IconButton _copy = ActionButton("复制", Icon.Copy);
+    private readonly IconButton _copy = ActionButton(Tr("archive.copy"), Icon.Copy);
     private readonly TextBlock _history = Line("", 12, "FgSecondaryBrush");
-    private readonly TextBox _search = new() { PlaceholderText = "搜索标题或工作区", MinWidth = 0 };
-    private readonly ComboBox _scene = new() { ItemsSource = new[] { "当前代码", "任务进展", "个人偏好", "事实演化", "编辑历史" }, SelectedIndex = 0,
+    private readonly TextBox _search = new() { PlaceholderText = Tr("archive.search.titleWorkspace"), MinWidth = 0 };
+    private readonly ComboBox _scene = new() { ItemsSource = new[] { Tr("archive.scene.coding"), Tr("archive.scene.working"), Tr("archive.scene.chat"), Tr("archive.scene.history"), Tr("archive.scene.edits") }, SelectedIndex = 0,
         IsVisible = false, Margin = new Thickness(0, 0, 0, 5), MinHeight = 28, FontSize = 12 };
     private string MemoryScene => _scene.SelectedIndex switch { 1 => "working", 2 => "chat", _ => "coding" };
     private string? HistoryMode => _scene.SelectedIndex switch { 3 => "summary", 4 => "edits", _ => null };
-    private readonly IconButton _receiptSearch = ActionButton("查这场会话的记忆", Icon.Note);
+    private readonly IconButton _receiptSearch = ActionButton(Tr("archive.receipt.search"), Icon.Note);
     private readonly TextBlock _receiptNotice = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12,
         Classes = { "textSecondary" }, Margin = new Thickness(0, 0, 0, 5), IsVisible = false };
     private Entry? _receiptSource;
@@ -49,18 +53,18 @@ internal sealed class ArchivePage : UserControl
     private readonly TextBlock _title = Line("", 15, "FgPrimaryBrush", FontWeight.SemiBold);
     private readonly TextBlock _path = Line("", 12, "FgSecondaryBrush");
     private readonly TextBlock _notice = Line("", 13, "FgSecondaryBrush");
-    private readonly IconButton _collect = ActionButton("立即归档", Icon.Archive, primary: true);
+    private readonly IconButton _collect = ActionButton(Tr("archive.collect"), Icon.Archive, primary: true);
     private readonly TextBlock _summary = Line("", 12, "FgSecondaryBrush");
-    private readonly CheckBox _full = new() { Content = "搜索正文", MinWidth = 0 };
-    private readonly CheckBox _tasks = new() { Content = "含自动化", MinWidth = 0 };
-    private readonly IconButton _export = ActionButton("导出", Icon.ArrowDownload);
-    private readonly IconButton _attach = ActionButton("附加到草稿", Icon.Attach, primary: true);
+    private readonly CheckBox _full = new() { Content = Tr("archive.search.body"), MinWidth = 0 };
+    private readonly CheckBox _tasks = new() { Content = Tr("archive.filter.automation"), MinWidth = 0 };
+    private readonly IconButton _export = ActionButton(Tr("archive.export"), Icon.ArrowDownload);
+    private readonly IconButton _attach = ActionButton(Tr("archive.attach"), Icon.Attach, primary: true);
     private readonly bool _pickerMode;
     private readonly IconButton _action = ActionButton("", Icon.ClipboardCheckmark);
-    private readonly IconButton _back = ActionButton("返回列表", Icon.ArrowLeft);
+    private readonly IconButton _back = ActionButton(Tr("archive.back"), Icon.ArrowLeft);
     private readonly RenderAsEdit _transcript = new() { IsReadOnly = true, Compact = true, IsVisible = false };
     private readonly ListBox _body = new() { IsVisible = false, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
-    private readonly Button[] _tabs = [SectionTab("会话", Icon.Chat), SectionTab("HY 记忆", Icon.Note)];
+    private readonly Button[] _tabs = [SectionTab(Tr("archive.tab.sessions"), Icon.Chat), SectionTab(Tr("archive.tab.memory"), Icon.Note)];
     private const int SinglePaneWidth = 760;
     private readonly Grid _split = new() { ColumnDefinitions = new("278,5,*") };
     private readonly GridSplitter _divider = new() { ResizeDirection = GridResizeDirection.Columns,
@@ -170,7 +174,7 @@ internal sealed class ArchivePage : UserControl
         _library = library;
         _pickerMode = confirm != null;
         InstallWorkspaceStyles();
-        var reload = ActionButton("", Icon.ArrowClockwise, iconOnlyLabel: "刷新");
+        var reload = ActionButton("", Icon.ArrowClockwise, iconOnlyLabel: Tr("archive.refresh"));
         reload.Click += (_, _) => Load(_list.SelectedItem is Entry e ? e.Key : null);
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
         foreach (var tab in _tabs)
@@ -181,14 +185,14 @@ internal sealed class ArchivePage : UserControl
         }
         if (cancel != null)
         {
-            var close = ActionButton("取消", Icon.Dismiss);
+            var close = ActionButton(Tr("archive.cancel"), Icon.Dismiss);
             close.Click += (_, _) => cancel();
             tabs.Children.Add(close);
         }
         _collect.IsVisible = !_pickerMode;
-        _collect.MinWidth = 94;
+        _collect.MinWidth = 120;
         _collect.Margin = new Thickness(0, 0, 7, 0);
-        ToolTip.SetTip(_collect, "立即扫描本机会话并更新归档");
+        ToolTip.SetTip(_collect, Tr("archive.collect.tip"));
         _collect.Click += async (_, _) => await CollectAsync();
         var tabScroll = new ScrollViewer { Content = tabs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
@@ -217,22 +221,23 @@ internal sealed class ArchivePage : UserControl
         _list.ItemTemplate = new FuncDataTemplate<Entry>((e, _) =>
         {
             if (e is null) return null;
-            var label = Line(e.Title, 13, "FgPrimaryBrush", FontWeight.Medium);
-            ToolTip.SetTip(label, e.Title);
+            var title = ArchiveLibrary.DisplayClean(e.Title);
+            var label = Line(title, 13, "FgPrimaryBrush", FontWeight.Medium);
+            ToolTip.SetTip(label, title);
             var icon = EntryIcon(e);
             icon.VerticalAlignment = VerticalAlignment.Center;
             var text = new StackPanel { Spacing = 1, Margin = new Thickness(8,0,0,0),
-                Children = { label, Line(e.Caption, 11, "FgMetaBrush") } };
+                Children = { label, Line(DisplayCaption(e), 11, "FgMetaBrush") } };
             return GridOf("Auto,*", "Auto", (icon,0,0), (text,1,0));
         });
         _body.ItemTemplate = new FuncDataTemplate<Message>((m, _) =>
         {
             if (m is null) return null;
-            var text = new SelectableTextBlock { Text = m.Text, TextWrapping = TextWrapping.Wrap, FontSize = 13,
+            var text = new SelectableTextBlock { Text = ArchiveLibrary.DisplayClean(m.Text), TextWrapping = TextWrapping.Wrap, FontSize = 13,
                 LineHeight = 21, Margin = new Thickness(0, 4, 0, 8) };
             text.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("FgDefaultBrush"));
             return new StackPanel { Children = {
-                Line(ArchiveLibrary.Label(m.Role), 12, m.Role == "user" ? "FgLinkBrush" : "FgSecondaryBrush", FontWeight.SemiBold), text } };
+                Line(ArchiveLibrary.DisplayLabel(m.Role), 12, m.Role == "user" ? "FgLinkBrush" : "FgSecondaryBrush", FontWeight.SemiBold), text } };
         });
         foreach (var list in new[] { _body, _list })
         {
@@ -242,25 +247,24 @@ internal sealed class ArchivePage : UserControl
         _search.CornerRadius = _filter.CornerRadius = _workspace.CornerRadius = new CornerRadius(0);
         _search.MinHeight = _filter.MinHeight = _workspace.MinHeight = 28;
         _search.FontSize = _filter.FontSize = _workspace.FontSize = _full.FontSize = _tasks.FontSize = 12;
-        AutomationProperties.SetName(_search, "搜索会话或记忆");
-        AutomationProperties.SetName(_filter, "筛选来源或类型");
-        AutomationProperties.SetName(_workspace, "筛选工作区");
+        AutomationProperties.SetName(_search, Tr("archive.search.name"));
+        AutomationProperties.SetName(_filter, Tr("archive.filter.name"));
+        AutomationProperties.SetName(_workspace, Tr("archive.workspace.name"));
         _count.Margin = new Thickness(8, 0, 0, 0);
         var options = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
             VerticalAlignment = VerticalAlignment.Center, Children = { _full, _tasks } };
-        ToolTip.SetTip(_full, "在本机逐条查找会话内容，输入变化后自动取消旧搜索");
+        ToolTip.SetTip(_full, Tr("archive.search.body.tip"));
         var filterBody = GridOf("*,Auto,Auto,Auto", "Auto,Auto,Auto", (_search,0,0), (_filter,1,0),
-            (options,2,0), (_count,3,0), (_workspace,0,2));
+            (options,2,0), (_count,3,0));
         filterBody.Margin = new Thickness(8,6,8,4);
         var scope = new StackPanel { Children = { _scene, _workspace, _receiptNotice } };
-        filterBody.Children.Remove(_workspace);
         filterBody.Children.Add(scope);
         Grid.SetColumnSpan(scope, 4);
-        AutomationProperties.SetName(_scene, "HY 记忆场景");
+        AutomationProperties.SetName(_scene, Tr("archive.scene.name"));
         void LayoutFilters(double width)
         {
             var inline = width >= 490;
-            _filter.Width = inline ? 112 : double.NaN;
+            _filter.Width = inline ? 140 : double.NaN;
             _filter.Margin = inline ? new Thickness(6,0,0,0) : new Thickness(0,4,0,0);
             options.Margin = inline ? new Thickness(8,0,0,0) : new Thickness(0,3,0,0);
             Grid.SetColumnSpan(_search, inline ? 1 : 4);
@@ -296,7 +300,7 @@ internal sealed class ArchivePage : UserControl
         {
             if (confirm == null || _list.SelectedItem is not Entry item || _messages.Count == 0) return;
             string title = new string(item.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).Take(60).ToArray()).Trim();
-            confirm(new ClientConversationAttachment((title.Length == 0 ? "历史会话" : title) + ".md",
+            confirm(new ClientConversationAttachment((title.Length == 0 ? Tr("archive.attach.fallback") : title) + ".md",
                 ArchiveLibrary.Export(item, _messages, json: false)));
         };
         foreach (var button in actions.Children) button.Margin = new Thickness(3,0,0,0);
@@ -318,7 +322,7 @@ internal sealed class ArchivePage : UserControl
         _notice.Margin = new Thickness(12,5);
         _body.Margin = new Thickness(8,0,8,4);
         _transcript.Margin = _body.Margin;
-        Avalonia.Automation.AutomationProperties.SetName(_transcript, "会话正文");
+        Avalonia.Automation.AutomationProperties.SetName(_transcript, Tr("archive.transcript.name"));
         _right = GridOf("*","Auto,Auto,*", (Rule(heading,new Thickness(0,0,0,1)),0,0), (_notice,0,1), (_body,0,2), (_transcript,0,2));
         Grid.SetColumn(_right, 2);
         Grid.SetColumn(_divider, 1);
@@ -329,7 +333,7 @@ internal sealed class ArchivePage : UserControl
         dividerRule.Bind(BackgroundProperty, new DynamicResourceExtension("BorderDefaultBrush"));
         Grid.SetColumn(dividerRule, 1);
         _split.Children.Add(dividerRule);
-        AutomationProperties.SetName(_divider, "调整会话列表宽度");
+        AutomationProperties.SetName(_divider, Tr("archive.divider.name"));
         _split.Children.Add(_left);
         _split.Children.Add(_divider);
         _divider.ZIndex = 2;
@@ -339,8 +343,8 @@ internal sealed class ArchivePage : UserControl
         Content = layout;
         if (!_pickerMode)
         {
-            var audit = SectionTab("审计", Icon.ChartMultiple);
-            var settings = SectionTab("设置", Icon.Settings);
+            var audit = SectionTab(Tr("archive.tab.audit"), Icon.ChartMultiple);
+            var settings = SectionTab(Tr("archive.tab.settings"), Icon.Settings);
             tabs.Children.Add(audit);
             tabs.Children.Add(settings);
             Control? panel = null;
@@ -398,7 +402,7 @@ internal sealed class ArchivePage : UserControl
         _full.IsCheckedChanged += (_, _) =>
         {
             if (_section != Section.Sessions) return;
-            _search.PlaceholderText = _full.IsChecked == true ? "搜索标题、正文或工作区" : "搜索标题或工作区";
+            _search.PlaceholderText = _full.IsChecked == true ? Tr("archive.search.titleBodyWorkspace") : Tr("archive.search.titleWorkspace");
             if (!_loading) Filter();
         };
         _tasks.IsCheckedChanged += (_, _) => { if (!_loading && _section == Section.Sessions) Filter(); };
@@ -421,7 +425,7 @@ internal sealed class ArchivePage : UserControl
             _search.SelectAll();
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        ToolTip.SetTip(_search, "查找会话或记忆（Ctrl+F）");
+        ToolTip.SetTip(_search, Tr("archive.search.tip"));
         if (_pickerMode) Loaded += (_, _) => _search.Focus();
         DetachedFromVisualTree += (_, _) =>
         {
@@ -429,7 +433,7 @@ internal sealed class ArchivePage : UserControl
             Stop(ref _load); Stop(ref _preview); Stop(ref _find); Stop(ref _collection);
             ClearPreviewBody();
             _messages = [];
-            _collect.Text = "立即归档";
+            _collect.Text = Tr("archive.collect");
             _collect.IsEnabled = true;
         };
     }
@@ -475,10 +479,11 @@ internal sealed class ArchivePage : UserControl
     }
     private static string Error(Exception error) => error switch
     {
-        SqliteException => "无法读取闪卡库，请检查数据库版本或稍后刷新。",
-        UnauthorizedAccessException => "无法访问所选目录。",
-        IOException => "文件正在使用或已移动，请稍后刷新。",
-        _ => "内容已变化或格式无效，请刷新。"
+        MemoryQueryException query => QueryError(query),
+        SqliteException => Tr("archive.error.sqlite"),
+        UnauthorizedAccessException => Tr("archive.error.denied"),
+        IOException => Tr("archive.error.io"),
+        _ => Tr("archive.error.generic")
     };
 
     private void Summary(string text, string details = "")
@@ -494,16 +499,16 @@ internal sealed class ArchivePage : UserControl
         {
             _collection.Cancel();
             _collect.IsEnabled = false;
-            Summary("正在取消归档…");
+            Summary(Tr("archive.collect.cancelling"));
             return;
         }
         var source = _collection = new CancellationTokenSource();
         var token = source.Token;
-        _collect.Text = "取消归档";
-        Summary("正在查找本机会话…");
+        _collect.Text = Tr("archive.collect.cancel");
+        Summary(Tr("archive.collect.scanning"));
         var progress = new Progress<int>(n =>
         {
-            if (_collection == source && !token.IsCancellationRequested) Summary($"正在归档，已扫描 {n} 条");
+            if (_collection == source && !token.IsCancellationRequested) Summary(Tr("archive.collect.progress", n));
         });
         try
         {
@@ -513,8 +518,8 @@ internal sealed class ArchivePage : UserControl
             Stop(ref _collection);
             Summary(report.Status switch
             {
-                "cancelled" => "已取消归档", "failed" => "归档失败，请检查索引和目录权限。",
-                _ => $"新增或更新 {report.Saved} · 未变化 {report.Unchanged} · 失败 {report.Failed}"
+                "cancelled" => Tr("archive.collect.cancelled"), "failed" => Tr("archive.collect.failed"),
+                _ => Tr("archive.collect.result", report.Saved, report.Unchanged, report.Failed)
             });
             if (_section == Section.Sessions) Load(_list.SelectedItem is Entry e && ArchiveLibrary.Digest(e.Key) ? e.Key : null);
         }
@@ -522,7 +527,7 @@ internal sealed class ArchivePage : UserControl
         {
             if (_collection != source) return;
             Stop(ref _collection);
-            Summary(ex is IOException ? "无法写入归档，请检查是否已有归档任务运行。" : Error(ex));
+            Summary(ex is IOException ? Tr("archive.collect.writeFailed") : Error(ex));
         }
         finally
         {
@@ -530,7 +535,7 @@ internal sealed class ArchivePage : UserControl
             {
                 _collect.IsEnabled = true;
                 _collect.IsVisible = _section == Section.Sessions;
-                _collect.Text = "立即归档";
+                _collect.Text = Tr("archive.collect");
             }
         }
     }
@@ -542,10 +547,10 @@ internal sealed class ArchivePage : UserControl
         var token = (_load = new()).Token;
         var section = _section;
         _loading = true;
-        _all = []; _list.ItemsSource = null; _count.Text = _emptyList.Text = "读取中…"; _emptyList.IsVisible = true;
+        _all = []; _list.ItemsSource = null; _count.Text = _emptyList.Text = Tr("archive.loading"); _emptyList.IsVisible = true;
         for (int i = 0; i < _tabs.Length; ++i) _tabs[i].Classes.Set("selected", i == (int)section);
         var lastRoot = (_workspace.SelectedItem as WorkspaceChoice)?.Root;
-        var lastFilter = select != null ? _filter.SelectedItem as string : null;
+        var lastFilter = select != null ? (_filter.SelectedItem as FilterChoice)?.Source : null;
         _filter.IsEnabled = _workspace.IsEnabled = _scene.IsEnabled = false;
         _workspace.IsVisible = _scene.IsVisible = section == Section.Cards;
         _receiptNotice.IsVisible = false;
@@ -554,7 +559,7 @@ internal sealed class ArchivePage : UserControl
         _full.IsVisible = _tasks.IsVisible = section == Section.Sessions;
         _collect.IsVisible = !_pickerMode && (section == Section.Sessions || _collection != null);
         if (_collection == null && section != Section.Sessions) Summary("");
-        _search.PlaceholderText = section == Section.Sessions && _full.IsChecked != true ? "搜索标题或工作区" : "搜索标题、正文或工作区";
+        _search.PlaceholderText = section == Section.Sessions && _full.IsChecked != true ? Tr("archive.search.titleWorkspace") : Tr("archive.search.titleBodyWorkspace");
         Preview();
         LayoutPanels();
         try
@@ -571,16 +576,18 @@ internal sealed class ArchivePage : UserControl
             }
             _all = snapshot.Entries;
             _skipped = snapshot.Skipped;
-            string[] kinds = [section == Section.Sessions ? "全部来源" : "全部类型", .. _all.Select(e => e.Source).Distinct().Order()];
+            var kinds = new List<FilterChoice> { new(null, section == Section.Sessions ? Tr("archive.filter.allSources") : Tr("archive.filter.allTypes")) };
+            foreach (var source in _all.Select(e => e.Source).Distinct().Order())
+                kinds.Add(new(source, DisplaySource(source)));
             _filter.ItemsSource = kinds;
-            _filter.SelectedIndex = Math.Max(0, Array.IndexOf(kinds, lastFilter));
+            _filter.SelectedIndex = Math.Max(0, kinds.FindIndex(k => k.Source == lastFilter));
             if (section == Section.Cards)
             {
-                var workspaces = new List<WorkspaceChoice> { new(null, "全部工作区") };
+                var workspaces = new List<WorkspaceChoice> { new(null, Tr("archive.workspace.all")) };
                 foreach (var group in _all.GroupBy(e => e.Memory!.Root).OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
                 {
                     var root = group.Key;
-                    var label = root.Length == 0 ? "未归类" : root;
+                    var label = root.Length == 0 ? Tr("archive.workspace.uncategorized") : root;
                     workspaces.Add(new(root, $"{label}  ({group.Count()})"));
                 }
                 foreach (var root in roots.Concat(_receiptRoot == null ? [] : new[] { _receiptRoot }))
@@ -594,7 +601,7 @@ internal sealed class ArchivePage : UserControl
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
-            _loading = false; _scene.IsEnabled = true; _count.Text = _emptyList.Text = "加载失败"; Status(Error(ex));
+            _loading = false; _scene.IsEnabled = true; _count.Text = _emptyList.Text = Tr("archive.load.failed"); Status(Error(ex));
         }
         catch (Exception) when (token.IsCancellationRequested) { }
     }
@@ -606,18 +613,19 @@ internal sealed class ArchivePage : UserControl
         string query = _search.Text?.Trim() ?? "";
         var token = (_find = new()).Token;
         var root = _section == Section.Cards ? (_workspace.SelectedItem as WorkspaceChoice)?.Root : null;
-        var rows = _all.Where(e => (_filter.SelectedIndex <= 0 || Equals(_filter.SelectedItem,e.Source))
+        var selectedSource = (_filter.SelectedItem as FilterChoice)?.Source;
+        var rows = _all.Where(e => (_filter.SelectedIndex <= 0 || e.Source == selectedSource)
             && (root == null || e.Memory?.Root == root)
             && (!e.Automation || _tasks.IsChecked == true || e.Key == select)).ToList();
         var skipped = _skipped;
         var receiptText = query.Length == 0 && root != null && root == _receiptRoot && _receiptSource != null
-            ? "输入问题，核对所选会话最近一次 HY 写入是否在结果中。" : "";
+            ? Tr("archive.receipt.prompt") : "";
         var receiptDetails = "";
         _receiptNotice.IsVisible = false;
         if (query.Length > 0)
         {
             var fullText = _section == Section.Sessions && _full.IsChecked == true;
-            _count.Text = "搜索中…";
+            _count.Text = Tr("archive.searching");
             try
             {
                 var candidates = rows;
@@ -633,20 +641,20 @@ internal sealed class ArchivePage : UserControl
             }
             catch (Exception ex)
             {
-                if (!token.IsCancellationRequested) { _list.ItemsSource = null; _emptyList.IsVisible = true; _emptyList.Text = ex is MemoryQueryException ? ex.Message : Error(ex);
-                    _count.Text = "搜索失败"; ToolTip.SetTip(_count, _emptyList.Text); }
+                if (!token.IsCancellationRequested) { _list.ItemsSource = null; _emptyList.IsVisible = true; _emptyList.Text = ex is MemoryQueryException ? QueryError(ex) : Error(ex);
+                    _count.Text = Tr("archive.search.failed"); ToolTip.SetTip(_count, _emptyList.Text); }
                 return;
             }
         }
-        _count.Text = $"{rows.Count} 条" + (skipped > 0 ? $" · 跳过 {skipped}" : "");
+        _count.Text = skipped > 0 ? Tr("archive.count.skipped", rows.Count, skipped) : Tr("archive.count", rows.Count);
         ToolTip.SetTip(_count, null);
         _receiptNotice.Text = receiptText;
         _receiptNotice.IsVisible = receiptText.Length > 0;
         ToolTip.SetTip(_receiptNotice, receiptDetails.Length == 0 ? null : receiptDetails);
-        _emptyList.Text = query.Length > 0 ? "没有匹配的记录" : _section switch
+        _emptyList.Text = query.Length > 0 ? Tr("archive.empty.noMatch") : _section switch
         {
-            Section.Cards when MemoryScene == "chat" => "输入问题，查询个人偏好和对话事实",
-            Section.Cards => "暂无记忆", _ => "暂无会话记录"
+            Section.Cards when MemoryScene == "chat" => Tr("archive.empty.chat"),
+            Section.Cards => Tr("archive.empty.memory"), _ => Tr("archive.empty.sessions")
         };
         _emptyList.IsVisible = rows.Count == 0;
         _list.ItemsSource = rows;
@@ -657,8 +665,8 @@ internal sealed class ArchivePage : UserControl
             LayoutPanels();
             _list.SelectedIndex = -1;
             Preview();
-            _title.Text = "未找到来源会话";
-            Status("来源可能尚未归档或已移动。");
+            _title.Text = Tr("archive.source.missing");
+            Status(Tr("archive.source.moved"));
             return;
         }
         _list.SelectedIndex = selected >= 0 ? selected : rows.Count > 0 && Bounds.Width >= SinglePaneWidth ? 0 : -1;
@@ -682,26 +690,26 @@ internal sealed class ArchivePage : UserControl
         _history.IsVisible = _copy.IsVisible = _action.IsVisible = _export.IsVisible = _attach.IsVisible = _receiptSearch.IsVisible = false;
         if (_list.SelectedItem is not Entry item)
         {
-            _title.Text = _loading ? "正在读取…" : _list.ItemCount > 0 ? "选择一条记录" : "暂无匹配记录";
+            _title.Text = _loading ? Tr("archive.reading") : _list.ItemCount > 0 ? Tr("archive.select") : Tr("archive.empty.filtered");
             _path.Text = "";
             Status("");
             return;
         }
         _showDetail = true; LayoutPanels();
         var token = (_preview = new()).Token;
-        _title.Text = item.Title;
-        _path.Text = string.Join("  ·  ", new[] { item.Source, item.Workspace,
-            item.Time == default ? "" : item.Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm") }.Where(x => x.Length > 0));
+        _title.Text = ArchiveLibrary.DisplayClean(item.Title);
+        _path.Text = string.Join("  ·  ", new[] { DisplaySource(item.Source), DisplayWorkspace(item.Workspace),
+            item.Time == default ? "" : item.Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Catalog.FormatCulture) }.Where(x => x.Length > 0));
         ToolTip.SetTip(_title, _title.Text);
         ToolTip.SetTip(_path, item.Memory?.Root is {Length: > 0} root ? root : _path.Text);
         if (item.Memory is { } card)
         {
             _history.Text = string.Join(" · ", new[] { card.Provider, card.Kind == "chat" ? "" :
-                card.Branch.Length == 0 ? "分支未知" : "记录分支 " + card.Branch }.Where(x => x.Length > 0));
+                card.Branch.Length == 0 ? Tr("archive.branch.unknown") : Tr("archive.branch.recorded", card.Branch) }.Where(x => x.Length > 0));
             _history.IsVisible = _history.Text.Length > 0;
             ToolTip.SetTip(_history, _history.Text);
         }
-        Status("正在读取…");
+        Status(Tr("archive.reading"));
         try
         {
             var session = _section == Section.Sessions;
@@ -714,8 +722,9 @@ internal sealed class ArchivePage : UserControl
             if (token.IsCancellationRequested) return;
             if (!session)
             {
-                if (item.Evolution is { } evolution) messages.Add(new("assistant", "HY 事实演化（历史，不是当前结论）\n" + evolution));
-                if (item.Edits is { } edits) messages.Add(new("assistant", "HY 已记录的编辑历史（不代表当前文件）\n" + edits));
+                messages = messages.Select(m => m with { Text = ArchiveLibrary.DisplayClean(m.Text) }).ToList();
+                if (item.Evolution is { } evolution) messages.Add(new("assistant", Tr("archive.evolution.heading", ArchiveLibrary.DisplayClean(evolution))));
+                if (item.Edits is { } edits) messages.Add(new("assistant", Tr("archive.edits.heading", ArchiveLibrary.DisplayClean(edits))));
             }
             _messages = messages;
             if (document is not null && messages.Count > 0)
@@ -741,10 +750,10 @@ internal sealed class ArchivePage : UserControl
             _export.IsVisible = !_pickerMode && messages.Count > 0 && _section == Section.Sessions;
             _attach.IsVisible = _pickerMode && messages.Count > 0;
             _copy.IsVisible = !_pickerMode && (_export.IsVisible || item.Memory?.Summary.Length > 0);
-            _copy.Text = item.Memory == null ? "复制 Markdown" : "复制摘要";
+            _copy.Text = item.Memory == null ? Tr("archive.copy.markdown") : Tr("archive.copy.summary");
             _action.IsVisible = !_pickerMode && !string.IsNullOrEmpty(item.Evidence);
-            _action.Text = "查看来源";
-            Status(messages.Count == 0 ? "暂无正文" : "");
+            _action.Text = Tr("archive.viewSource");
+            Status(messages.Count == 0 ? Tr("archive.empty.body") : "");
             if (session && !_pickerMode && item.File != null)
             {
                 try
@@ -765,7 +774,7 @@ internal sealed class ArchivePage : UserControl
                     }
                 }
                 catch (MemoryQueryException error) when (!token.IsCancellationRequested)
-                { _history.Text = "未能读取 HY 回执"; _history.IsVisible = true; ToolTip.SetTip(_history, error.Message); }
+                { _history.Text = Tr("archive.receipt.failed"); _history.IsVisible = true; ToolTip.SetTip(_history, QueryError(error)); }
             }
         }
         catch (Exception ex) { if (!token.IsCancellationRequested) Status(Error(ex)); }
@@ -782,15 +791,16 @@ internal sealed class ArchivePage : UserControl
         if (_list.SelectedItem is not Entry item || _preview == null) return;
         var token = _preview.Token;
         var messages = _messages;
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) { Status("剪贴板不可用"); return; }
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) { Status(Tr("archive.clipboard.unavailable")); return; }
         try
         {
-            var content = item.Memory?.Summary ?? await Task.Run(() => ArchiveLibrary.Export(item, messages, false), token);
+            var content = item.Memory?.Summary is { } summary ? ArchiveLibrary.DisplayClean(summary)
+                : await Task.Run(() => ArchiveLibrary.Export(item, messages, false), token);
             token.ThrowIfCancellationRequested();
             await clipboard.SetTextAsync(content);
-            if (!token.IsCancellationRequested) Status(item.Memory == null ? "已复制会话" : "已复制摘要");
+            if (!token.IsCancellationRequested) Status(item.Memory == null ? Tr("archive.copied.session") : Tr("archive.copied.summary"));
         }
-        catch (Exception) { if (!token.IsCancellationRequested) Status("复制失败，请重试。"); }
+        catch (Exception) { if (!token.IsCancellationRequested) Status(Tr("archive.copy.failed")); }
     }
 
     private async Task SaveAsync()
@@ -802,7 +812,7 @@ internal sealed class ArchivePage : UserControl
         {
             var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "导出会话", SuggestedFileName = "会话-" + item.Key[..Math.Min(12,item.Key.Length)],
+                Title = Tr("archive.export.title"), SuggestedFileName = Tr("archive.export.fileName", item.Key[..Math.Min(12,item.Key.Length)]),
                 DefaultExtension = "md", FileTypeChoices = [new("Markdown") { Patterns = ["*.md"] }, new("JSON") { Patterns = ["*.json"] }]
             });
             if (file == null) return;
@@ -816,7 +826,7 @@ internal sealed class ArchivePage : UserControl
                 await using var writer = new StreamWriter(stream);
                 await writer.WriteAsync(content);
             }
-            if (!token.IsCancellationRequested) Status("已导出会话");
+            if (!token.IsCancellationRequested) Status(Tr("archive.exported"));
         }
         catch (Exception ex) { if (!token.IsCancellationRequested) Status(Error(ex)); }
     }

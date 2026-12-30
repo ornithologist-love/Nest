@@ -19,7 +19,7 @@ public sealed partial class P4ChangelistSource
     {
         var user = string.IsNullOrWhiteSpace(ws.P4User) ? ws.Owner : ws.P4User;
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(ws.Name))
-            throw new IOException("无法确认当前账号或工作区。");
+            throw new IOException(Tr("submit.accountUnknown"));
         string[] range = after == null ? [] : ["-e", checked(after.Value + 1).ToString(CultureInfo.InvariantCulture)];
         var result = await RunAsync(ws.Root, ["-ztag", "-Mj", "changes", "-s", "submitted", "-u", user,
             "-c", ws.Name, "-m", after == null ? "1" : "5", .. range], QueryTimeout, token, connection: ws.ToConnection())
@@ -45,7 +45,7 @@ public sealed partial class P4ChangelistSource
     internal static async Task<P4SubmitStatus> ReadSubmitStatusAsync(P4SubmitCheck check, PendingSnapshot current, CancellationToken token)
     {
         var (ws, requested, before) = check;
-        if (ws != current.Workspace) throw new InvalidOperationException("工作区已变化，请切回原工作区核对提交。");
+        if (ws != current.Workspace) throw new InvalidOperationException(Tr("submit.workspaceChanged"));
         var paths = requested.Files.Select(f => f.DepotPath).ToHashSet(StringComparer.Ordinal);
         var pending = FindSubmitPending(check, current, paths);
         P4SubmissionDetails? submitted = null;
@@ -127,17 +127,19 @@ public sealed partial class P4ChangelistSource
         var pending = FindSubmitPending(check, current, paths);
         var changes = open.Select(f => f.ChangeNumber).Distinct().Order().Select(n => n == 0 ? "default" : $"CL {n}").ToArray();
         var owners = open.Select(f => f.User).Where(u => !string.IsNullOrWhiteSpace(u)).Distinct().ToArray();
-        var local = open.Length == 0 ? "本工作区无签出" :
-            $"本工作区仍签出 {open.Length} 个{(owners.Length == 0 ? "" : $"（{string.Join("、", owners)}）")} · " +
-            string.Join("、", changes.Take(3)) + (changes.Length > 3 ? $" 等 {changes.Length} 单" : "");
+        var separator = Tr("common.listSeparator");
+        var local = open.Length == 0 ? Tr("submit.noLocalCheckout") :
+            Tr("submit.localStillOpen", open.Length,
+                owners.Length == 0 ? "" : Tr("submit.ownersWrap", string.Join(separator, owners)),
+                string.Join(separator, changes.Take(3)) + (changes.Length > 3 ? Tr("submit.moreChanges", changes.Length) : ""));
         var others = otherHolders switch
         {
-            null => "其他工作区签出未能核对",
-            { Count: 0 } => "其他工作区无签出",
-            _ => "其他工作区：" + string.Join("、", otherHolders.OrderBy(h => h.User, StringComparer.Ordinal)
-                .ThenBy(h => h.Workspace, StringComparer.Ordinal).Select(h => $"{h.User}@{h.Workspace}（{h.FileCount} 个）"))
+            null => Tr("submit.otherCheckoutUnknown"),
+            { Count: 0 } => Tr("submit.noOtherCheckout"),
+            _ => Tr("submit.otherHolders", string.Join(separator, otherHolders.OrderBy(h => h.User, StringComparer.Ordinal)
+                .ThenBy(h => h.Workspace, StringComparer.Ordinal).Select(h => Tr("submit.holderCount", h.User, h.Workspace, h.FileCount))))
         };
-        var occupancy = $"\n{local}；{others}";
+        var occupancy = Tr("submit.occupancy", local, others);
 
         if (submitted != null && (pending == null || pending.IsDefault && blockers.Count == 0) &&
             IsRelatedSubmission(ws, paths, submitted))
@@ -147,15 +149,15 @@ public sealed partial class P4ChangelistSource
                 id == requested.Number ? P4SubmitOutcome.Submitted : P4SubmitOutcome.Renumbered;
             var title = outcome switch
             {
-                P4SubmitOutcome.Related => $"找到相关提交 CL {id}，请查看整单核实",
-                P4SubmitOutcome.Renumbered => $"已提交，CL {requested.Number} 改号为 CL {id}",
-                _ => $"已提交 CL {id}"
+                P4SubmitOutcome.Related => Tr("submit.relatedSubmit", id),
+                P4SubmitOutcome.Renumbered => Tr("submit.renumbered", requested.Number, id),
+                _ => Tr("submit.submittedCl", id)
             };
             var included = submitted.Files.Select(f => f.Version.DepotPath).Where(paths.Contains).ToHashSet(StringComparer.Ordinal);
             var stillOpen = open.Count(f => included.Contains(f.DepotPath));
-            var match = included.Count == paths.Count ? $"该单包含所选的全部 {included.Count} 个文件" :
-                $"该单包含所选 {paths.Count} 个文件中的 {included.Count} 个";
-            if (stillOpen > 0) match += $"，其中 {stillOpen} 个在本工作区仍被签出";
+            var match = included.Count == paths.Count ? Tr("submit.includesAll", included.Count) :
+                Tr("submit.includesSome", paths.Count, included.Count);
+            if (stillOpen > 0) match += Tr("submit.stillOpenSuffix", stillOpen);
             return new(outcome, $"{title} · {match}{occupancy}", id, null, stillOpen, open);
         }
 
@@ -164,19 +166,19 @@ public sealed partial class P4ChangelistSource
             var label = pending.IsDefault ? "default" : $"CL {pending.Number}";
             var saved = !pending.IsDefault && !string.IsNullOrWhiteSpace(pending.Description);
             var count = pending.Files.Count(f => paths.Contains(f.DepotPath));
-            var kept = count == 0 ? $"{label} 仍待提交，所选文件已不在此单" :
-                $"{label} {(saved ? "保留了说明；" : "")}{count} 个文件的改动仍待交";
+            var kept = count == 0 ? Tr("submit.stillPendingGone", label) :
+                Tr("submit.stillPendingCount", label, saved ? Tr("submit.keptDescription") : "", count);
             var outcome = blockers.Count > 0 ? P4SubmitOutcome.PendingBlocked :
                 requested.IsDefault && saved ? P4SubmitOutcome.PendingSaved : P4SubmitOutcome.Pending;
-            var title = outcome == P4SubmitOutcome.PendingBlocked ? $"提交受阻：{string.Join("、", blockers)}，改动尚未交出" : "尚未提交";
+            var title = outcome == P4SubmitOutcome.PendingBlocked ? Tr("submit.blockedTitle", string.Join(Tr("common.listSeparator"), blockers)) : Tr("submit.notSubmitted");
             // P4V does not report whether the user attempted submit or just saved/canceled.
-            var retry = outcome == P4SubmitOutcome.PendingBlocked ? "。处理后可从此单重试" :
-                saved && count > 0 ? "。若 P4V 提示提交失败，可从此单继续处理" : "";
+            var retry = outcome == P4SubmitOutcome.PendingBlocked ? Tr("submit.retryAfterFix") :
+                saved && count > 0 ? Tr("submit.continueIfFailed") : "";
             return new(outcome, $"{title} · {kept}{retry}{occupancy}", null, count == 0 ? null : pending.Number, 0, open);
         }
 
-        var unknown = historyError ?? (open.Length == 0 ? "未找到对应的已提交记录，请在 P4V 核对" :
-            "未找到对应的已提交记录，请核对仍待提交的文件");
-        return new(P4SubmitOutcome.Unconfirmed, $"提交结果未确认 · {unknown}{occupancy}", null, null, 0, open);
+        var unknown = historyError ?? (open.Length == 0 ? Tr("submit.noSubmittedRecord") :
+            Tr("submit.noSubmittedCheckPending"));
+        return new(P4SubmitOutcome.Unconfirmed, Tr("submit.resultUnconfirmed", unknown, occupancy), null, null, 0, open);
     }
 }

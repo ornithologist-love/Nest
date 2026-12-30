@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:OpenMind"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 
              xmlns:vm="using:OpenMind.ViewModels"
@@ -20,111 +20,116 @@
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="3">
         <Menu Win32Properties.NonClientHitTestResult="Client" Background="Transparent" Height="32">
-            <MenuItem AutomationProperties.Name="主菜单" ToolTip.Tip="主菜单">
+            <MenuItem AutomationProperties.Name="{i:Localized menu.main, Catalog={x:Static l10n:L10n.Catalog}}" ToolTip.Tip="{i:Localized menu.main, Catalog={x:Static l10n:L10n.Catalog}}">
                 <MenuItem.Header>
                     <fi:FluentIcon Icon="Navigation" IconSize="Resizable" Width="16" Height="16" FontSize="16"/>
                 </MenuItem.Header>
-            <MenuItem x:Name="FileMenuItem" Header="文件" AutomationProperties.Name="文件">
-                <MenuItem x:Name="NewDocumentItem" Header="新建" Command="{Binding NewDocumentAsync}"/>
+            <MenuItem x:Name="FileMenuItem" Header="{i:Localized files.title, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized files.title, Catalog={x:Static l10n:L10n.Catalog}}">
+                <MenuItem x:Name="NewDocumentItem" Header="{i:Localized files.new, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding NewDocumentAsync}"/>
                 <MenuItem x:Name="NewFromTemplateItem" Header="{Binding NewFromTemplateText}">
                     <MenuItem Header="{Binding ProductPlanTemplateText}" Command="{Binding CreateProductPlanTemplateAsync}"/>
                     <MenuItem Header="{Binding MeetingNotesTemplateText}" Command="{Binding CreateMeetingNotesTemplateAsync}"/>
                     <MenuItem Header="{Binding StudyNotesTemplateText}" Command="{Binding CreateStudyNotesTemplateAsync}"/>
                 </MenuItem>
-                <MenuItem x:Name="NewWindowItem" Header="新建窗口" Command="{Binding NewWindow}"/>
+                <MenuItem x:Name="NewWindowItem" Header="{i:Localized files.newWindow, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding NewWindow}"/>
                 <Separator/>
-                <MenuItem x:Name="OpenDocumentItem" Header="打开" Command="{Binding OpenDocumentAsync}"/>
-                <MenuItem x:Name="OpenFolderItem" Header="打开文件夹" Command="{Binding OpenFolderAsync}"/>
-                <MenuItem Header="本地文档" Command="{Binding OpenLocalDocumentsAsync}"/>
-                <MenuItem x:Name="RecentFilesMenu" Header="最近文件"/>
+                <MenuItem x:Name="OpenDocumentItem" Header="{i:Localized files.open, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding OpenDocumentAsync}"/>
+                <MenuItem x:Name="OpenFolderItem" Header="{i:Localized files.openFolder, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding OpenFolderAsync}"/>
+                <MenuItem Header="{i:Localized files.localDocuments, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding OpenLocalDocumentsAsync}"/>
+                <MenuItem x:Name="RecentFilesMenu" Header="{i:Localized files.recent, Catalog={x:Static l10n:L10n.Catalog}}"/>
                 <Separator/>
-                <MenuItem Header="转为 .omind 编辑" IsVisible="{Binding IsPreview}" Command="{Binding ConvertPreviewAsync}"/>
-                <MenuItem x:Name="SaveItem" Header="保存" IsVisible="{Binding !IsPreview}" Command="{Binding SaveAsync}"/>
-                <MenuItem x:Name="SaveAsItem" Header="另存为" IsVisible="{Binding !IsPreview}" Command="{Binding SaveAsAsync}"/>
+                <MenuItem Header="{i:Localized files.convert, Catalog={x:Static l10n:L10n.Catalog}}" IsVisible="{Binding IsPreview}" Command="{Binding ConvertPreviewAsync}"/>
+                <MenuItem x:Name="SaveItem" Header="{i:Localized files.save, Catalog={x:Static l10n:L10n.Catalog}}" IsVisible="{Binding !IsPreview}" Command="{Binding SaveAsync}"/>
+                <MenuItem x:Name="SaveAsItem" Header="{i:Localized files.saveAs, Catalog={x:Static l10n:L10n.Catalog}}" IsVisible="{Binding !IsPreview}" Command="{Binding SaveAsAsync}"/>
                 <Separator/>
-                <MenuItem x:Name="ImportDocumentItem" Header="导入" Command="{Binding ImportDocumentAsync}"/>
-                <MenuItem x:Name="ExportMenuItem" Header="导出">
+                <MenuItem x:Name="ImportDocumentItem" Header="{i:Localized files.import, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding ImportDocumentAsync}"/>
+                <MenuItem x:Name="ExportMenuItem" Header="{i:Localized files.export, Catalog={x:Static l10n:L10n.Catalog}}">
                     <MenuItem x:Name="ExportMarkdownItem" Header="Markdown" Command="{Binding ExportMarkdownAsync}"/>
                     <MenuItem x:Name="ExportOpmlItem" Header="OPML" Command="{Binding ExportOpmlAsync}"/>
                     <MenuItem x:Name="ExportXMindItem" Header="XMind" Command="{Binding ExportXMindAsync}"/>
                     <MenuItem x:Name="ExportDrawIoItem" Header="draw.io XML" Command="{Binding ExportDrawIoAsync}"/>
                 </MenuItem>
                 <Separator/>
-                <MenuItem x:Name="OpenFileLocationItem" Header="打开文件位置"
+                <MenuItem x:Name="OpenFileLocationItem" Header="{i:Localized files.openLocation, Catalog={x:Static l10n:L10n.Catalog}}"
                           Command="{Binding OpenFileLocation}" IsEnabled="{Binding HasCurrentFile}"/>
-                <MenuItem x:Name="CloseTabItem" Header="关闭标签页" Command="{Binding CloseActiveTabAsync}"/>
-                <MenuItem x:Name="CloseItem" Header="关闭窗口" Command="{Binding Close}"/>
+                <MenuItem x:Name="CloseTabItem" Header="{i:Localized tabs.close, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding CloseActiveTabAsync}"/>
+                <MenuItem x:Name="CloseItem" Header="{i:Localized files.closeWindow, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding Close}"/>
             </MenuItem>
 
-            <MenuItem Header="编辑" IsEnabled="{Binding !IsPreview}"
-                           AutomationProperties.Name="编辑">
+            <MenuItem Header="{i:Localized edit.edit, Catalog={x:Static l10n:L10n.Catalog}}" IsEnabled="{Binding !IsPreview}"
+                           AutomationProperties.Name="{i:Localized edit.edit, Catalog={x:Static l10n:L10n.Catalog}}">
                 <MenuItem x:Name="UndoItem"
-                               Header="撤销"
+                               Header="{i:Localized edit.undo, Catalog={x:Static l10n:L10n.Catalog}}"
                                Command="{Binding Undo}"
                                IsEnabled="{Binding CanUndo}"/>
                 <MenuItem x:Name="RedoItem"
-                               Header="重做"
+                               Header="{i:Localized edit.redo, Catalog={x:Static l10n:L10n.Catalog}}"
                                Command="{Binding Redo}"
                                IsEnabled="{Binding CanRedo}"/>
                 <Separator/>
-                <MenuItem Header="剪切" Command="{Binding CutSelectedAsync}" InputGesture="Ctrl+X"
+                <MenuItem Header="{i:Localized edit.cut, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding CutSelectedAsync}" InputGesture="Ctrl+X"
                           IsEnabled="{Binding CanDeleteSelectedNode}"/>
-                <MenuItem Header="复制" Command="{Binding CopySelectedAsync}" InputGesture="Ctrl+C"
+                <MenuItem Header="{i:Localized edit.copy, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding CopySelectedAsync}" InputGesture="Ctrl+C"
                           IsEnabled="{Binding HasSelection}"/>
-                <MenuItem Header="粘贴" Command="{Binding PasteTopicsAsync}" InputGesture="Ctrl+V"/>
-                <MenuItem Header="创建副本" Command="{Binding DuplicateSelected}" InputGesture="Ctrl+D"
+                <MenuItem Header="{i:Localized edit.paste, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding PasteTopicsAsync}" InputGesture="Ctrl+V"/>
+                <MenuItem Header="{i:Localized edit.duplicate, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding DuplicateSelected}" InputGesture="Ctrl+D"
                           IsEnabled="{Binding CanDeleteSelectedNode}"/>
-                <MenuItem x:Name="DeleteNodeItem" Header="删除" Command="{Binding DeleteSelected}"
+                <MenuItem x:Name="DeleteNodeItem" Header="{i:Localized edit.delete, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding DeleteSelected}"
                           IsEnabled="{Binding CanDeleteSelectedNode}" InputGesture="Delete"/>
-                <MenuItem Header="全选" Command="{Binding SelectAllTopics}" InputGesture="Ctrl+A"/>
-                <MenuItem x:Name="FindItem" Header="查找" InputGesture="Ctrl+F"/>
+                <MenuItem Header="{i:Localized edit.selectAll, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding SelectAllTopics}" InputGesture="Ctrl+A"/>
+                <MenuItem x:Name="FindItem" Header="{i:Localized find.title, Catalog={x:Static l10n:L10n.Catalog}}" InputGesture="Ctrl+F"/>
                 <Separator/>
-                <MenuItem Header="主题">
-                    <MenuItem x:Name="AddChildItem" Header="添加子主题" InputGesture="Tab"
+                <MenuItem Header="{i:Localized topic.menu, Catalog={x:Static l10n:L10n.Catalog}}">
+                    <MenuItem x:Name="AddChildItem" Header="{i:Localized topic.addChild, Catalog={x:Static l10n:L10n.Catalog}}" InputGesture="Tab"
                               Command="{Binding AddChildToSelected}" IsEnabled="{Binding HasSingleSelection}"/>
-                    <MenuItem x:Name="AddSiblingItem" Header="添加同级主题" InputGesture="Enter"
+                    <MenuItem x:Name="AddSiblingItem" Header="{i:Localized topic.addSibling, Catalog={x:Static l10n:L10n.Catalog}}" InputGesture="Enter"
                               Command="{Binding AddSiblingToSelected}" IsEnabled="{Binding CanAddSiblingToSelectedNode}"/>
                     <Separator/>
-                    <MenuItem x:Name="PromoteItem" Header="提升一级" Command="{Binding PromoteSelected}"
+                    <MenuItem x:Name="PromoteItem" Header="{i:Localized topic.promote, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding PromoteSelected}"
                               IsEnabled="{Binding CanPromoteSelectedNode}" InputGesture="Shift+Tab"/>
-                    <MenuItem x:Name="DemoteItem" Header="降低一级" Command="{Binding DemoteSelected}"
+                    <MenuItem x:Name="DemoteItem" Header="{i:Localized topic.demote, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding DemoteSelected}"
                               IsEnabled="{Binding CanDemoteSelectedNode}" InputGesture="Alt+Right"/>
-                    <MenuItem x:Name="MoveUpItem" Header="上移" Command="{Binding MoveSelectedUp}"
+                    <MenuItem x:Name="MoveUpItem" Header="{i:Localized topic.moveUp, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding MoveSelectedUp}"
                               IsEnabled="{Binding CanMoveSelectedNodeUp}" InputGesture="Alt+Up"/>
-                    <MenuItem x:Name="MoveDownItem" Header="下移" Command="{Binding MoveSelectedDown}"
+                    <MenuItem x:Name="MoveDownItem" Header="{i:Localized topic.moveDown, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding MoveSelectedDown}"
                               IsEnabled="{Binding CanMoveSelectedNodeDown}" InputGesture="Alt+Down"/>
                     <Separator/>
-                    <MenuItem Header="重置中心主题位置" Command="{Binding ResetPosition}" IsEnabled="{Binding CanResetPosition}"/>
+                    <MenuItem Header="{i:Localized topic.resetCenter, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding ResetPosition}" IsEnabled="{Binding CanResetPosition}"/>
                 </MenuItem>
                 <MenuItem Header="{Binding CollapseCommandText}" Command="{Binding ToggleSelectedBranch}"
                           IsEnabled="{Binding CanToggleCollapse}" InputGesture="Ctrl+OemQuestion"/>
                 <MenuItem Header="{Binding BoundaryCommandText}" Command="{Binding ToggleBoundary}"
                           IsEnabled="{Binding HasSelection}" InputGesture="Ctrl+Shift+B"/>
-                <MenuItem x:Name="CopyMarkdownItem" Header="复制为 Markdown" Command="{Binding CopyAsMarkdownAsync}"/>
+                <MenuItem x:Name="CopyMarkdownItem" Header="{i:Localized edit.copyMarkdown, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding CopyAsMarkdownAsync}"/>
             </MenuItem>
 
-            <MenuItem Header="视图"
-                           AutomationProperties.Name="视图">
+            <MenuItem Header="{i:Localized view.title, Catalog={x:Static l10n:L10n.Catalog}}"
+                           AutomationProperties.Name="{i:Localized view.title, Catalog={x:Static l10n:L10n.Catalog}}">
                 <MenuItem x:Name="ToggleWorkspacePaneItem"
                                Header="{Binding ToggleWorkspacePaneText}"
                                Command="{Binding ToggleWorkspacePane}"/>
-                <MenuItem Header="主题检查器" Click="TopicInspector_Click" />
+                <MenuItem Header="{i:Localized inspector.titleBar, Catalog={x:Static l10n:L10n.Catalog}}" Click="TopicInspector_Click" />
                 <Separator/>
                 <MenuItem x:Name="CenterRootItem"
-                               Header="定位到中心主题"/>
+                               Header="{i:Localized view.centerRootMenu, Catalog={x:Static l10n:L10n.Catalog}}"/>
                 <MenuItem x:Name="ZoomOutItem"
-                               Header="缩小"/>
+                               Header="{i:Localized view.zoomOut, Catalog={x:Static l10n:L10n.Catalog}}"/>
                 <MenuItem x:Name="ZoomInItem"
-                               Header="放大"/>
+                               Header="{i:Localized view.zoomIn, Catalog={x:Static l10n:L10n.Catalog}}"/>
                 <MenuItem x:Name="ResetZoomItem"
-                               Header="重置缩放"/>
+                               Header="{i:Localized view.resetZoom, Catalog={x:Static l10n:L10n.Catalog}}"/>
             </MenuItem>
 
-            <MenuItem Header="帮助"
-                           AutomationProperties.Name="帮助">
+            <MenuItem Header="{i:Localized help.title, Catalog={x:Static l10n:L10n.Catalog}}"
+                           AutomationProperties.Name="{i:Localized help.title, Catalog={x:Static l10n:L10n.Catalog}}">
                 <MenuItem x:Name="OpenUserManualItem"
-                               Header="使用手册"
+                               Header="{i:Localized help.manual, Catalog={x:Static l10n:L10n.Catalog}}"
                                Command="{Binding OpenUserManualAsync}"/>
+                <MenuItem Header="{i:Localized settings.language, Catalog={x:Static l10n:L10n.Catalog}}">
+                    <MenuItem x:Name="LanguageSystemItem" ToggleType="Radio" Header="{i:Localized settings.followSystem, Catalog={x:Static l10n:L10n.Catalog}}" Click="LanguageSystem_Click"/>
+                    <MenuItem x:Name="LanguageChineseItem" ToggleType="Radio" Header="{i:Localized settings.zhHans, Catalog={x:Static l10n:L10n.Catalog}}" Click="LanguageChinese_Click"/>
+                    <MenuItem x:Name="LanguageEnglishItem" ToggleType="Radio" Header="{i:Localized settings.english, Catalog={x:Static l10n:L10n.Catalog}}" Click="LanguageEnglish_Click"/>
+                </MenuItem>
             </MenuItem>
             </MenuItem>
         </Menu>
@@ -142,11 +147,11 @@
                 <StackPanel x:Name="TabHeaders" x:FieldModifier="internal" Orientation="Horizontal" Spacing="1"/>
             </ScrollViewer>
             <Button Grid.Column="1" x:Name="AllTabsButton" x:FieldModifier="internal" Classes="workbenchAction" IsVisible="False"
-                    AutomationProperties.Name="所有标签页" ToolTip.Tip="所有标签页">
+                    AutomationProperties.Name="{i:Localized tabs.all, Catalog={x:Static l10n:L10n.Catalog}}" ToolTip.Tip="{i:Localized tabs.all, Catalog={x:Static l10n:L10n.Catalog}}">
                 <fi:FluentIcon Icon="ChevronDown" IconSize="Resizable" Width="14" Height="14" FontSize="14"/>
             </Button>
             <Button Grid.Column="2" x:Name="AddTabButton" x:FieldModifier="internal" Classes="workbenchAction"
-                    AutomationProperties.Name="新建标签页" ToolTip.Tip="新建脑图 · Ctrl+N">
+                    AutomationProperties.Name="{i:Localized tabs.new, Catalog={x:Static l10n:L10n.Catalog}}" ToolTip.Tip="{i:Localized tabs.newTip, Catalog={x:Static l10n:L10n.Catalog}}">
                 <fi:FluentIcon Icon="Add" IconSize="Resizable" Width="16" Height="16" FontSize="16"/>
             </Button>
         </Grid>

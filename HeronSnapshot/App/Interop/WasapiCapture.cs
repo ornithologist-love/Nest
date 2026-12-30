@@ -24,16 +24,16 @@ internal sealed class WasapiCapture : IDisposable
 
     internal WasapiCapture(bool loopback)
     {
-        source = loopback ? "系统声音" : "麦克风";
+        source = loopback ? Tr("audio.system") : Tr("audio.microphone");
         nint enumerator = 0, device = 0;
         try
         {
             MediaFoundation.Check(CoCreateInstance(in DeviceEnumeratorClass, 0, 1, in DeviceEnumeratorInterface, out enumerator),
-                "打开 Windows 音频服务");
+                Tr("audio.openService"));
             MediaFoundation.Check(MediaFoundation.Method<GetDefaultEndpointMethod>(enumerator, 4)
-                (enumerator, loopback ? 0 : 1, 1, out device), $"找不到默认{source}设备");
+                (enumerator, loopback ? 0 : 1, 1, out device), Tr("audio.noDefaultDevice", source));
             MediaFoundation.Check(MediaFoundation.Method<ActivateMethod>(device, 3)
-                (device, in AudioClientInterface, 23, 0, out audioClient), $"打开{source}设备");
+                (device, in AudioClientInterface, 23, 0, out audioClient), Tr("audio.openDevice", source));
             var format = new WaveFormat
             {
                 Tag = 1,
@@ -45,9 +45,9 @@ internal sealed class WasapiCapture : IDisposable
             };
             uint flags = AutoConvertPcm | DefaultResamplerQuality | (loopback ? Loopback : 0);
             MediaFoundation.Check(MediaFoundation.Method<InitializeMethod>(audioClient, 3)
-                (audioClient, 0, flags, TimeSpan.TicksPerSecond, 0, in format, 0), $"初始化{source}录制");
+                (audioClient, 0, flags, TimeSpan.TicksPerSecond, 0, in format, 0), Tr("audio.init", source));
             MediaFoundation.Check(MediaFoundation.Method<GetServiceMethod>(audioClient, 14)
-                (audioClient, in CaptureClientInterface, out captureClient), $"准备{source}缓冲区");
+                (audioClient, in CaptureClientInterface, out captureClient), Tr("audio.prepareBuffer", source));
         }
         catch
         {
@@ -63,16 +63,16 @@ internal sealed class WasapiCapture : IDisposable
 
     internal void Start()
     {
-        MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(audioClient, 10)(audioClient), $"开始录制{source}");
+        MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(audioClient, 10)(audioClient), Tr("audio.start", source));
         started = true;
     }
 
     internal void StopAndReset()
     {
         if (!started) return;
-        MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(audioClient, 11)(audioClient), $"暂停录制{source}");
+        MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(audioClient, 11)(audioClient), Tr("audio.pause", source));
         started = false;
-        MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(audioClient, 12)(audioClient), $"清空{source}缓冲区");
+        MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(audioClient, 12)(audioClient), Tr("audio.clearBuffer", source));
     }
 
     internal bool TryRead(out Packet packet)
@@ -80,11 +80,11 @@ internal sealed class WasapiCapture : IDisposable
         packet = default;
         if (!started) return false;
         MediaFoundation.Check(MediaFoundation.Method<NextPacketSizeMethod>(captureClient, 5)
-            (captureClient, out uint available), $"查询{source}数据");
+            (captureClient, out uint available), Tr("audio.query", source));
         if (available == 0) return false;
 
         MediaFoundation.Check(MediaFoundation.Method<GetBufferMethod>(captureClient, 3)
-            (captureClient, out nint data, out uint frames, out uint flags, out _, out ulong timestamp), $"读取{source}数据");
+            (captureClient, out nint data, out uint frames, out uint flags, out _, out ulong timestamp), Tr("audio.read", source));
         if (frames == 0) return false;
 
         packet = new Packet(data, checked((int)frames), (flags & 2) != 0, (flags & 4) != 0 ? null : (long)timestamp);
@@ -93,7 +93,7 @@ internal sealed class WasapiCapture : IDisposable
 
     internal void Release(Packet packet) => MediaFoundation.Check(
         MediaFoundation.Method<MediaFoundation.UInt32Method>(captureClient, 4)(captureClient, (uint)packet.Frames),
-        $"释放{source}缓冲区");
+        Tr("audio.release", source));
 
     public void Dispose()
     {

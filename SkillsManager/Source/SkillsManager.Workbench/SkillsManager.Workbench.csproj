@@ -16,5 +16,7 @@
     <PackageReference Include="Markdig" Version="0.41.3" />
     <PackageReference Include="Semi.Avalonia" Version="12.1.0.1" />
     <AvaloniaResource Include="Workbench.axaml" />
+    <HeronText Include="I18n/*.json" />
   </ItemGroup>
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

@@ -97,7 +97,7 @@ public sealed partial class PendingHomeView
                 SelectedNodes is not [{ File: { } selected }] || selected != file) return;
             var shelved = files.FirstOrDefault(f => f.DepotPath == file.DepotPath);
             if (shelved == null || shelved.IsRemoved)
-                SummaryText.Text = $"CL {file.ChangeNumber} 没有这份文件的搁置内容。";
+                SummaryText.Text = Tr("pending.noShelfContent", file.ChangeNumber);
             else await OpenPeekAsync(ws, shelved, shelfLocal: true);
         }
         catch (Exception error)
@@ -115,16 +115,16 @@ public sealed partial class PendingHomeView
             var target = await P4ChangelistSource.ResolveWorkspaceLocationAsync(ws, "//" + node.FullPath.Trim('/') + "/...", lifetime.Token);
             if (disposed || ws != GetEditWorkspaceForCreate() || page != Page.Pending ||
                 SelectedNodes is not [var selected] || selected != node) return;
-            if (target.File != null) throw new IOException("所选目录已变为文件，请刷新待提交列表。");
+            if (target.File != null) throw new IOException(Tr("pending.folderBecameFile"));
             if (action == PendingFolderAction.History)
                 ShowSubmitted(target.Folder, null);
             else if (action == PendingFolderAction.Copy)
                 await P4ListMenu.CopyAsync(this, target.Folder, message => SummaryText.Text = message);
             else if (TopLevel.GetTopLevel(this) is { } top)
             {
-                if (!Directory.Exists(target.Folder)) throw new IOException("本地尚无该目录，请先同步。");
+                if (!Directory.Exists(target.Folder)) throw new IOException(Tr("pending.folderNotLocal"));
                 if (!await top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(target.Folder)))
-                    throw new IOException("无法打开本地目录。");
+                    throw new IOException(Tr("pending.cannotOpenFolder"));
             }
         }
         catch (Exception error)
@@ -149,10 +149,10 @@ public sealed partial class PendingHomeView
                 {
                     var path = P4ChangelistSource.WorkspacePath(ws, mapping.LocalPath);
                     if (!local.TryAdd(mapping.DepotFile, path) && !P4ChangelistSource.LocalPaths.Equals(local[mapping.DepotFile], path))
-                        throw new IOException("所选文件含多个本地映射，请改用复制 Depot 路径。");
+                        throw new IOException(Tr("common.multipleMappings"));
                 }
             }
-            if (!paths.All(local.ContainsKey)) throw new IOException("部分文件不在当前工作区，请改用复制 Depot 路径。");
+            if (!paths.All(local.ContainsKey)) throw new IOException(Tr("common.someNotInWorkspace"));
             await P4ListMenu.CopyAsync(this, string.Join(Environment.NewLine, paths.Select(p => local[p])),
                 message => SummaryText.Text = message);
         }

@@ -99,7 +99,7 @@ internal sealed partial class WorkspaceView
         if (!logBelow) Add(null, LogTitle, Target.Name + " / " + LogTitle);
         foreach (var d in openDocs.Where(d => d.Owner == Target))
             Add(d, (d.Dirty ? "●  " : "") + d.Title, d.FullPath ?? d.Id);
-        if (logBelow && strip.Children.Count == 0) strip.Children.Add(Pad(Label(T("编辑器", "Editor"), Dim, 12), 5, 4));
+        if (logBelow && strip.Children.Count == 0) strip.Children.Add(Pad(Label(Tr("settings.editor"), Dim, 12), 5, 4));
     }
     void CycleDocument(int direction)
     {
@@ -148,7 +148,7 @@ internal sealed partial class WorkspaceView
         else
         {
             int count = logList.ItemCount;
-            location.Text = Target.Branch + (count > 0 ? "    " + T($"{count} 次提交", count == 1 ? "1 commit" : $"{count} commits") : "");
+            location.Text = Target.Branch + (count > 0 ? "    " + (count == 1 ? Tr("editor.commitCount.one") : Tr("editor.commitCount", count)) : "");
         }
     }
     Document? FindDoc(Root root, string id) => openDocs.FirstOrDefault(d => d.Owner == root && Paths.Equals(d.Id, id));
@@ -169,7 +169,7 @@ internal sealed partial class WorkspaceView
     static FileData ReadFile(string file)
     {
         var info = new FileInfo(file);
-        if (info.Length > 32 * 1024 * 1024) throw new IOException(T("文件超过 32 MiB，已停止在编辑器中载入。", "File exceeds the 32 MiB editor limit."));
+        if (info.Length > 32 * 1024 * 1024) throw new IOException(Tr("editor.fileExceedsThe32Mib"));
         var bytes = File.ReadAllBytes(file);
         bool bom = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble);
         if (bytes.Contains((byte)0)) throw new IOException(Tr("editor.unsupported.win", Path.GetFileName(file)));
@@ -180,7 +180,7 @@ internal sealed partial class WorkspaceView
     {
         if (IsUnrealAsset(path))
         {
-            var local = new AssetVersion(path, null, T("工作区", "Working tree"));
+            var local = new AssetVersion(path, null, Tr("p4.changes.workingTree"));
             await ShowAsset(owner, "asset:" + path, Path.GetFileName(path), local, local, inspect: true);
             return;
         }
@@ -293,15 +293,15 @@ internal sealed partial class WorkspaceView
         if (doc.Code == null || doc.FullPath is not string path || doc.Saved == null) return true;
         var saved = doc.Saved;
         bool changed = !File.Exists(path) || (await Task.Run(() => ReadFile(path))).Text != saved.Text;
-        if (changed && !await Forms.Confirm(host, T("外部文件已改变", "File changed on disk"), path,
-            T("覆盖磁盘文件", "Overwrite file"))) return false;
+        if (changed && !await Forms.Confirm(host, Tr("editor.fileChangedOnDisk"), path,
+            Tr("editor.overwriteFile"))) return false;
         string text = doc.Code.Text;
         await File.WriteAllTextAsync(path, text, new UTF8Encoding(saved.Bom, true));
         var file = new FileInfo(path);
         doc.Saved = new(text, saved.Bom, file.LastWriteTimeUtc, file.Length);
         doc.Dirty = doc.Code.Text != text;
         UpdateTabs();
-        Notice(T("已保存  ", "Saved  ") + path);
+        Notice(Tr("editor.saved") + path);
         await Refresh(false);
         return !doc.Dirty;
     }
@@ -336,7 +336,7 @@ internal sealed partial class WorkspaceView
                         await MarkEdits(doc, false);
                     }
                 }
-                else Notice(T("外部修改，已保留编辑缓冲区  ", "External edit, local buffer kept  ") + doc.Title, true);
+                else Notice(Tr("editor.externalEditLocalBufferKept") + doc.Title, true);
             }
             if (doc.Head != doc.Owner.State.Branch.Oid) _ = Guard(() => LoadBaseline(doc), host);
         }
@@ -420,9 +420,9 @@ internal sealed partial class WorkspaceView
         MenuFor(list, () => list.SelectedItem is FileRevision r ?
         [
             Item(Tr("commit.action.showDiff"), () => Show(r)),
-            Item(T("显示日志", "Show in log"), () => { win.Close(); return JumpTo(root, r.Hash); }),
-            Item(T("复制提交哈希", "Copy hash"), () => CopyText(win, r.Hash)),
-            Item(T("与工作区比较", "Compare with working tree"), () =>
+            Item(Tr("editor.showInLog"), () => { win.Close(); return JumpTo(root, r.Hash); }),
+            Item(Tr("editor.copyHash"), () => CopyText(win, r.Hash)),
+            Item(Tr("editor.compareWithWorkingTree"), () =>
             {
                 win.Close();
                 return WorkingDiff(root, r.Hash, new(path, r.Path, ChangeKind.Modified));

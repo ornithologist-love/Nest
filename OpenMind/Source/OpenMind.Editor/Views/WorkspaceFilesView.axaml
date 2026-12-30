@@ -1,15 +1,15 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:OpenMind" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:OpenMind.ViewModels" xmlns:fi="using:FluentIcons.Avalonia" x:Class="OpenMind.Views.WorkspaceFilesView" x:DataType="vm:MainWindowViewModel">
     <Grid RowDefinitions="33,*">
         <Border BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="0,0,0,1" Padding="9,0,4,0">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="workbenchMeta" Text="{Binding FolderSummary}" IsVisible="{Binding HasFolderFiles}"/>
-                <TextBlock Classes="workbenchMeta" Text="最近打开" IsVisible="{Binding IsFolderEmpty}"/>
+                <TextBlock Classes="workbenchMeta" Text="{i:Localized files.recentOpened, Catalog={x:Static l10n:L10n.Catalog}}" IsVisible="{Binding IsFolderEmpty}"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Classes="workbenchAction" Command="{Binding OpenFolderAsync}" ToolTip.Tip="打开文件夹 · Ctrl+K" AutomationProperties.Name="打开文件夹">
+                    <Button Classes="workbenchAction" Command="{Binding OpenFolderAsync}" ToolTip.Tip="{i:Localized files.openFolderTip, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized files.openFolder, Catalog={x:Static l10n:L10n.Catalog}}">
                         <fi:FluentIcon Icon="Folder" IconSize="Size16" Width="16" Height="16"/>
                     </Button>
-                    <Button Classes="workbenchAction" Command="{Binding OpenDocumentAsync}" ToolTip.Tip="打开文件 · Ctrl+O" AutomationProperties.Name="打开文件">
+                    <Button Classes="workbenchAction" Command="{Binding OpenDocumentAsync}" ToolTip.Tip="{i:Localized files.openFileTip, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized files.openFile, Catalog={x:Static l10n:L10n.Catalog}}">
                         <fi:FluentIcon Icon="Document" IconSize="Size16" Width="16" Height="16"/>
                     </Button>
                 </StackPanel>
@@ -17,7 +17,7 @@
         </Border>
         <ListBox Grid.Row="1" Classes="workbenchFiles" ItemsSource="{Binding FolderFiles}"
                  SelectedItem="{Binding SelectedFolderFile, Mode=TwoWay}" IsVisible="{Binding HasFolderFiles}"
-                 Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="文件">
+                 Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="{i:Localized files.title, Catalog={x:Static l10n:L10n.Catalog}}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:MindMapFileItem">
                     <Grid ColumnDefinitions="16,*,Auto" ColumnSpacing="5" Margin="9,0" Height="28" ToolTip.Tip="{Binding FilePath}">
@@ -44,7 +44,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-            <TextBlock Classes="workbenchMeta" Margin="9,10" VerticalAlignment="Top" IsVisible="{Binding !RecentFiles.Count}" Text="暂无最近文件"/>
+            <TextBlock Classes="workbenchMeta" Margin="9,10" VerticalAlignment="Top" IsVisible="{Binding !RecentFiles.Count}" Text="{i:Localized files.noRecent, Catalog={x:Static l10n:L10n.Catalog}}"/>
         </Grid>
     </Grid>
 </UserControl>

@@ -14,9 +14,9 @@ internal sealed record P4HistoryRevision(P4AssetRevision Version, int Change, st
     internal P4AssetRevision RenameSource => Action == "move/delete" ? Version with { Revision = Version.Revision - 1 } : Version;
     public string ActionLabel => Action switch
     {
-        "add" => "新增", "edit" => "修改", "delete" => "删除",
-        "move/delete" => "改名前", "move/add" => "改名后",
-        "branch" => "分支新增", "integrate" => "合并", "purge" => "已清理", "archive" => "已归档",
+        "add" => Tr("common.added"), "edit" => Tr("common.modified"), "delete" => Tr("common.deleted"),
+        "move/delete" => Tr("changelists.beforeRename"), "move/add" => Tr("changelists.afterRename"),
+        "branch" => Tr("changelists.branched"), "integrate" => Tr("changelists.merged"), "purge" => Tr("changelists.purged"), "archive" => Tr("changelists.archived"),
         _ => Action,
     };
     public bool IsHave { get; init; }
@@ -27,10 +27,10 @@ internal sealed record P4HistoryRevision(P4AssetRevision Version, int Change, st
     public bool IsPurged => Action is "purge" or "archive";
     public string Caption => $"#{Version.Revision} · CL {Change} · {User}";
     public string DisplaySpec => P4ChangelistSource.DisplayPath(Version.Spec);
-    public string Label => $"{Caption} · {UndoLabel}{Time?.ToLocalTime():yyyy-MM-dd HH:mm} · {ActionLabel} · {Description.Split('\n', 2)[0].Trim()}";
+    public string Label => $"{Caption} · {UndoLabel}{Time?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", P4L10n.Catalog.FormatCulture)} · {ActionLabel} · {Description.Split('\n', 2)[0].Trim()}";
     private string UndoLabel =>
-        (Undid.Count == 0 ? "" : $"撤销 {string.Join("、", Undid.Select(r => r.Label(Version.DepotPath)))} · ") +
-        (UndoneBy.Count == 0 ? "" : $"被 {string.Join("、", UndoneBy.Select(r => new P4UndoRange(r.DepotPath, r.Revision, r.Revision).Label(Version.DepotPath)))} 撤销 · ");
+        (Undid.Count == 0 ? "" : Tr("changelists.undid", string.Join(Tr("common.listSeparator"), Undid.Select(r => r.Label(Version.DepotPath))))) +
+        (UndoneBy.Count == 0 ? "" : Tr("changelists.undoneBy", string.Join(Tr("common.listSeparator"), UndoneBy.Select(r => new P4UndoRange(r.DepotPath, r.Revision, r.Revision).Label(Version.DepotPath)))));
 }
 
 internal sealed record P4UndoRange(string DepotPath, int First, int Last)
@@ -54,11 +54,11 @@ internal sealed record P4SubmittedLocal(string? Path, bool Exists, int? Have, in
 
     internal string Status => State switch
     {
-        P4SubmittedLocalState.Unmapped => "不在当前工作区映射内",
-        P4SubmittedLocalState.Missing => $"本地缺失（有已同步记录 #{Have}，磁盘上找不到文件）",
-        P4SubmittedLocalState.NotSynced => Exists ? "本地未同步（无已同步记录，使用磁盘上的稿件）" : "本地未同步（无已同步记录，磁盘上没有文件）",
-        P4SubmittedLocalState.Behind => $"本地未同步到最新（已同步 #{Have}，服务器 #{Head}；显示磁盘内容）",
-        _ => $"本地已同步 #{Have}（显示磁盘内容，可能含未提交修改）",
+        P4SubmittedLocalState.Unmapped => Tr("changelists.unmapped"),
+        P4SubmittedLocalState.Missing => Tr("changelists.localMissingHave", Have),
+        P4SubmittedLocalState.NotSynced => Exists ? Tr("changelists.notSyncedWithFile") : Tr("changelists.notSyncedNoFile"),
+        P4SubmittedLocalState.Behind => Tr("changelists.behind", Have, Head),
+        _ => Tr("changelists.syncedHave", Have),
     };
 }
 internal sealed record P4VersionInput(string Label, string? LocalDepotPath = null, P4AssetRevision? Revision = null)
@@ -81,7 +81,7 @@ public sealed partial class P4ChangelistSource
         var type = BaseFileType(revision.FileType);
         if (type != "symlink" && IsUnrealPath(revision.Version.DepotPath)) return false;
         if (IsTextFileType(type)) return true;
-        throw new NotSupportedException($"{revision.Version.Spec} 的类型为 {revision.FileType}；仅支持 Unreal 资产及文本。");
+        throw new NotSupportedException(Tr("changelists.unsupportedType", revision.Version.Spec, revision.FileType));
     }
 
     internal async Task<P4HistoryPage> ReadHistoryAsync(string workspace, P4WorkspaceConnection? connection,
@@ -96,7 +96,7 @@ public sealed partial class P4ChangelistSource
     internal async Task<P4AssetRevision?> ReadPreviousNameAsync(string workspace, P4WorkspaceConnection? connection,
         string depotPath, CancellationToken token)
     {
-        if (!IsHistoryPath(depotPath)) throw new ArgumentException("请指定单个文件。");
+        if (!IsHistoryPath(depotPath)) throw new ArgumentException(Tr("changelists.specifyOneFile"));
         using var operation = BeginOperation(token);
         // A rename can predate the first 50 revisions. Only "moved from" is an old
         // name, even when a branch or a copy is recorded on the very same revision.
@@ -121,7 +121,7 @@ public sealed partial class P4ChangelistSource
     {
         var rows = await ReadHistoryRangeAsync(workspace, connection, depotPath, 1, null, 1, cancellationToken)
             .ConfigureAwait(false);
-        return rows.SingleOrDefault() ?? throw new IOException("没有可见的 Head 版本。");
+        return rows.SingleOrDefault() ?? throw new IOException(Tr("changelists.noHead"));
     }
 
     internal async Task<P4HistoryRevision> ReadHistoryRevisionAsync(string workspace, P4WorkspaceConnection? connection,
@@ -129,13 +129,13 @@ public sealed partial class P4ChangelistSource
     {
         var rows = await ReadHistoryRangeAsync(workspace, connection, revision.DepotPath,
             revision.Revision, revision.Revision, 1, cancellationToken).ConfigureAwait(false);
-        return rows.SingleOrDefault() ?? throw new IOException($"P4 没有返回 {revision.Spec} 的历史记录。");
+        return rows.SingleOrDefault() ?? throw new IOException(Tr("changelists.noHistory", revision.Spec));
     }
 
     private async Task<IReadOnlyList<P4HistoryRevision>> ReadHistoryRangeAsync(string workspace, P4WorkspaceConnection? connection,
         string depotPath, int from, int? through, int limit, CancellationToken cancellationToken)
     {
-        if (!IsHistoryPath(depotPath)) throw new ArgumentException("请输入完整的 //depot/ 文件路径（不带修订号或通配符）。");
+        if (!IsHistoryPath(depotPath)) throw new ArgumentException(Tr("changelists.needFullDepotPath"));
         using var operation = BeginOperation(cancellationToken);
         var spec = through.HasValue ? FormattableString.Invariant($"{depotPath}#{from},{through}") : depotPath;
         var result = await RunWithPathsAsync(workspace, ["-ztag", "-Mj", "filelog", "-l", "-m", limit.ToString(CultureInfo.InvariantCulture)],
@@ -156,7 +156,7 @@ public sealed partial class P4ChangelistSource
             for (var i = 0; record.TryGetValue($"rev{i}", out var value); i++)
             {
                 if (!TryRevision(value, out var revision) || !TryRevision(Value(record, $"change{i}"), out var change))
-                    throw new IOException("P4 返回了不完整的版本历史。");
+                    throw new IOException(Tr("changelists.incompleteHistory"));
                 if (revision < from || revision > through) continue;
                 var movedFrom = new HashSet<P4AssetRevision>();
                 var movedInto = new HashSet<P4AssetRevision>();
@@ -212,13 +212,13 @@ public sealed partial class P4ChangelistSource
 
     internal static async Task<P4SubmittedLocal> ReadSubmittedLocalAsync(P4WorkspaceRecord ws, string depotPath, CancellationToken token)
     {
-        if (!IsHistoryPath(depotPath)) throw new ArgumentException("请指定单个文件。");
+        if (!IsHistoryPath(depotPath)) throw new ArgumentException(Tr("changelists.specifyOneFile"));
         var records = await WorkspaceCommandAsync(ws, ["fstat", "-T", "depotFile,clientFile,isMapped,haveRev,headRev"],
             [depotPath], token, allowEmpty: true).ConfigureAwait(false);
         var row = records.SingleOrDefault(r => Value(r, "depotFile") == depotPath);
         if (row == null || !row.ContainsKey("isMapped")) return new(null, false, null, null);
         var path = Value(row, "clientFile");
-        if (!Path.IsPathFullyQualified(path)) throw new IOException("P4 未返回本机文件路径。");
+        if (!Path.IsPathFullyQualified(path)) throw new IOException(Tr("changelists.noLocalPath"));
         path = WorkspacePath(ws, path);
         var exists = false;
         try { exists = (File.GetAttributes(path) & FileAttributes.Directory) == 0; }
@@ -231,7 +231,7 @@ public sealed partial class P4ChangelistSource
     private static void ValidateSubmittedRevision(P4AssetRevision revision)
     {
         if (!IsHistoryPath(revision.DepotPath) || revision.Revision <= 0 || revision.ShelvedChange != 0)
-            throw new ArgumentException("请指定已提交的文件版本。");
+            throw new ArgumentException(Tr("changelists.specifySubmittedRev"));
     }
 
     // Let p4 stream to disk with the client's text conversion. Publish only the exact
@@ -251,7 +251,7 @@ public sealed partial class P4ChangelistSource
             var rows = ReadTagged(result.Output);
             ThrowIfFailed(result, rows);
             if (!staged.Exists || staged.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException($"未取得 {DisplayPath(version.Spec)} 的文件，未另存。");
+                throw new IOException(Tr("changelists.printMissing", DisplayPath(version.Spec)));
             ValidateHistoryCopy(version, rows, staged.Length);
             staged.IsReadOnly = false;
             ValidateHistoryCopyPath(workspace, path);
@@ -280,26 +280,26 @@ public sealed partial class P4ChangelistSource
         if (files is not [var row] || Value(row, "depotFile") != version.DepotPath ||
             !TryRevision(Value(row, "rev"), out var rev) || rev != version.Revision ||
             Value(row, "action") is "delete" or "move/delete" or "archive" or "purge")
-            throw new IOException($"没有取到指定版本 {DisplayPath(version.Spec)}，未另存。");
+            throw new IOException(Tr("changelists.revisionMissing", DisplayPath(version.Spec)));
 
         // Text conversion can legitimately change the size on disk.
         if (BaseFileType(Value(row, "type")) == "binary" &&
             long.TryParse(Value(row, "fileSize"), NumberStyles.None, CultureInfo.InvariantCulture, out var size) && size != length)
-            throw new IOException($"取回的文件大小不符，未另存 {DisplayPath(version.Spec)}。");
+            throw new IOException(Tr("changelists.sizeMismatch", DisplayPath(version.Spec)));
     }
 
     internal static void ValidateHistoryCopyPath(string workspace, string destination)
     {
         if (!Path.IsPathFullyQualified(workspace) || !Path.IsPathFullyQualified(destination))
-            throw new ArgumentException("请选择本机工作区外的完整路径。");
+            throw new ArgumentException(Tr("changelists.saveOutsidePath"));
         var target = Path.GetFullPath(destination);
         var relative = Path.GetRelativePath(workspace, target);
         if (!Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new IOException("请将旧版另存到当前工作区之外。");
+            throw new IOException(Tr("changelists.saveOutsideWorkspace"));
         if (Path.Exists(target) || Path.GetFileName(target).IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new IOException("目标已存在或文件名无效，请选择新文件名。");
+            throw new IOException(Tr("changelists.targetExists"));
         for (var directory = Directory.GetParent(target); directory != null; directory = directory.Parent)
-            if (!directory.Exists || directory.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("请选择不经过链接的实际目录。");
+            if (!directory.Exists || directory.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException(Tr("changelists.realFolder"));
     }
 
     // Read previews from stdout. A thumbnail grid must not fetch six full UE packages at once.
@@ -311,7 +311,7 @@ public sealed partial class P4ChangelistSource
     internal async Task<byte[]> ReadThumbnailHeaderAsync(string workspace, P4WorkspaceConnection? connection,
         P4AssetRevision revision, CancellationToken token)
     {
-        if (!IsUnrealPath(revision.DepotPath)) throw new ArgumentException("请选择 UE 资产或地图。");
+        if (!IsUnrealPath(revision.DepotPath)) throw new ArgumentException(Tr("changelists.chooseUnreal"));
         using var operation = BeginOperation(token);
         return await ReadRevisionBytesAsync(workspace, connection, revision, ThumbnailHeaderBytes, true, operation.Token)
             .ConfigureAwait(false);
@@ -326,7 +326,7 @@ public sealed partial class P4ChangelistSource
         deadline.CancelAfter(PrintTimeout);
         var ct = deadline.Token;
         ct.ThrowIfCancellationRequested();
-        var start = new ProcessStartInfo(FindExecutable("p4.exe") ?? throw new FileNotFoundException("未找到 p4.exe。"))
+        var start = new ProcessStartInfo(FindExecutable("p4.exe") ?? throw new FileNotFoundException(Tr("changelists.p4Missing")))
         {
             WorkingDirectory = workspace, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -345,7 +345,7 @@ public sealed partial class P4ChangelistSource
             start.ArgumentList.Add("--size");
             start.ArgumentList.Add(limit.ToString(CultureInfo.InvariantCulture));
         }
-        using var process = Process.Start(start) ?? throw new IOException("无法启动 p4.exe。");
+        using var process = Process.Start(start) ?? throw new IOException(Tr("changelists.p4StartFailed"));
         using var stop = ct.Register(() => StopProcess(process));
         var error = process.StandardError.ReadToEndAsync(ct);
         try
@@ -361,12 +361,12 @@ public sealed partial class P4ChangelistSource
             var diagnostic = await error.ConfigureAwait(false);
             ThrowIfFailed(new(process.ExitCode, "", diagnostic));
             if (bytes.Length == 0 && !string.IsNullOrWhiteSpace(diagnostic))
-                throw new IOException($"无法读取 {DisplayPath(revision.Spec)}：{diagnostic.Trim()}");
+                throw new IOException(Tr("changelists.cannotRead", DisplayPath(revision.Spec), diagnostic.Trim()));
             return bytes;
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new P4ConnectionException("读取提交时版本超时，请检查连接后重试。");
+            throw new P4ConnectionException(Tr("changelists.readTimeout"));
         }
         finally { StopProcess(process); }
     }
@@ -381,7 +381,7 @@ public sealed partial class P4ChangelistSource
             var size = (int)Math.Min(buffer.Length, limit - output.Length + 1);
             var count = await stream.ReadAsync(buffer.AsMemory(0, size), token).ConfigureAwait(false);
             if (count == 0) return output.ToArray();
-            if (output.Length + count > limit) throw new IOException("文件超出只读对比的大小上限。");
+            if (output.Length + count > limit) throw new IOException(Tr("changelists.tooLarge"));
             output.Write(buffer, 0, count);
         }
     }
@@ -389,7 +389,7 @@ public sealed partial class P4ChangelistSource
     internal async Task<int?> ReadHaveRevisionAsync(string workspace, P4WorkspaceConnection? connection,
         string depotPath, CancellationToken cancellationToken)
     {
-        if (!IsHistoryPath(depotPath)) throw new ArgumentException("不支持此 Depot 路径。");
+        if (!IsHistoryPath(depotPath)) throw new ArgumentException(Tr("changelists.unsupportedDepotPath"));
         using var operation = BeginOperation(cancellationToken);
         var result = await RunWithPathsAsync(workspace, ["-ztag", "-Mj", "fstat", "-T", "depotFile,haveRev"],
             [depotPath], WorkspaceTimeout, operation.Token, connection).ConfigureAwait(false);
@@ -403,10 +403,10 @@ public sealed partial class P4ChangelistSource
         P4VersionInput left, P4VersionInput? right, bool isText, CancellationToken cancellationToken)
     {
         if (left.IsAbsent && (right == null || right.IsAbsent))
-            throw new IOException("所选版本都没有文件内容。");
+            throw new IOException(Tr("changelists.noFileContent"));
         var image = left.IsImage || right?.IsImage == true;
         if (image && (!left.IsAbsent && !left.IsImage || right is { IsAbsent: false, IsImage: false }))
-            throw new IOException("请在左右两侧选择图片版本。");
+            throw new IOException(Tr("changelists.chooseImageSides"));
         ValidateRevision(left.Revision, isText, image);
         ValidateRevision(right?.Revision, isText, image);
         using var operation = BeginOperation(cancellationToken);

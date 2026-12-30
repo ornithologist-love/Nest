@@ -8,12 +8,13 @@ namespace OpenMind.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    private const string BundledUserManualFileName = "manual.md";
+    private static string BundledUserManualFileName =>
+        L10n.Catalog.Language == Heron.ClientControls.Localization.TextCatalog.English ? "manual.en.md" : "manual.md";
 
     public Task NewDocumentAsync() => RunFileOperationAsync(() =>
     {
-        OpenTab(CreateBlankRoot(), "空白脑图", reusePlaceholder: false);
-        StatusText = "已新建空白脑图";
+        OpenTab(CreateBlankRoot(), Tr("defaults.blankMap"), reusePlaceholder: false);
+        StatusText = Tr("status.newBlank");
         return Task.CompletedTask;
     });
 
@@ -32,7 +33,7 @@ public partial class MainWindowViewModel
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Serilog.Log.Error(ex, "Unable to open {FilePath}", path);
-                _applicationActionService.ShowWarningMessage($"无法打开 {Path.GetFileName(path)}：{ex.Message}");
+                _applicationActionService.ShowWarningMessage(Tr("error.openFailed", Path.GetFileName(path), ex.Message));
             }
         }
     });
@@ -50,7 +51,7 @@ public partial class MainWindowViewModel
             await LoadFolderFilesAsync(folderPath);
             IsWorkspacePaneVisible = true;
             WorkspaceTabIndex = 0;
-            StatusText = FormatText("已打开文件夹：{0}", folderPath);
+            StatusText = FormatText(Tr("status.openedFolder"), folderPath);
         });
     }
 
@@ -58,13 +59,13 @@ public partial class MainWindowViewModel
     {
         await RunFileOperationAsync(async () =>
         {
-            using var asset = AssetLoader.Open(new Uri($"avares://{typeof(MainWindowViewModel).Assembly.GetName().Name}/Assets/manual.md"));
+            using var asset = AssetLoader.Open(new Uri($"avares://{typeof(L10n).Assembly.GetName().Name}/Assets/{BundledUserManualFileName}"));
             using var reader = new StreamReader(asset, Encoding.UTF8);
             var manualPath = Path.Combine(_dataDirectory, BundledUserManualFileName);
             Directory.CreateDirectory(_dataDirectory);
             if (!File.Exists(manualPath)) await File.WriteAllTextAsync(manualPath, await reader.ReadToEndAsync());
             await LoadFilePathAsync(manualPath);
-            StatusText = "已打开使用手册";
+            StatusText = Tr("status.openedManual");
         });
     }
 
@@ -118,14 +119,14 @@ public partial class MainWindowViewModel
         }
 
         _applicationActionService.OpenFileLocation(CurrentFilePath);
-        StatusText = "已打开文件位置";
+        StatusText = Tr("status.openedLocation");
     }
 
     public async Task CopyAsMarkdownAsync()
     {
         var content = MindMapDocumentCodec.ToMarkdown(Root, includeLayout: false);
         await _applicationActionService.SetClipboardTextAsync(content);
-        var message = "已复制 Markdown";
+        var message = Tr("status.copiedMarkdown");
         StatusText = message;
         _applicationActionService.ShowSuccessMessage(message);
     }
@@ -142,8 +143,8 @@ public partial class MainWindowViewModel
 
             var document = await DecodeDocumentAsync(MindMapFileFormat.Markdown, content, null);
             var formatName = MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Markdown);
-            OpenTab(document.Root, FormatText("已导入 {0}", formatName), markdown: document.MarkdownSnapshot, dirty: true);
-            StatusText = FormatText("已导入 {0}", formatName);
+            OpenTab(document.Root, FormatText(Tr("status.imported"), formatName), markdown: document.MarkdownSnapshot, dirty: true);
+            StatusText = FormatText(Tr("status.imported"), formatName);
         });
     }
 
@@ -159,8 +160,8 @@ public partial class MainWindowViewModel
 
             var document = await DecodeDocumentAsync(MindMapFileFormat.Opml, content, null);
             var formatName = MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Opml);
-            OpenTab(document.Root, FormatText("已导入 {0}", formatName), markdown: document.MarkdownSnapshot, dirty: true);
-            StatusText = FormatText("已导入 {0}", formatName);
+            OpenTab(document.Root, FormatText(Tr("status.imported"), formatName), markdown: document.MarkdownSnapshot, dirty: true);
+            StatusText = FormatText(Tr("status.imported"), formatName);
         });
     }
 
@@ -176,8 +177,8 @@ public partial class MainWindowViewModel
 
             var document = await DecodeDocumentAsync(MindMapFileFormat.XMind, null, content);
             var formatName = MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.XMind);
-            OpenTab(document.Root, FormatText("已导入 {0}", formatName), markdown: document.MarkdownSnapshot, dirty: true);
-            StatusText = FormatText("已导入 {0}", formatName);
+            OpenTab(document.Root, FormatText(Tr("status.imported"), formatName), markdown: document.MarkdownSnapshot, dirty: true);
+            StatusText = FormatText(Tr("status.imported"), formatName);
         });
     }
 
@@ -187,7 +188,7 @@ public partial class MainWindowViewModel
         {
             var content = MindMapDocumentCodec.ToMarkdown(Root);
             await _fileService.SaveTextAsync(MindMapFileFormat.Markdown, content);
-            StatusText = FormatText("已导出 {0}", MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Markdown));
+            StatusText = FormatText(Tr("status.exported"), MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Markdown));
         });
     }
 
@@ -196,7 +197,7 @@ public partial class MainWindowViewModel
         await RunFileOperationAsync(async () =>
         {
             await _fileService.SaveTextAsync(MindMapFileFormat.Opml, MindMapDocumentCodec.ToOpml(Root));
-            StatusText = FormatText("已导出 {0}", MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Opml));
+            StatusText = FormatText(Tr("status.exported"), MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Opml));
         });
     }
 
@@ -205,7 +206,7 @@ public partial class MainWindowViewModel
         await RunFileOperationAsync(async () =>
         {
             await _fileService.SaveBinaryAsync(MindMapFileFormat.XMind, MindMapDocumentCodec.ToXMind(Root));
-            StatusText = FormatText("已导出 {0}", MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.XMind));
+            StatusText = FormatText(Tr("status.exported"), MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.XMind));
         });
     }
 
@@ -214,18 +215,18 @@ public partial class MainWindowViewModel
         await RunFileOperationAsync(async () =>
         {
             await _fileService.SaveTextAsync(MindMapFileFormat.DrawIo, MindMapDocumentCodec.ToDrawIo(Root));
-            StatusText = FormatText("已导出 {0}", MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.DrawIo));
+            StatusText = FormatText(Tr("status.exported"), MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.DrawIo));
         });
     }
 
     private Task ApplyStarterTemplateAsync(string templateName, string markdown, StarterTemplate? template = null)
     {
-        var label = FormatText("应用模板：{0}", templateName);
+        var label = FormatText(Tr("history.applyTemplate"), templateName);
         var root = MindMapDocumentCodec.FromMarkdown(markdown);
         if (template != null)
             root.Layout = root.Layout with { Arrangement = template.Arrangement, Palette = template.Palette, Line = template.Line };
         OpenTab(root, label, dirty: true);
-        StatusText = FormatText("已应用模板：{0}", templateName);
+        StatusText = FormatText(Tr("status.appliedTemplate"), templateName);
         return Task.CompletedTask;
     }
 
@@ -246,7 +247,7 @@ public partial class MainWindowViewModel
             catch (Exception exception)
             {
                 Serilog.Log.Error(exception, "Startup document load failed: {FilePath}", path);
-                StatusText = FormatText("默认文件加载失败：{0}", exception.Message);
+                StatusText = FormatText(Tr("status.defaultLoadFailed"), exception.Message);
             }
         }
     }
@@ -263,15 +264,15 @@ public partial class MainWindowViewModel
         if (!await FileExistsAsync(filePath))
         {
             await RemoveRecentFileAsync(filePath);
-            StatusText = "文件不存在，已从最近文件中移除";
+            StatusText = Tr("status.missingRecent");
             return;
         }
 
         var format = MindMapFileFormatRegistry.GetFormatFromPath(filePath);
         var fileName = Path.GetFileName(filePath);
-        using var busy = await ShowDocumentBusyAsync(FormatText("正在加载：{0}", fileName));
+        using var busy = await ShowDocumentBusyAsync(FormatText(Tr("status.loading"), fileName));
 
-        StatusText = FormatText("正在读取：{0}", fileName);
+        StatusText = FormatText(Tr("status.reading"), fileName);
         string? version = null;
         LoadedMindMapDocument document;
         if (format == MindMapFileFormat.OpenMind)
@@ -289,12 +290,12 @@ public partial class MainWindowViewModel
         }
 
         var preview = format != MindMapFileFormat.OpenMind;
-        OpenTab(document.Root, FormatText(preview ? "预览 {0}" : "打开 {0}", fileName),
+        OpenTab(document.Root, FormatText(preview ? Tr("status.previewTab") : Tr("status.openTab"), fileName),
             filePath, document.MarkdownSnapshot, showOutline: showOutline, fileVersion: version, preview: preview);
         RememberOpenedFile(filePath);
         await AddRecentFileAsync(filePath);
         await AddFileToFileListAsync(filePath);
-        StatusText = preview ? $"只读预览：{fileName}；转为 .omind 后可编辑" : $"已打开：{fileName}";
+        StatusText = preview ? Tr("status.previewHint", fileName) : Tr("status.opened", fileName);
     }
 
     public Task ConvertPreviewAsync() => RunFileOperationAsync(async () =>
@@ -314,10 +315,10 @@ public partial class MainWindowViewModel
             using var stream = File.OpenRead(path);
             return (revision, MindMapDocumentCodec.FromPackage(stream));
         });
-        OpenTab(copy, $"转为 OpenMind：{sourceName}", path: path, fileVersion: version);
+        OpenTab(copy, Tr("status.convertTab", sourceName), path: path, fileVersion: version);
         await AddRecentFileAsync(path);
         await AddFileToFileListAsync(path);
-        StatusText = $"已生成可编辑的 .omind：{path}；源文件未修改";
+        StatusText = Tr("status.converted", path);
     }
 
     private static async Task<LoadedMindMapDocument> ReadDocumentAsync(string filePath, MindMapFileFormat format)
@@ -379,13 +380,13 @@ public partial class MainWindowViewModel
 
                 targetPath = saveTarget.FilePath;
                 if (saveTarget.Format != MindMapFileFormat.OpenMind || !MindMapFileFormatRegistry.IsNativeDocument(targetPath))
-                    throw new IOException("编辑文档只保存为 .omind；请使用导出功能交换其他格式");
+                    throw new IOException(Tr("error.nativeOnly"));
             }
 
             targetPath = Path.GetFullPath(targetPath);
             if (FindOpenTab(targetPath) is { } existing && existing != ActiveDocumentTab)
             {
-                StatusText = "该文件已在另一个标签中打开，请选择其他保存位置";
+                StatusText = Tr("status.openElsewhere");
                 _applicationActionService.ShowWarningMessage(StatusText);
                 return;
             }
@@ -395,7 +396,7 @@ public partial class MainWindowViewModel
             var expected = sameFile ? tab.FileVersion : await Task.Run(() => DocumentFileStore.GetVersion(targetPath));
             if (sameFile && tab.SaveConflict)
             {
-                StatusText = "原文件有冲突，请选择不同的另存位置";
+                StatusText = Tr("status.conflictSaveAs");
                 return;
             }
             EndTyping();
@@ -410,16 +411,16 @@ public partial class MainWindowViewModel
             {
                 SetSaveConflict(tab, true);
                 _autosavePending.Remove(tab);
-                StatusText = "原文件已被其他窗口或程序修改，没有覆盖；请另存为";
+                StatusText = Tr("status.conflictNoOverwrite");
                 return;
             }
             if (tab.IsPreview)
             {
                 var copy = await Task.Run(() => DocumentFileStore.Read(targetPath, stream => MindMapDocumentCodec.FromPackage(stream, targetPath)));
-                OpenTab(copy.Content, "转为 OpenMind", path: targetPath, fileVersion: copy.Version);
+                OpenTab(copy.Content, Tr("status.convertOpenMind"), path: targetPath, fileVersion: copy.Version);
                 await AddRecentFileAsync(targetPath);
                 await AddFileToFileListAsync(targetPath);
-                StatusText = $"已保存为：{targetPath}";
+                StatusText = Tr("status.savedAs", targetPath);
                 return;
             }
             tab.FileVersion = savedVersion;
@@ -431,7 +432,7 @@ public partial class MainWindowViewModel
             else ScheduleAutomaticSave(tab);
             await AddRecentFileAsync(targetPath);
             await AddFileToFileListAsync(targetPath);
-            StatusText = FormatText("已保存：{0}", Path.GetFileName(targetPath));
+            StatusText = FormatText(Tr("status.saved"), Path.GetFileName(targetPath));
         }
         finally
         {
@@ -447,7 +448,7 @@ public partial class MainWindowViewModel
             return $"{Path.GetFileNameWithoutExtension(CurrentFilePath)}.{MindMapFileFormatRegistry.GetDefaultExtension(format)}";
         }
 
-        var title = string.IsNullOrWhiteSpace(Root.Title) ? "未命名脑图" : Root.Title.Trim();
+        var title = string.IsNullOrWhiteSpace(Root.Title) ? Tr("defaults.untitledMap") : Root.Title.Trim();
         foreach (var invalid in Path.GetInvalidFileNameChars())
         {
             title = title.Replace(invalid, '-');
@@ -539,7 +540,7 @@ public partial class MainWindowViewModel
             if (format == MindMapFileFormat.XMind)
             {
                 var title = await Task.Run(() => OpenMind.Formats.XMind.XmindDocumentParser.ReadTitle(filePath));
-                return string.IsNullOrWhiteSpace(title) ? "XMind 脑图" : title.Trim();
+                return string.IsNullOrWhiteSpace(title) ? Tr("defaults.xmindMap") : title.Trim();
             }
 
             if (!MindMapFileFormatRegistry.IsTextFormat(format))
@@ -576,7 +577,7 @@ public partial class MainWindowViewModel
         catch (Exception exception)
         {
             Serilog.Log.Warning(exception, $"Creating file preview failed. file=\"{filePath}\"");
-            return "无法预览";
+            return Tr("status.cannotPreview");
         }
     }
 

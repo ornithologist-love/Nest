@@ -5,14 +5,14 @@ namespace OpenMind.MindView.Controls;
 
 internal static class MindMapNodeMenu
 {
-    public const string AddChildText = "添加子主题";
-    public const string AddSiblingText = "添加同级主题";
-    public const string PromoteText = "提升一级";
-    public const string DemoteText = "降低一级";
-    public const string MoveUpText = "上移";
-    public const string MoveDownText = "下移";
-    public const string AddNoteText = "添加备注";
-    public const string DeleteNodeText = "删除";
+    public static string AddChildText => Tr("topic.addChild");
+    public static string AddSiblingText => Tr("topic.addSibling");
+    public static string PromoteText => Tr("topic.promote");
+    public static string DemoteText => Tr("topic.demote");
+    public static string MoveUpText => Tr("topic.moveUp");
+    public static string MoveDownText => Tr("topic.moveDown");
+    public static string AddNoteText => Tr("topic.addNote");
+    public static string DeleteNodeText => Tr("edit.delete");
 
     public static MenuFlyout Create(
         IMindMapEditorController controller,
@@ -28,23 +28,23 @@ internal static class MindMapNodeMenu
         var multiple = controller.SelectedNodes.Count > 1 && controller.SelectedNodes.Contains(node);
         var canRemove = controller.CanDeleteSelectedNode;
         if (!controller.IsPreview)
-            Add("剪切", "Ctrl+X", canRemove, async () => { await controller.CutSelectedAsync(); RestoreFocus(); });
-        Add("复制", "Ctrl+C", true, async () => await controller.CopySelectedAsync());
+            Add(Tr("edit.cut"), "Ctrl+X", canRemove, async () => { await controller.CutSelectedAsync(); RestoreFocus(); });
+        Add(Tr("edit.copy"), "Ctrl+C", true, async () => await controller.CopySelectedAsync());
         if (!controller.IsPreview)
         {
-            Add("粘贴", "Ctrl+V", true, async () => { await controller.PasteTopicsAsync(); RestoreFocus(); });
-            Add("创建副本", "Ctrl+D", canRemove, () => { controller.DuplicateSelected(); RestoreFocus(); });
+            Add(Tr("edit.paste"), "Ctrl+V", true, async () => { await controller.PasteTopicsAsync(); RestoreFocus(); });
+            Add(Tr("edit.duplicate"), "Ctrl+D", canRemove, () => { controller.DuplicateSelected(); RestoreFocus(); });
         }
         menu.Items.Add(new Separator());
-        if (inspect != null) Add(multiple ? "所选主题样式" : "主题详情…", null, true, inspect);
+        if (inspect != null) Add(multiple ? Tr("topic.selectedStyle") : Tr("topic.details"), null, true, inspect);
         if (!multiple)
         {
             var links = TopicLinks.Parse(node.Title).Concat(TopicLinks.Parse(node.Note)).DistinctBy(link => link.Address).ToArray();
             if (links is [var single])
-                Add("打开链接", null, true, async () => await TopicLinkPreview.OpenAsync(anchor, single.Address, controller.ShowMessage));
+                Add(Tr("topic.openLink"), null, true, async () => await TopicLinkPreview.OpenAsync(anchor, single.Address, controller.ShowMessage));
             else if (links.Length > 1)
             {
-                var open = new MenuItem { Header = "打开链接" };
+                var open = new MenuItem { Header = Tr("topic.openLink") };
                 menu.Items.Add(open);
                 foreach (var link in links)
                     Add(link.Label, null, true, async () => await TopicLinkPreview.OpenAsync(anchor, link.Address, controller.ShowMessage), open);
@@ -52,19 +52,19 @@ internal static class MindMapNodeMenu
         }
         if (!multiple && !controller.IsPreview)
         {
-            if (openReferences != null) Add("外部引用…", null, true, openReferences);
-            Add("编辑主题", "F2", true, () => editTitle(node));
-            Add(string.IsNullOrWhiteSpace(node.Note) ? AddNoteText : "编辑备注", "Shift+F2", true, () => editNote(node));
+            if (openReferences != null) Add(Tr("refs.menu"), null, true, openReferences);
+            Add(Tr("topic.edit"), "F2", true, () => editTitle(node));
+            Add(string.IsNullOrWhiteSpace(node.Note) ? AddNoteText : Tr("topic.editNote"), "Shift+F2", true, () => editNote(node));
             Add(AddChildText, "Tab", true, () => editTitle(controller.AddChild(node)));
             Add(AddSiblingText, "Enter", !isRoot, () => editTitle(controller.AddSibling(node)));
             if (!isRoot)
-                Add(node.Layout.Floating ? "接回中心主题" : "转为独立主题", null, true, () =>
+                Add(node.Layout.Floating ? Tr("topic.reattach") : Tr("topic.makeFloating"), null, true, () =>
                 {
                     if (node.Layout.Floating) controller.AttachBranch(node);
                     else controller.DetachBranch(node);
                     focusNode(node);
                 });
-            var move = new MenuItem { Header = "移动" };
+            var move = new MenuItem { Header = Tr("topic.move") };
             menu.Items.Add(move);
             Add(PromoteText, "Shift+Tab", controller.CanPromoteNode(node), () => Move(controller.PromoteNode), move);
             Add(DemoteText, "Alt+Right", controller.CanDemoteNode(node), () => Move(controller.DemoteNode), move);
@@ -77,7 +77,7 @@ internal static class MindMapNodeMenu
                 () => { controller.ToggleSelectedBranch(); RestoreFocus(); });
         if (controller.IsPreview) return menu;
         Add(controller.BoundaryCommandText, "Ctrl+Shift+B", true, controller.ToggleBoundary);
-        if (controller.CanResetPosition) Add("重置中心主题位置", null, true, controller.ResetPosition);
+        if (controller.CanResetPosition) Add(Tr("topic.resetCenter"), null, true, controller.ResetPosition);
         menu.Items.Add(new Separator());
         Add(DeleteNodeText, "Delete", canRemove, () =>
         {

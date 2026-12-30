@@ -7,11 +7,15 @@ using Microsoft.Data.Sqlite;
 
 namespace Heron.Plugins.SessionArchive;
 
-internal sealed class MemoryQueryException(string message) : Exception(message);
+internal sealed class MemoryQueryException(string message, string key = "") : Exception(message)
+{
+    public string Key { get; } = key;
+}
 
 internal sealed partial class ArchiveLibrary
 {
     private const string Unavailable = "HY 记忆检索暂不可用，请稍后重试。";
+    private const string UnavailableKey = "memory.unavailable";
     private static readonly SemaphoreSlim RecallSlots = new(2);
     private static readonly HashSet<string> MemorySources = ["heron-ai", "ksfai", "codex", "claude-code", "antigravity", "default"];
     private sealed record RecallHit(string id, string? summary, string? history, string? edits, string? source, string? session);
@@ -20,10 +24,14 @@ internal sealed partial class ArchiveLibrary
     {
         public string Label => status switch
         {
-            "no_new_memory" => "已处理，没有新增可召回记忆", "retry_pending" => "写入失败，待重试",
-            "unconfirmed" => "写入未确认，不会盲目重试", "stored" => "已写入记忆（尚未验证召回）",
-            "stored_not_recalled" => "已写入，本次未召回", "different_scene" => "已写入其他场景",
-            "recalled" => "已写入，本次已召回", _ => "写入状态未知"
+            "no_new_memory" => ArchiveText.Resolve("memory.receipt.noNew", "已处理，没有新增可召回记忆"),
+            "retry_pending" => ArchiveText.Resolve("memory.receipt.retry", "写入失败，待重试"),
+            "unconfirmed" => ArchiveText.Resolve("memory.receipt.unconfirmed", "写入未确认，不会盲目重试"),
+            "stored" => ArchiveText.Resolve("memory.receipt.stored", "已写入记忆（尚未验证召回）"),
+            "stored_not_recalled" => ArchiveText.Resolve("memory.receipt.storedNotRecalled", "已写入，本次未召回"),
+            "different_scene" => ArchiveText.Resolve("memory.receipt.differentScene", "已写入其他场景"),
+            "recalled" => ArchiveText.Resolve("memory.receipt.recalled", "已写入，本次已召回"),
+            _ => ArchiveText.Resolve("memory.receipt.unknown", "写入状态未知")
         };
         public string Description => string.Join(" · ", new[] { Label, Clean(scene), Clean(code), Clean(request_id) }.Where(x => x.Length > 0));
     }
@@ -165,7 +173,7 @@ internal sealed partial class ArchiveLibrary
         catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException
             or InvalidDataException or JsonException or InvalidOperationException)
         {
-            throw new MemoryQueryException(Unavailable);
+            throw new MemoryQueryException(Unavailable, UnavailableKey);
         }
     }
 
@@ -242,8 +250,8 @@ internal sealed partial class ArchiveLibrary
     {
         var python = Path.Combine(_memory, ".venv", "Scripts", "python.exe");
         var worker = Path.Combine(Path.GetDirectoryName(typeof(ArchiveLibrary).Assembly.Location)!, "recall.py");
-        if (!OperatingSystem.IsWindows() || !File.Exists(python) || !File.Exists(worker)) throw new MemoryQueryException(Unavailable);
-        if (!await RecallSlots.WaitAsync(0, token)) throw new MemoryQueryException("HY 检索繁忙，请稍后重试。");
+        if (!OperatingSystem.IsWindows() || !File.Exists(python) || !File.Exists(worker)) throw new MemoryQueryException(Unavailable, UnavailableKey);
+        if (!await RecallSlots.WaitAsync(0, token)) throw new MemoryQueryException("HY 检索繁忙，请稍后重试。", "memory.busy");
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
         budget.CancelAfter(TimeSpan.FromSeconds(12));
         try
@@ -264,8 +272,8 @@ internal sealed partial class ArchiveLibrary
                 return process.ExitCode switch
                 {
                     0 => JsonSerializer.Deserialize<RecallResponse>(await output) ?? throw new JsonException(),
-                    3 => throw new MemoryQueryException("HY 正在写入，请稍后重试。"),
-                    4 => throw new MemoryQueryException("HY 检索超时，请稍后重试。"),
+                    3 => throw new MemoryQueryException("HY 正在写入，请稍后重试。", "memory.writing"),
+                    4 => throw new MemoryQueryException("HY 检索超时，请稍后重试。", "memory.timeout"),
                     _ => throw new IOException()
                 };
             }
@@ -275,9 +283,9 @@ internal sealed partial class ArchiveLibrary
                 await process.WaitForExitAsync(CancellationToken.None);
             }
         }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new MemoryQueryException("HY 检索超时，请稍后重试。"); }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new MemoryQueryException("HY 检索超时，请稍后重试。", "memory.timeout"); }
         catch (Exception e) when (e is IOException or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception)
-        { token.ThrowIfCancellationRequested(); throw new MemoryQueryException(Unavailable); }
+        { token.ThrowIfCancellationRequested(); throw new MemoryQueryException(Unavailable, UnavailableKey); }
         finally { RecallSlots.Release(); }
     }
 }

@@ -13,8 +13,8 @@ public partial class MindMapEditor
     private Control TemplatePicker(Flyout menu)
     {
         var panel = new StackPanel { Spacing = 8, Width = 430 };
-        panel.Children.Add(Label("模板库", 17));
-        panel.Children.Add(Label("选择内容骨架、布局与配色，新建一张脑图。", 12));
+        panel.Children.Add(Label(Tr("template.library"), 17));
+        panel.Children.Add(Label(Tr("template.libraryHint"), 12));
         foreach (var group in MainWindowViewModel.StarterTemplates.GroupBy(t => t.Category))
         {
             var heading = Label(group.Key, 12);

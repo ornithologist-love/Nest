@@ -19,7 +19,7 @@ public sealed partial class SubmittedView
         var current = Author.Text?.Trim() ?? "";
         var query = new TextBox
         {
-            Name = "AuthorSearch", PlaceholderText = "查姓名或 P4 账号", Text = current == user ? "" : current,
+            Name = "AuthorSearch", PlaceholderText = Tr("history.authorSearch"), Text = current == user ? "" : current,
         };
         var list = new ListBox
         {
@@ -30,16 +30,16 @@ public sealed partial class SubmittedView
                 TextTrimming = TextTrimming.CharacterEllipsis,
             }),
         };
-        AutomationProperties.SetName(query, "查姓名或 P4 账号");
-        AutomationProperties.SetName(list, "选择提交人");
+        AutomationProperties.SetName(query, Tr("history.authorSearch"));
+        AutomationProperties.SetName(list, Tr("history.chooseAuthor"));
         var count = Note("");
         var keepClient = new CheckBox
         {
-            Name = "KeepAuthorClient", Content = $"同时限定提交工作区 {ClientFilter.Text?.Trim()}",
+            Name = "KeepAuthorClient", Content = Tr("history.alsoLimitWorkspace", ClientFilter.Text?.Trim()),
             IsVisible = !string.IsNullOrWhiteSpace(ClientFilter.Text), IsChecked = false,
         };
-        var cancel = Button("取消");
-        var accept = Button("查此人的提交", true);
+        var cancel = Button(Tr("common.cancel"));
+        var accept = Button(Tr("history.searchThisAuthor"), true);
         var actions = Line(cancel, accept);
         actions.HorizontalAlignment = HorizontalAlignment.Right;
         var panel = new Grid
@@ -48,12 +48,12 @@ public sealed partial class SubmittedView
             Children = { query, list, count, keepClient, actions },
         };
         for (var i = 1; i < panel.Children.Count; i++) Grid.SetRow(panel.Children[i], i);
-        var dialog = Dialog("选择提交人", panel, 470, 480);
+        var dialog = Dialog(Tr("history.chooseAuthor"), panel, 470, 480);
         using var lookup = new CancellationTokenSource();
         // Give recent authors priority, and keep them usable even when the server restricts 'users'.
         var people = items.Select(c => c.User).Where(u => u.Length > 0).Distinct(StringComparer.Ordinal)
             .ToDictionary(u => u, u => new P4SubmissionAuthor(u, ""), StringComparer.Ordinal);
-        var source = "正在读取用户列表，当前显示查询结果中的提交人";
+        var source = Tr("history.loadingUsers");
         void Filter()
         {
             var text = query.Text?.Trim() ?? "";
@@ -64,7 +64,7 @@ public sealed partial class SubmittedView
             list.SelectedItem = matches.FirstOrDefault(p => p.User == selected) ?? matches.FirstOrDefault();
             if (list.SelectedItem != null) list.ScrollIntoView(list.SelectedItem);
             accept.IsEnabled = list.SelectedItem != null;
-            count.Text = $"{matches.Length} / {people.Count} 人  ·  {source}";
+            count.Text = Tr("history.authorCount", matches.Length, people.Count, source);
         }
         async Task LoadAsync()
         {
@@ -73,12 +73,12 @@ public sealed partial class SubmittedView
                 var authors = await P4ChangelistSource.SubmissionAuthorsAsync(ws, lookup.Token);
                 if (lookup.IsCancellationRequested) return;
                 foreach (var author in authors) people[author.User] = author;
-                source = "选择后按 Enter 查提交，最近提交的人优先显示";
+                source = Tr("history.authorPickHint");
             }
             catch (Exception error)
             {
                 if (lookup.IsCancellationRequested) return;
-                source = "用户列表不可用，仅显示当前结果中的提交人。也可返回直接输入账号。";
+                source = Tr("history.usersUnavailable");
                 ToolTip.SetTip(count, error.GetBaseException().Message);
             }
             Filter();

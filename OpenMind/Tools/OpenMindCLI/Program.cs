@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using OpenMind;
 using OpenMind.MindView;
 using OpenMind.Services;
+using static OpenMind.L10n;
 
 namespace OpenMindCLI;
 
@@ -14,24 +16,18 @@ internal static class Program
         WriteIndented = true
     };
 
-    private const string Usage = """
-        OpenMindCLI tree FILE.omind
-        OpenMindCLI find FILE.omind QUERY
-        OpenMindCLI set FILE.omind NODE --expect VERSION [--title TEXT] [--note TEXT] [--dry-run]
-        OpenMindCLI add FILE.omind PARENT --expect VERSION --title TEXT [--note TEXT] [--dry-run]
-
-        节点路径从 0（根）开始，子节点路径如 0/1/2，编号从 1 开始。
-        tree/find 返回 JSON 和版本号；编辑时必须传入同一版本的节点路径和 --expect。
-        """;
+    private static string Usage => Tr("cli.usage");
 
     private static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
+        L10n.Initialize(LanguageSettings.ResolveDataDirectory());
         return Run(args, Console.Out, Console.Error);
     }
 
     internal static int Run(string[] args, TextWriter output, TextWriter error)
     {
+        L10n.Initialize(L10n.DataDirectory ?? LanguageSettings.ResolveDataDirectory());
         if (args is [] or ["--help"] or ["-h"])
         {
             output.WriteLine(Usage);
@@ -40,14 +36,14 @@ internal static class Program
         try
         {
             if (args.Length < 2 || !MindMapFileFormatRegistry.IsNativeDocument(args[1]))
-                throw new ArgumentException("请指定 .omind 文件；其他格式请先在 OpenMind 导入");
+                throw new ArgumentException(Tr("cli.needOmind"));
             var command = args[0];
-            if (command is not ("tree" or "find" or "set" or "add")) throw new ArgumentException("未知命令");
+            if (command is not ("tree" or "find" or "set" or "add")) throw new ArgumentException(Tr("cli.unknownCommand"));
             var path = Path.GetFullPath(args[1]);
             if (command is "tree" or "find")
             {
                 if (command == "tree" && args.Length != 2 || command == "find" && (args.Length != 3 || string.IsNullOrWhiteSpace(args[2])))
-                    throw new ArgumentException("tree 不需要查询词；find 需要一个非空查询词");
+                    throw new ArgumentException(Tr("cli.query"));
                 var (root, revision) = DocumentFileStore.Read(path, stream => MindMapDocumentCodec.FromPackage(stream, path));
                 var nodes = Enumerate(root, "0").Select(item => Describe(item.Path, item.Node));
                 if (command == "find")
@@ -57,7 +53,7 @@ internal static class Program
                 return 0;
             }
 
-            if (args.Length < 3) throw new ArgumentException("请指定节点路径");
+            if (args.Length < 3) throw new ArgumentException(Tr("cli.needPath"));
             var options = EditOptions.Parse(args.AsSpan(3), command);
             var (document, version) = DocumentFileStore.Read(path, stream => MindMapDocumentCodec.FromPackage(stream, path));
             if (!string.Equals(version, options.Expect, StringComparison.OrdinalIgnoreCase))
@@ -96,13 +92,13 @@ internal static class Program
     private static MindMapNode Resolve(MindMapNode root, string path)
     {
         var parts = path.Split('/');
-        if (parts[0] != "0") throw new ArgumentException("节点路径必须从 0 开始");
+        if (parts[0] != "0") throw new ArgumentException(Tr("cli.pathRoot"));
         var node = root;
         foreach (var part in parts.Skip(1))
         {
             if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var index)
                 || index <= 0 || index > node.Children.Count || part != index.ToString(CultureInfo.InvariantCulture))
-                throw new ArgumentException($"找不到节点：{path}");
+                throw new ArgumentException(Tr("cli.missingNode", path));
             node = node.Children[index - 1];
         }
         return node;
@@ -128,20 +124,20 @@ internal static class Program
             for (var i = 0; i < args.Length; i++)
             {
                 var option = args[i];
-                if (!seen.Add(option)) throw new ArgumentException($"参数重复：{option}");
+                if (!seen.Add(option)) throw new ArgumentException(Tr("cli.dupOption", option));
                 if (option == "--dry-run") { dryRun = true; continue; }
                 if (option is not ("--expect" or "--title" or "--note") || i + 1 >= args.Length)
-                    throw new ArgumentException($"未知参数或缺少参数值：{option}");
+                    throw new ArgumentException(Tr("cli.badOption", option));
                 var value = args[++i];
                 if (option == "--expect") expect = value;
                 else if (option == "--title") title = value;
                 else note = value;
             }
             if (expect == null || expect.Length != 64 || !expect.All(Uri.IsHexDigit))
-                throw new ArgumentException("--expect 必须是 tree/find 返回的 64 位十六进制版本号");
-            if (title?.IndexOfAny(['\n', '\r']) >= 0) throw new ArgumentException("标题不能换行；多行内容请放入备注");
-            if (command == "add" && string.IsNullOrWhiteSpace(title)) throw new ArgumentException("add 需要非空 --title");
-            if (command == "set" && title == null && note == null) throw new ArgumentException("set 至少需要 --title 或 --note");
+                throw new ArgumentException(Tr("cli.expect"));
+            if (title?.IndexOfAny(['\n', '\r']) >= 0) throw new ArgumentException(Tr("cli.titleNewline"));
+            if (command == "add" && string.IsNullOrWhiteSpace(title)) throw new ArgumentException(Tr("cli.addTitle"));
+            if (command == "set" && title == null && note == null) throw new ArgumentException(Tr("cli.setFields"));
             return new(expect, title, note, dryRun);
         }
     }

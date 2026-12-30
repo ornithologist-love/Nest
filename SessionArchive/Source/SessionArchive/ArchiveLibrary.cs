@@ -13,12 +13,12 @@ internal sealed record Entry(string Key, string Title, string Source, string Wor
     string? Evolution = null, string? Edits = null)
 {
     public override string ToString() => Title + " · " + Caption;
-    public string Caption => string.Join("  ·  ", new[] { Automation ? Source + " · 自动化" : Source, Path.GetFileName(Workspace.TrimEnd('/', '\\')),
+    public string Caption => string.Join("  ·  ", new[] { Automation ? ArchiveText.Format("archive.caption.automation", "{0} · 自动化", Source) : Source, Path.GetFileName(Workspace.TrimEnd('/', '\\')),
         Time == default ? "" : Time.ToLocalTime().ToString("MM-dd") }.Where(s => s.Length > 0));
 }
 internal sealed record Message(string Role, string Text, ToolFootprint? Tool = null)
 {
-    public override string ToString() => ArchiveLibrary.Label(Role);
+    public override string ToString() => ArchiveLibrary.DisplayLabel(Role);
 }
 internal sealed record Snapshot(List<Entry> Entries, int Skipped, string Summary = "", string Details = "");
 
@@ -37,6 +37,7 @@ internal sealed partial class ArchiveLibrary
     }
 
     public MemorySettingsFile Settings => new(_memory);
+    internal string MemoryDirectory => _memory;
 
     public ArchiveRun Collect(CancellationToken token, IProgress<int> progress) => _collector.Run("manual", token, progress);
 
@@ -48,7 +49,7 @@ internal sealed partial class ArchiveLibrary
     {
         var info = new FileInfo(file);
         if (info.Length > 256L * 1024 * 1024 || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("无法读取超大文件或链接。");
+            throw new InvalidDataException(ArchiveText.Resolve("library.file.tooLarge", "无法读取超大文件或链接。"));
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return JsonNode.Parse(stream)?.AsObject() ?? throw new InvalidDataException();
     }
@@ -88,9 +89,9 @@ internal sealed partial class ArchiveLibrary
                     var doc = row?["title"] != null && row["updated_at"] != null ? row : Archived(file);
                     var id = Text(doc,"source_id");
                     if (id.Length == 0) throw new InvalidDataException();
-                    var name = Clean(Text(doc,"title"));
-                    var cwd = Clean(Text(doc, "cwd"));
-                    if (cwd.Length == 0) cwd = Clean(Text(doc?["workspace"], "name"));
+                    var name = DisplayClean(Text(doc,"title"));
+                    var cwd = DisplayClean(Text(doc, "cwd"));
+                    if (cwd.Length == 0) cwd = DisplayClean(Text(doc?["workspace"], "name"));
                     entries[key] = new Entry(key, name.Length > 0 ? name : id, label, cwd, Date(Text(doc,"updated_at")), file,
                         Automation: row?["automation"]?.GetValue<bool>() == true || ArchiveCollector.InRunFolder(cwd),
                         SourceTicks: row?["source_ticks"]?.GetValue<long>() ?? 0,
@@ -118,8 +119,8 @@ internal sealed partial class ArchiveLibrary
                 var time = DateTimeOffset.FromUnixTimeMilliseconds(doc["updated"]?.GetValue<long>() ?? 0);
                 var isTask = doc["createdByTaskID"] != null || ArchiveCollector.InRunFolder(Text(doc,"workspace")) ||
                     rounds.Any(r => r?["schedule"] != null);
-                entries[key] = new Entry(key, Clean(Text(doc,"title")), "Heron",
-                    Clean(Text(doc,"workspace")), time, file, Automation: isTask, SourceId: id);
+                entries[key] = new Entry(key, DisplayClean(Text(doc,"title")), "Heron",
+                    DisplayClean(Text(doc,"workspace")), time, file, Automation: isTask, SourceId: id);
             });
         }
         var latest = Path.Combine(_archive, "latest.json");
@@ -132,15 +133,26 @@ internal sealed partial class ArchiveLibrary
             if (date == default) return;
             var status = Text(report,"status") switch
             {
-                "partial" => "部分完成", "failed" => "归档失败", "cancelled" => "已取消", _ => "归档完成"
+                "partial" => ArchiveText.Resolve("library.status.partial", "部分完成"),
+                "failed" => ArchiveText.Resolve("library.status.failed", "归档失败"),
+                "cancelled" => ArchiveText.Resolve("library.status.cancelled", "已取消"),
+                _ => ArchiveText.Resolve("library.status.completed", "归档完成")
             };
-            summary = $"{date.ToLocalTime():MM-dd HH:mm}  {status} · 新增或更新 {Text(report,"saved")} · 未变 {Text(report,"unchanged")}";
-            if (Text(report,"failed") is { Length: > 0 } failed and not "0") summary += $" · 失败 {failed}";
-            if (Text(report,"partial") is { Length: > 0 } pending and not "0") summary += $" · 待补全 {pending}";
+            summary = ArchiveText.Format("library.summary.line", "{0:MM-dd HH:mm}  {1} · 新增或更新 {2} · 未变 {3}",
+                date.ToLocalTime(), status, Text(report,"saved"), Text(report,"unchanged"));
+            if (Text(report,"failed") is { Length: > 0 } failed and not "0")
+                summary += ArchiveText.Format("library.summary.failed", " · 失败 {0}", failed);
+            if (Text(report,"partial") is { Length: > 0 } pending and not "0")
+                summary += ArchiveText.Format("library.summary.pending", " · 待补全 {0}", pending);
             details = string.Join(Environment.NewLine, (report["sources"] as JsonArray ?? []).Select(x =>
             {
                 var name = Providers.GetValueOrDefault(Text(x,"id"), Text(x,"id"));
-                var info = Text(x,"status") switch { "missing" => "未发现", "error" => "读取异常", _ => Text(x,"count") + " 条" };
+                var info = Text(x,"status") switch
+                {
+                    "missing" => ArchiveText.Resolve("library.source.missing", "未发现"),
+                    "error" => ArchiveText.Resolve("library.source.error", "读取异常"),
+                    _ => ArchiveText.Format("library.source.count", "{0} 条", Text(x,"count"))
+                };
                 return name + "  " + info;
             }));
         });
@@ -164,7 +176,7 @@ internal sealed partial class ArchiveLibrary
             if (!fullText || entry.File == null) continue;
             try
             {
-                if (ToolTranscript.Compact(Preview(entry, token), token).Any(m => Match(m.Text))) matches.Add(entry);
+                if (ToolTranscript.CompactDisplay(Preview(entry, token), token).Any(m => Match(m.Text))) matches.Add(entry);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or
                 UnauthorizedAccessException or InvalidOperationException or ArgumentException or RegexMatchTimeoutException)
@@ -174,7 +186,7 @@ internal sealed partial class ArchiveLibrary
     }
 
     private static JsonObject Archived(string file) => Json(file)["sessions"] is JsonArray { Count: 1 } sessions &&
-        sessions[0] is JsonObject doc ? doc : throw new InvalidDataException("归档格式无效。");
+        sessions[0] is JsonObject doc ? doc : throw new InvalidDataException(ArchiveText.Resolve("library.archive.invalid", "归档格式无效。"));
 
     public List<Message> Preview(Entry entry, CancellationToken token)
     {
@@ -184,7 +196,7 @@ internal sealed partial class ArchiveLibrary
         {
             var chat = Json(entry.File);
             if (chat["deleted"]?.GetValue<bool>() == true || Text(chat,"id") + ".json" != Path.GetFileName(entry.File))
-                throw new InvalidDataException("会话已变更，请刷新。");
+                throw new InvalidDataException(ArchiveText.Resolve("library.session.changed", "会话已变更，请刷新。"));
             void Append(JsonArray? items)
             {
                 if (items is null) return;
@@ -194,8 +206,9 @@ internal sealed partial class ArchiveLibrary
                     if (Text(item,"parent") is not ("" or "main")) continue;
                     var role = Text(item,"role");
                     if (role is not ("user" or "assistant" or "tool")) continue;
-                    var text = Clean(Text(item,"text"));
-                    if (role == "user" && chat["attachments"]?[Text(item,"id")] != null) text += "\n[附件]";
+                    var text = DisplayClean(Text(item,"text"));
+                    if (role == "user" && chat["attachments"]?[Text(item,"id")] != null)
+                        text += "\n" + ArchiveText.Resolve("library.preview.attachment", "[附件]");
                     if (text.Length != 0) result.Add(new(role, text,
                         role == "tool" ? new ToolFootprint(text, Text(item,"status")) : null));
                 }
@@ -211,9 +224,9 @@ internal sealed partial class ArchiveLibrary
                 var role = Text(item,"role");
                 if (role is not ("user" or "assistant")) continue;
                 var value = Text(item,"text");
-                if (value.Length > 0) result.Add(new(role, Clean(value)));
+                if (value.Length > 0) result.Add(new(role, DisplayClean(value)));
                 foreach (var call in item?["tool_calls"] as JsonArray ?? [])
-                    result.Add(new("tool", Clean(Text(call,"name") + " " + Text(call,"detail")),
+                    result.Add(new("tool", DisplayClean(Text(call,"name") + " " + Text(call,"detail")),
                         new ToolFootprint(Text(call,"name"), Text(call,"status"))));
             }
         }
@@ -225,20 +238,28 @@ internal sealed partial class ArchiveLibrary
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     internal static bool HasSecret(string s) => Secrets.IsMatch(s);
     internal static string Clean(string s) => Secrets.Replace(s, "[已隐藏]").Trim();
+    internal static string DisplayClean(string s) => Clean(s).Replace("[已隐藏]", ArchiveText.Resolve("library.redact.hidden", "[已隐藏]"), StringComparison.Ordinal);
     internal static string Label(string role) => role switch { "user" => "用户", "assistant" => "助手", "tool" => "工具", _ => role };
+    internal static string DisplayLabel(string role) => role switch
+    {
+        "user" => ArchiveText.Resolve("library.role.user", "用户"),
+        "assistant" => ArchiveText.Resolve("library.role.assistant", "助手"),
+        "tool" => ArchiveText.Resolve("library.role.tool", "工具"),
+        _ => role
+    };
 
     public static string Export(Entry item, List<Message> messages, bool json)
     {
-        var title = Clean(item.Title).ReplaceLineEndings(" ");
-        var id = Clean(item.SourceId ?? item.Key).ReplaceLineEndings(" ");
+        var title = DisplayClean(item.Title).ReplaceLineEndings(" ");
+        var id = DisplayClean(item.SourceId ?? item.Key).ReplaceLineEndings(" ");
         if (json) return JsonSerializer.Serialize(new { title, source = item.Source, source_id = id, updated_at = item.Time,
-            messages = messages.Select(m => new { role = m.Role, text = Clean(m.Text) }) }, new JsonSerializerOptions { WriteIndented = true,
+            messages = messages.Select(m => new { role = m.Role, text = DisplayClean(m.Text) }) }, new JsonSerializerOptions { WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         var text = new StringBuilder("# ").AppendLine(title).AppendLine()
             .Append(item.Source).Append(" · ").AppendLine(id);
-        foreach (var m in ToolTranscript.Compact(messages))
+        foreach (var m in ToolTranscript.CompactDisplay(messages))
             if (m.Role == "tool") text.AppendLine().Append("> ").AppendLine(m.Text);
-            else text.Append("\n## ").AppendLine(Label(m.Role)).AppendLine().AppendLine(Clean(m.Text));
+            else text.Append("\n## ").AppendLine(DisplayLabel(m.Role)).AppendLine().AppendLine(DisplayClean(m.Text));
         return text.ToString();
     }
 }

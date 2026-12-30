@@ -1,0 +1,10 @@
+{
+  "app.title": { "zh-Hans": "Skills 管理器", "en": "Skills Manager" },
+  "app.windowTitle": { "zh-Hans": "Nest · Skills 管理器", "en": "Nest · Skills Manager" },
+  "app.windowTitleVersion": { "zh-Hans": "Skills 管理器 · v{0}", "en": "Skills Manager · v{0}" },
+  "app.command.newWindow": { "zh-Hans": "新建 Skills 管理器窗口", "en": "New Skills Manager window" },
+  "app.openStandalone": { "zh-Hans": "在独立窗口打开 Skills 管理器", "en": "Open Skills Manager in a separate window" },
+  "app.closeTitle": { "zh-Hans": "关闭技能管理器", "en": "Close Skills Manager" },
+  "app.closeDrafts": { "zh-Hans": "当前有 {0} 份未保存的文档草稿。关闭将丢弃这些草稿，磁盘上的 SKILL.md 保持不变。", "en": "There are {0} unsaved document drafts. Closing will discard them; SKILL.md on disk stays unchanged." },
+  "app.discardAndClose": { "zh-Hans": "丢弃并关闭", "en": "Discard and close" }
+}

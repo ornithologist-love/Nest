@@ -26,13 +26,13 @@ internal sealed partial class WorkspaceView
         var root = file.Root;
         var change = file.Change;
         var path = file.Path;
-        string index = T("暂存区", "Index"), worktree = T("工作区", "Working tree");
+        string index = Tr("diff.staging.index"), worktree = Tr("p4.changes.workingTree");
         AssetVersion? before, after;
         string id, suffix;
         if (side == Side.Worktree)
         {
             id = "worktree";
-            suffix = T("更改", "Changes");
+            suffix = Tr("commit.group.changes");
             var old = change.Unstaged is ChangeKind.Renamed or ChangeKind.Copied ? change.OrigPath : null;
             before = change.Unstaged is ChangeKind.Added or ChangeKind.Untracked ? null : new(old ?? path, "", index);
             after = change.Unstaged == ChangeKind.Deleted ? null : new(path, null, worktree);
@@ -41,7 +41,7 @@ internal sealed partial class WorkspaceView
         {
             bool staged = side == Side.Index;
             id = staged ? "index" : "local";
-            suffix = staged ? T("已暂存", "Staged") : worktree;
+            suffix = staged ? Tr("review.layer.staged") : worktree;
             var head = root.State.Branch.Oid;
             before = head == null || change.Staged == ChangeKind.Added || change.IsUntracked()
                 ? null : new(change.OrigPath ?? path, head, "HEAD " + ShortId(head));
@@ -61,7 +61,7 @@ internal sealed partial class WorkspaceView
             SelectDocument(existing);
             return;
         }
-        var doc = new Document(root, id, title, Pad(Label(T("正在读取资产…", "Reading asset…"), Dim), 14, 12))
+        var doc = new Document(root, id, title, Pad(Label(Tr("asset.readingAsset"), Dim), 14, 12))
             { Loading = true, RevisionHash = revisionHash, IconPath = after?.Path ?? before?.Path ?? title };
         Put(doc);
         var files = new AssetFiles();
@@ -129,16 +129,16 @@ internal sealed partial class WorkspaceView
             var oid = fields.FirstOrDefault(f => f.StartsWith("oid sha256:", StringComparison.Ordinal))?["oid sha256:".Length..];
             var size = fields.FirstOrDefault(f => f.StartsWith("size ", StringComparison.Ordinal))?[5..];
             if (oid?.Length != 64 || !oid.All(char.IsAsciiHexDigit) || !long.TryParse(size, out var length) || length < 0)
-                throw new IOException(T($"{side.Label} 的 Git LFS 指针无效。", $"Invalid Git LFS pointer in {side.Label}."));
+                throw new IOException(Tr("asset.invalidGitLfsPointerIn", side.Label));
             oid = oid.ToLowerInvariant();
             lfsDirectory ??= root.Repo.LfsObjectDirectory();
             var cached = lfsDirectory == null ? null : Path.Combine(lfsDirectory, oid[..2], oid[2..4], oid);
             if (!File.Exists(cached))
-                throw new IOException(T($"{side.Label} 缺少本地 Git LFS 对象。请用 Git LFS 获取这个版本后重新打开。", $"Missing local LFS object for {side.Label}. Fetch this revision with Git LFS and reopen it."));
+                throw new IOException(Tr("asset.missingLocalLfsObjectFor", side.Label));
             var copy = TemporaryFile(name + "-lfs", side.Path);
             using var source = File.OpenRead(cached);
             if (source.Length != length || !Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(source)).Equals(oid, StringComparison.OrdinalIgnoreCase))
-                throw new IOException(T($"{side.Label} 的 Git LFS 内容校验失败。", $"Git LFS content check failed for {side.Label}."));
+                throw new IOException(Tr("asset.gitLfsContentCheckFailed", side.Label));
             source.Position = 0;
             using var destination = new FileStream(copy, FileMode.CreateNew, FileAccess.Write);
             source.CopyTo(destination);

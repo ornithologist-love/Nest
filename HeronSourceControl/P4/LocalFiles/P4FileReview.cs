@@ -18,7 +18,7 @@ internal static class P4FileReview
     {
         var drafts = draftPaths?.ToHashSet(P4ChangelistSource.LocalPaths);
         if (drafts is { Count: > 0 } && files.FirstOrDefault(drafts.Contains) is { } path)
-            throw new InvalidOperationException($"请先保存或关闭未保存的编辑：{path}");
+            throw new InvalidOperationException(Tr("files.review.saveDrafts", path));
     }
 
     internal sealed record RevertChoice(P4LocalFile[] Files, bool GetLatest, P4RevertReopen Reopen, bool KeepEdits);
@@ -33,20 +33,20 @@ internal static class P4FileReview
         }
         var unchanged = (await P4ChangelistSource.UnchangedEditsAsync(ws, files, token)).ToHashSet();
         bool KeepsContent(P4LocalFile file) => unchanged.Contains(file) || file.Action == "add";
-        string Category(P4LocalFile file) => KeepsContent(file) ? "内容不变：只释放签出或取消新增" : "会丢弃本地修改或恢复文件";
+        string Category(P4LocalFile file) => KeepsContent(file) ? Tr("files.revert.keepContent") : Tr("files.revert.discardContent");
         files = files.OrderByDescending(KeepsContent).ToArray();
-        const string title = "还原所选文件";
+        var title = Tr("files.revert.selectedTitle");
         var undoMove = P4ChangelistSource.CanUndoMove(files);
-        var detail = undoMove ? "下方列出「放弃修改并还原」的结果。「只恢复原名，保留修改」会保留当前内容和签出。" :
-            "下方显示还原到的本地版本（Have），不是仓库最新版。勾选「还原后拉新」时，内容不变组也可能更新。";
-        var sync = new CheckBox { Content = "还原后拉新" };
-        ToolTip.SetTip(sync, "还原后再取仓库最新版，也可能更新「内容不变」组里的文件。");
-        var reopen = new CheckBox { Content = "重新签出到原 CL", Name = "RevertReopen" };
-        var warning = Note("勾选项包含 +l 文件：还原会释放独占锁，重新签出时可能被别人抢走。");
+        var detail = undoMove ? Tr("files.revert.undoMoveDetail") :
+            Tr("files.revert.haveDetail");
+        var sync = new CheckBox { Content = Tr("files.revert.getLatestAfter") };
+        ToolTip.SetTip(sync, Tr("files.revert.getLatestTip"));
+        var reopen = new CheckBox { Content = Tr("files.revert.reopen"), Name = "RevertReopen" };
+        var warning = Note(Tr("files.revert.exclusiveWarning"));
         warning.IsVisible = false;
         if (owner.TryFindResource("TextWarningBrush", owner.ActualThemeVariant, out var brush) && brush is IBrush color)
             warning.Foreground = color;
-        var acknowledge = new CheckBox { Content = "我接受风险，仍尝试重新签出", Name = "AcknowledgeExclusiveLockRelease", IsVisible = false };
+        var acknowledge = new CheckBox { Content = Tr("files.revert.acceptRisk"), Name = "AcknowledgeExclusiveLockRelease", IsVisible = false };
         var canReopen = files.Length > 0 && files.All(f => f.Action == "edit");
         var options = new StackPanel { Spacing = 4, Children = { warning } };
         if (canReopen) options.Children.AddRange([Line(sync, reopen), acknowledge]);
@@ -63,13 +63,13 @@ internal static class P4FileReview
         }
         reopen.IsCheckedChanged += (_, _) => UpdateRisk();
         acknowledge.IsCheckedChanged += (_, _) => UpdateRisk();
-        var summary = undoMove ? "撤销改名或移动" : $"核对还原范围 · {files.Length} 个文件";
+        var summary = undoMove ? Tr("files.revert.undoMove") : Tr("files.revert.scope", files.Length);
         var review = await ChooseAsync(owner, title, summary,
             detail, files, f => $"{LocalFilesView.DescribeOpen(ws, f)}\n{RevertTarget(f, KeepsContent(f))}" +
-                (f.Exclusive ? "  ·  独占锁 (+l)" : ""), token, canReopen || files.Any(f => f.Exclusive) ? options : null,
-            alternative: undoMove ? "放弃修改并还原" : null, group: Group, applyLabel: undoMove ? "只恢复原名，保留修改" : null,
+                (f.Exclusive ? Tr("files.revert.exclusiveLock") : ""), token, canReopen || files.Any(f => f.Exclusive) ? options : null,
+            alternative: undoMove ? Tr("files.revert.discardAndRevert") : null, group: Group, applyLabel: undoMove ? Tr("files.revert.keepNames") : null,
             reviewTools: source == null ? null : new(null, null,
-                (dialog, rows, index, ct) => PreviewAsync(dialog, "还原前查看差异", source, ws, rows, index, ct)),
+                (dialog, rows, index, ct) => PreviewAsync(dialog, Tr("files.revert.previewDiff"), source, ws, rows, index, ct)),
             validate: () => exclusiveSelection.Count == 0 || reopen.IsChecked != true || acknowledge.IsChecked == true,
             category: Category, showCategorySections: true,
             selectedItemsChanged: files.Any(f => f.Exclusive) ? (selected, apply) =>
@@ -87,22 +87,22 @@ internal static class P4FileReview
 
     private static string RevertTarget(P4LocalFile file, bool sameContent)
     {
-        var have = file.Have > 0 ? $"本地 #{file.Have}（Have）" : "无本地版本（Have）";
+        var have = file.Have > 0 ? Tr("files.revert.have", file.Have) : Tr("files.revert.noHave");
         return file.Action switch
         {
-            "add" => $"取消新增登记，保留本地文件 · {have}",
-            "move/add" => $"撤销新路径，恢复到原名（版本见原名行） · {have}",
-            "delete" or "move/delete" when file.Have > 0 => $"恢复文件至{have}",
-            _ when sameContent => $"保留{have}",
-            _ when file.Have > 0 => $"还原至{have}",
-            "branch" => $"移除本地副本 · {have}",
-            _ => $"还原后：{have}",
+            "add" => Tr("files.revert.cancelAdd", have),
+            "move/add" => Tr("files.revert.undoNewPath", have),
+            "delete" or "move/delete" when file.Have > 0 => Tr("files.revert.restoreTo", have),
+            _ when sameContent => Tr("files.revert.keep", have),
+            _ when file.Have > 0 => Tr("files.revert.to", have),
+            "branch" => Tr("files.revert.removeCopy", have),
+            _ => Tr("files.revert.after", have),
         };
     }
 
     internal static Button Button(string title, bool primary = false)
     {
-        var button = new Button { Content = title, MinWidth = 68 };
+        var button = new Button { Content = title, MinWidth = 84 };
         button.Classes.AddRange(["contentButton", primary ? "buttonPrimary" : "buttonSecondary", "buttonMedium"]);
         return button;
     }
@@ -152,11 +152,11 @@ internal static class P4FileReview
         Action<P4DiffSummary, int> render, CancellationToken token)
     {
         var view = new P4DiffSummary();
-        var previous = Button("上一份");
-        var next = Button("下一份");
+        var previous = Button(Tr("files.review.prev"));
+        var next = Button(Tr("files.review.next"));
         var count = Note("");
         count.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-        var back = Button("返回核对", true);
+        var back = Button(Tr("files.review.back"), true);
         var controls = Line(previous, count, next, back);
         var content = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(14), RowSpacing = 8 };
         Grid.SetRow(controls, 1);
@@ -217,25 +217,25 @@ internal static class P4FileReview
             : items.GroupBy(group, StringComparer.Ordinal).Select(g => new Choice<T>(g.ToArray())).ToArray();
         if (initial != null)
             foreach (var entry in entries) entry.Checked = entry.Items.Any(initial);
-        var all = Button("全选");
-        var none = Button("全不选");
-        var search = new TextBox { PlaceholderText = "筛选文件名或操作  Ctrl+F" };
-        ToolTip.SetTip(search, "Enter 进入列表，空格切换勾选" + (reviewTools == null ? "" : "，Ctrl+D 查看差异"));
+        var all = Button(Tr("common.selectAll"));
+        var none = Button(Tr("common.selectNone"));
+        var search = new TextBox { PlaceholderText = Tr("files.review.filterPlaceholder") };
+        ToolTip.SetTip(search, reviewTools == null ? Tr("files.review.filterTip") : Tr("files.review.filterTipDiff"));
         var top = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 10 };
         var findUnchanged = reviewTools?.FindUnchanged;
         Choice<T>[] excluded = [];
-        var exclude = Button("排除未修改");
+        var exclude = Button(Tr("files.review.excludeUnchanged"));
         exclude.IsVisible = findUnchanged != null;
-        ToolTip.SetTip(exclude, "只取消勾选未修改的编辑，保留原来的签出状态");
+        ToolTip.SetTip(exclude, Tr("files.review.excludeUnchangedTip"));
         var skip = Button(uncheck?.Action ?? "");
         skip.IsVisible = uncheck != null && blocked != null && items.Any(blocked);
-        ToolTip.SetTip(skip, "同时处理筛选隐藏的勾选项，改名的原名和新名一起取消勾选。");
+        ToolTip.SetTip(skip, Tr("files.review.skipTip"));
         top.Children.Add(Line(all, none, exclude, skip));
         var filter = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 6 };
-        var types = new ComboBox { IsVisible = category != null, MinWidth = 116 };
+        var types = new ComboBox { IsVisible = category != null, MinWidth = 168 };
         if (category != null)
         {
-            types.Items.Add(new ComboBoxItem { Content = $"全部  {items.Count}" });
+            types.Items.Add(new ComboBoxItem { Content = Tr("files.review.allCount", items.Count) });
             foreach (var g in items.GroupBy(category))
                 types.Items.Add(new ComboBoxItem { Content = $"{g.Key}  {g.Count()}", Tag = g.Key });
             types.SelectedIndex = 0;
@@ -250,14 +250,14 @@ internal static class P4FileReview
             VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
             Foreground = owner.FindResource("TextWarningBrush") as IBrush,
         };
-        var clearHidden = Button("取消隐藏项的勾选");
+        var clearHidden = Button(Tr("files.review.uncheckHidden"));
         var warning = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8, IsVisible = false };
         Grid.SetColumn(clearHidden, 1);
         warning.Children.Add(hiddenNotice);
         warning.Children.Add(clearHidden);
         var tools = new StackPanel { Spacing = 4, IsVisible = entries.Length > 1 || findUnchanged != null, Children = { top, warning } };
         Add(tools, 2);
-        var cancel = Button(items.Count == 0 ? "关闭" : "取消");
+        var cancel = Button(items.Count == 0 ? Tr("common.close") : Tr("common.cancel"));
         var apply = Button(applyLabel ?? title, true);
         apply.IsVisible = items.Count != 0;
         var alternate = Button(alternative ?? "");
@@ -296,16 +296,16 @@ internal static class P4FileReview
         {
             var hidden = visible == entries ? 0 : selected - visible.Sum(e => e.Checked ? e.Items.Length : 0);
             warning.IsVisible = hidden > 0;
-            hiddenNotice.Text = $"还有 {hidden} 个勾选文件被筛选隐藏，确认时会一起处理。";
+            hiddenNotice.Text = Tr("files.review.hiddenNotice", hidden);
         }
         string Label(Choice<T> row) => row.Items.Length == 1 ? describe(row.Items[0]) :
             string.Join("\n", row.Items.Select(describe));
         void Update()
         {
-            count.Text = $"已勾选 {selected} / {items.Count}" + (visible == entries ? "" : $"  ·  筛选出 {visible.Length} 项");
+            count.Text = visible == entries ? Tr("files.review.checkedCount", selected, items.Count) : Tr("files.review.checkedFiltered", selected, items.Count, visible.Length);
             if (byteSize != null) count.Text += $"  ·  {LocalFilesView.FormatSize(bytes)}";
             skip.IsEnabled = issues > 0;
-            if (skip.IsVisible) count.Text += $"  ·  {uncheck?.Count} {issues} 个";
+            if (skip.IsVisible) count.Text += Tr("files.review.issueCount", uncheck?.Count, issues);
             apply.IsEnabled = selected > 0;
             alternate.IsEnabled = selected > 0 || independentAlternative;
             if (excluded.Length != 0)
@@ -348,8 +348,8 @@ internal static class P4FileReview
                 ? new StackPanel { Spacing = 4, Children = { new TextBlock { Text = section, FontWeight = FontWeight.SemiBold }, item } }
                 : item;
             if (reviewTools == null) return WithHeading(check);
-            var inspect = Button("差异");
-            ToolTip.SetTip(inspect, "查看这一项的改动，保留当前勾选（Ctrl+D）");
+            var inspect = Button(Tr("files.review.diff"));
+            ToolTip.SetTip(inspect, Tr("files.review.diffTip"));
             inspect.Click += async (_, _) => await Preview(row);
             var line = new Grid { ColumnDefinitions = new("*,Auto,Auto"), ColumnSpacing = 6 };
             Grid.SetColumn(inspect, 2);
@@ -411,7 +411,7 @@ internal static class P4FileReview
             if (findUnchanged == null || scan.IsCancellationRequested) return;
             tools.IsEnabled = paths.IsEnabled = apply.IsEnabled = alternate.IsEnabled = false;
             if (options != null) options.IsEnabled = false;
-            hint.Text = "正在检查勾选文件的内容和类型…";
+            hint.Text = Tr("files.review.checkingContent");
             try
             {
                 var picked = entries.Where(e => e.Checked).SelectMany(e => e.Items).ToArray();
@@ -421,7 +421,7 @@ internal static class P4FileReview
                 foreach (var entry in excluded) entry.Checked = false;
                 reviewTools?.UpdateExcluded?.Invoke([]);
                 Recount();
-                hint.Text = $"已排除 {unchanged.Count} 个未修改文件，默认保留签出。";
+                hint.Text = Tr("files.review.excludedUnchanged", unchanged.Count);
             }
             catch (OperationCanceledException) when (scan.IsCancellationRequested) { }
             catch (Exception error) { hint.Text = error.GetBaseException().Message; }
@@ -457,8 +457,8 @@ internal static class P4FileReview
                 (phrase.Length == 0 || Label(e).Contains(phrase, StringComparison.OrdinalIgnoreCase))).ToArray();
             UpdateHeadings();
             paths.ItemsSource = visible;
-            all.Content = filtered ? "勾选筛选项" : "全选";
-            none.Content = filtered ? "取消筛选项" : "全不选";
+            all.Content = filtered ? Tr("files.review.selectFiltered") : Tr("common.selectAll");
+            none.Content = filtered ? Tr("files.review.unselectFiltered") : Tr("common.selectNone");
             UpdateHidden();
             Update();
         }

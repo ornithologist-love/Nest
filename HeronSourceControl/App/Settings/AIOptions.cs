@@ -69,13 +69,13 @@ internal sealed class AIOptions
             Forms.Field(Tr("ai.settings.reviewBackend"), backend), cliPanel,
             Forms.Field(Tr("ai.settings.provider"), provider), Forms.Field(Tr("ai.settings.baseURL"), endpoint),
             Forms.Field(Tr("ai.settings.key"), Columns("*,Auto", key, clear)),
-            Wrap(OperatingSystem.IsWindows() ? T("密钥保存在 Windows 凭据管理器。", "Keys use Windows Credential Manager.") :
-                T("本次运行有效。", "Keys are held for this session."), Dim),
+            Wrap(OperatingSystem.IsWindows() ? Tr("ai.settings.keysUseWindowsCredentialManager") :
+                Tr("ai.settings.keysAreHeldForThis"), Dim),
             Forms.Field(Tr("ai.settings.model"), Columns("*,Auto", model, query)),
             Forms.Field(Tr("ai.settings.maxTokens"), tokens), effortField, tools, test, feedback,
             Forms.Field(Tr("ai.settings.language"), language), before,
             Forms.Field(Tr("ai.settings.commitPrompt"), template), Wrap(Tr("ai.settings.commitPrompt.hint"), Dim),
-            Btn(T("恢复默认提示词", "Reset prompt"), () => template.Text = CoreApi.DefaultCommitMessagePrompt()),
+            Btn(Tr("ai.settings.resetPrompt"), () => template.Text = CoreApi.DefaultCommitMessagePrompt()),
             Forms.Field(Tr("ai.settings.patterns"), patterns), Wrap(Tr("ai.settings.patterns.hint"), Dim),
             Btn(Tr("ai.settings.patterns.reset"), () => patterns.Text = string.Join("\n", CoreApi.DefaultSensitivePatterns())),
             Wrap(Tr("ai.settings.privacy.hint"), Dim));
@@ -132,7 +132,7 @@ internal sealed class AIOptions
         if (!Uri.TryCreate(endpoint.Text?.Trim(), UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
             return Tr("ai.settings.baseURL");
         if (Empty(endpoint.Text) != AISettings.BaseUrl(Selected) && Empty(key.Text) == null && !deleteKey && AISettings.APIKey(Selected) != null)
-            return T("地址已改变，请重新输入或删除关联密钥。", "URL changed. Re-enter or remove the saved key.");
+            return Tr("ai.settings.urlChangedReEnterOr");
         return null;
     }
     public void Save()

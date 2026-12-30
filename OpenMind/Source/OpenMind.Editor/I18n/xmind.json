@@ -1,0 +1,8 @@
+{
+  "xmind.missingBody": { "zh-Hans": "XMind 缺少正文。", "en": "XMind is missing its content." },
+  "xmind.tooDeep": { "zh-Hans": "XMind 层级过深。", "en": "XMind hierarchy is too deep." },
+  "xmind.missingSheet": { "zh-Hans": "XMind 缺少工作表。", "en": "XMind is missing a sheet." },
+  "xmind.missingRoot": { "zh-Hans": "XMind 缺少中心主题。", "en": "XMind is missing a central topic." },
+  "xmind.entrySize": { "zh-Hans": "XMind 条目大小异常 {0}", "en": "XMind entry size is invalid: {0}" },
+  "xmind.entryLength": { "zh-Hans": "XMind 条目长度异常。", "en": "XMind entry length is invalid." }
+}

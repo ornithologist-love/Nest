@@ -34,11 +34,11 @@ internal sealed partial class WorkspaceView
             Item(Tr("toolwindow.commit"), () => Left("commit"), true, "Alt+0"),
             Item(Tr("toolwindow.git"), ToggleLog, true, "Alt+9"),
             Item(Tr("toolwindow.aiReview"), () => ShowAI(!right.IsVisible)));
-        yield return Toggle(T("在底部显示 Git 日志", "Dock Git log at bottom"), logBelow, SetLogLocation);
+        yield return Toggle(Tr("menu.dockGitLogAtBottom"), logBelow, SetLogLocation);
         yield return Sub(Tr("menu.view.theme"),
-            Item(T("深色", "Dark"), () => host.SetTheme("dark")),
-            Item(T("浅色", "Light"), () => host.SetTheme("light")),
-            Item(T("跟随系统", "System"), () => host.SetTheme("system")));
+            Item(Tr("theme.dark"), () => host.SetTheme("dark")),
+            Item(Tr("theme.light"), () => host.SetTheme("light")),
+            Item(Tr("menu.system"), () => host.SetTheme("system")));
         yield return new Separator();
         yield return Item(Tr("menu.view.editorFont"), host.PreferencesEditor);
         yield return Item(Tr("menu.view.fontIncrease"), () => EditorSettings.FontSize++, true, "Ctrl+OemPlus");
@@ -55,7 +55,7 @@ internal sealed partial class WorkspaceView
         yield return Item(Tr("git.action.update"), UpdateCurrent, !Busy, "Ctrl+T");
         yield return Item(Tr("git.action.fetch"), FetchCurrent, !Busy);
         if (Roots.Count > 1)
-            yield return Sub(T("所有仓库", "All repositories"), Item(Tr("git.action.fetch"), FetchAll, !Busy),
+            yield return Sub(Tr("log.filter.repo.all"), Item(Tr("git.action.fetch"), FetchAll, !Busy),
                 Item(Tr("git.action.update"), UpdateAll, !Busy), Item(Tr("git.action.push"), PushAll, !Busy));
         yield return new Separator();
         yield return Item(Tr("git.action.branches"), BranchesPopup, true, "Ctrl+Shift+OemTilde");
@@ -71,7 +71,7 @@ internal sealed partial class WorkspaceView
         yield return Item(Tr("remotes.menu"), () => Remotes(r));
         yield return Item(Tr("submodules.menu"), Submodules);
         yield return Item(Tr("worktree.menu.new"), NewWorktree);
-        yield return Item("Worktrees", () => Bottom("worktrees", true));
+        yield return Item(Tr("git.tab.worktrees"), () => Bottom("worktrees", true));
         yield return Item(Tr("console.menu"), () => Bottom("console", true));
         yield return new Separator();
         yield return Item(Tr("commit.action.rollback"), () => Rollback(Selected), true, "Ctrl+Alt+Z");
@@ -88,8 +88,8 @@ internal sealed partial class WorkspaceView
             yield return Item(Tr("git.action.resolveConflicts"), () => Conflicts(r));
         if (r.State.State != RepositoryState.Normal)
         {
-            yield return Item(T("继续", "Continue") + " " + r.State.State, () => Continue(r));
-            yield return Item(T("中止", "Abort") + " " + r.State.State, () => Abort(r));
+            yield return Item(Tr("menu.continue") + " " + RepoStateLabel(r.State.State), () => Continue(r));
+            yield return Item(Tr("menu.abort") + " " + RepoStateLabel(r.State.State), () => Abort(r));
         }
         yield return Item(Tr("git.action.refresh"), () => Refresh(), true, "Ctrl+Alt+R");
     }

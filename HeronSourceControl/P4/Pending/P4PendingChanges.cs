@@ -19,7 +19,7 @@ public sealed partial class P4ChangelistSource
         var user = string.IsNullOrWhiteSpace(ws.P4User) ? ws.Owner : ws.P4User;
         if (form == null || Value(form, "Status") != "pending" || Value(form, "Client") != ws.Name ||
             string.IsNullOrWhiteSpace(user) || Value(form, "User") != user)
-            throw new IOException($"CL {id} 已变化，或不属于当前用户和工作区。请刷新。");
+            throw new IOException(Tr("pending.clChangedOrNotOwned", id));
         return form;
     }
 
@@ -32,12 +32,12 @@ public sealed partial class P4ChangelistSource
         CancellationToken token)
     {
         if (!OwnsChange(ws, expected) || expected.Files.Count != 0 || expected.HasShelf)
-            throw new InvalidOperationException("只能删除自己名下没有打开文件和搁置的空 CL。");
+            throw new InvalidOperationException(Tr("pending.deleteEmptyOwnClOnly"));
         var form = await ReadOwnPendingFormAsync(ws, expected.Number, token).ConfigureAwait(false);
         if (form.Keys.Any(k => k.StartsWith("Files", StringComparison.Ordinal) || k.StartsWith("Jobs", StringComparison.Ordinal)
             || k.StartsWith("Stream", StringComparison.Ordinal)) ||
             Value(form, "Description").ReplaceLineEndings("\n").Trim() != expected.Description.ReplaceLineEndings("\n").Trim())
-            throw new IOException("待提交单已变化，或仍包含文件、任务或流规格。请刷新核对。");
+            throw new IOException(Tr("pending.pendingClChanged"));
 
         // The server also enforces emptiness (including shelves) at the instant of deletion.
         var result = await RunAsync(ws.Root, ["-ztag", "-Mj", "change", "-d", ChangeSpec(expected.Number)],

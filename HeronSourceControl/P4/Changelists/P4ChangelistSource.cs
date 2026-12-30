@@ -78,7 +78,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         using var operation = BeginOperation(cancellationToken);
         var specs = files.Distinct(StringComparer.Ordinal).ToArray();
         if (specs.Length == 0 || specs.Any(spec => !IsFileSpec(spec)))
-            throw new ArgumentException("请在 P4V 中选中文件，不能选择目录或通配符。");
+            throw new ArgumentException(Tr("changelists.selectFilesInP4V"));
         var result = await RunWithPathsAsync(workspace, ["-ztag", "-Mj", "fstat", "-T",
             "depotFile,action,change,headChange,headType,type"], specs,
             QueryTimeout, operation.Token, connection).ConfigureAwait(false);
@@ -96,7 +96,7 @@ public sealed partial class P4ChangelistSource : IDisposable
             if (!TryRevision(number, out var change) && !(pending && number is "default" or "0")) continue;
             selected.Add(new(change, path, workspace, connection));
         }
-        if (selected.Count == 0) throw new IOException("选中的文件没有可比较的 Unreal 资产、图片或文本版本。");
+        if (selected.Count == 0) throw new IOException(Tr("changelists.noComparableSelected"));
         return selected;
 
         static bool IsFileSpec(string spec)
@@ -146,7 +146,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(change);
         var workspace = Path.GetFullPath(string.IsNullOrWhiteSpace(workspaceDirectory)
             ? Directory.GetCurrentDirectory() : workspaceDirectory);
-        if (!Directory.Exists(workspace)) throw new DirectoryNotFoundException($"找不到 P4 工作区目录：{workspace}");
+        if (!Directory.Exists(workspace)) throw new DirectoryNotFoundException(Tr("changelists.workspaceMissing", workspace));
 
         using var operation = BeginOperation(cancellationToken);
         var token = operation.Token;
@@ -169,7 +169,7 @@ public sealed partial class P4ChangelistSource : IDisposable
             var sameClient = connection == null || string.Equals(connection.Client, ownerClient, StringComparison.Ordinal);
             var hasShelf = description.ContainsKey("shelved");
             if (!sameClient && !hasShelf)
-                throw new InvalidOperationException($"CL {change} 属于其他工作区，且没有可查看的搁置版本。");
+                throw new InvalidOperationException(Tr("changelists.otherWorkspaceNoShelf", change));
             if (connection != null && hasShelf && (files.Count == 0 || !sameClient))
             {
                 var shelf = await ReadShelfFilesAsync(change, workspace, connection, token).ConfigureAwait(false);
@@ -204,7 +204,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         }
 
         if (status != "submitted")
-            throw new InvalidOperationException($"CL {change} 状态为 {status}，无法比较。");
+            throw new InvalidOperationException(Tr("changelists.badStatus", change, status));
 
         var moves = await FindMovesAsync(workspace, number, files, token, connection).ConfigureAwait(false);
         var matchedSources = moves.Values.Select(file => file.Revision.DepotPath).ToHashSet(StringComparer.Ordinal);
@@ -221,9 +221,9 @@ public sealed partial class P4ChangelistSource : IDisposable
                 { Connection = connection, IsText = file.IsText, SubmittedVersion = revision });
         }
 
-        string? warning = requested != change ? $"原 CL {requested} 已提交为 CL {change}。" : null;
+        string? warning = requested != change ? Tr("common.submittedAs", requested, change) : null;
         if (files.Count(file => file.Action is "move/add" or "move/delete") > moves.Count * 2)
-            warning += "部分移动未能关联到同一提交中的同类源文件，已按单侧展示。";
+            warning += Tr("changelists.unpairedMoves");
         return new(change, Value(description, "desc").TrimEnd(), assets)
         {
             SubmittedBy = submittedBy.Length == 0 ? null : submittedBy,
@@ -272,7 +272,7 @@ public sealed partial class P4ChangelistSource : IDisposable
                 });
             }
         }
-        return new(0, "默认待提交更改列表（default）", assets)
+        return new(0, Tr("changelists.defaultPendingList"), assets)
         {
             SubmittedBy = string.IsNullOrEmpty(owner) ? connection?.User : owner,
             Connection = connection,
@@ -291,7 +291,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         var records = ReadTagged(result.Output);
         ThrowIfFailed(result, records);
         var description = records.SingleOrDefault(record => Value(record, "change") == number)
-            ?? throw new IOException($"P4 未返回 Shelf {change}。");
+            ?? throw new IOException(Tr("changelists.shelfMissing", change));
         var files = new List<PendingFileItem>();
         for (var i = 0; description.TryGetValue($"depotFile{i}", out var path); i++)
         {
@@ -315,11 +315,11 @@ public sealed partial class P4ChangelistSource : IDisposable
     internal static P4ChangelistAsset CreatePreviewAsset(PendingFileItem file, string workspace, P4WorkspaceConnection connection)
     {
         if (!CanPreview(file))
-            throw new NotSupportedException("当前支持 Unreal 资产、常用图片和 Perforce 文本文件。");
+            throw new NotSupportedException(Tr("changelists.supportedTypes"));
         if (!file.IsAdded && file.HaveRevision <= 0)
-            throw new IOException("P4 未返回基准版本，无法确定对比的左侧。");
+            throw new IOException(Tr("changelists.noBaseRevision"));
         if (file.IsShelved && file.ChangeNumber <= 0)
-            throw new IOException("Shelf 必须有有效的 CL 编号。");
+            throw new IOException(Tr("changelists.shelfNeedsNumber"));
 
         // describe -S reports the shelved file's base revision, not a submitted successor.
         var before = file.IsAdded ? null : new P4AssetRevision(file.DepotPath, file.HaveRevision);
@@ -336,7 +336,7 @@ public sealed partial class P4ChangelistSource : IDisposable
     private static async Task<string?> ResolvePendingRightAsync(string depotPath, string workspace,
         P4WorkspaceConnection? connection, CancellationToken token)
     {
-        if (!IsDepotPath(depotPath)) throw new ArgumentException("Invalid depot path.");
+        if (!IsDepotPath(depotPath)) throw new ArgumentException(Tr("changelists.invalidDepotPath"));
         var result = await RunWithPathsAsync(workspace, ["-ztag", "-Mj", "where"], [depotPath],
             QueryTimeout, token, connection).ConfigureAwait(false);
         var records = ReadTagged(result.Output);
@@ -350,7 +350,7 @@ public sealed partial class P4ChangelistSource : IDisposable
             var path = Value(record, "path");
             if (Path.IsPathFullyQualified(path)) local = path;
         }
-        return ResolveExistingLocalPath(local) ?? throw new IOException($"找不到工作区文件：{depotPath}");
+        return ResolveExistingLocalPath(local) ?? throw new IOException(Tr("changelists.workspaceFileMissing", depotPath));
     }
 
     public async Task<P4StagedAssetPair> StageAsync(P4ChangelistAsset asset, CancellationToken cancellationToken)
@@ -358,7 +358,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         ValidateRevision(asset.Left, asset.IsText, asset.IsImage);
         ValidateRevision(asset.Right, asset.IsText, asset.IsImage);
         if (asset.Left == null && asset.Right == null && !asset.UsesLocalRight)
-            throw new ArgumentException("所选文件没有可比较版本。", nameof(asset));
+            throw new ArgumentException(Tr("changelists.noComparableRevision"), nameof(asset));
 
         using var operation = BeginOperation(cancellationToken);
         var token = operation.Token;
@@ -432,7 +432,7 @@ public sealed partial class P4ChangelistSource : IDisposable
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 throw new IOException(
-                    $"无法在临时目录创建对比缓存：{Path.GetTempPath()}。请确认该目录可写、未被安全软件拦截。", error);
+                    Tr("changelists.tempCacheFailed", Path.GetTempPath()), error);
             }
         }
     }
@@ -477,7 +477,7 @@ public sealed partial class P4ChangelistSource : IDisposable
             if (fileType == "symlink" || (!isText && !isUnreal && !IsImagePath(path))) continue;
             var action = Value(description, $"action{i}");
             if (!TryRevision(Value(description, $"rev{i}"), out var revision) || action.Length == 0)
-                throw new IOException($"P4 未返回 {path} 的完整 revision 记录。");
+                throw new IOException(Tr("changelists.incompleteRevision", path));
             files.Add(new(new(path, revision), action, isText));
         }
         return files;
@@ -541,9 +541,9 @@ public sealed partial class P4ChangelistSource : IDisposable
         ThrowIfFailed(result, records);
         var record = records.SingleOrDefault(row => Value(row, "depotFile") == revision.DepotPath
             && TryRevision(Value(row, "rev"), out var number) && number == revision.Revision);
-        if (record == null) throw new IOException($"P4 未返回 {revision.Spec} 的文件类型。");
+        if (record == null) throw new IOException(Tr("changelists.noFileType", revision.Spec));
         if (!IsTextFileType(BaseFileType(Value(record, "type"))))
-            throw new IOException($"{revision.Spec} 的 Perforce 文件类型不是文本。");
+            throw new IOException(Tr("changelists.notTextType", revision.Spec));
     }
 
     private static async Task<string?> PrintAsync(P4AssetRevision? revision, string workspace, DirectoryInfo pair,
@@ -560,7 +560,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         ThrowIfFailed(result);
         var file = new FileInfo(output);
         if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0 || (!isText && file.Length == 0))
-            throw new IOException($"P4 未写出可用的文件：{revision.Spec}");
+            throw new IOException(Tr("changelists.printUnusable", revision.Spec));
         file.IsReadOnly = false;
         return output;
     }
@@ -568,7 +568,7 @@ public sealed partial class P4ChangelistSource : IDisposable
     private static string? ResolveExistingLocalPath(string? localPath)
     {
         if (string.IsNullOrWhiteSpace(localPath)) return null;
-        if (!File.Exists(localPath)) throw new FileNotFoundException($"找不到本地工作区文件：{localPath}", localPath);
+        if (!File.Exists(localPath)) throw new FileNotFoundException(Tr("changelists.localFileMissing", localPath), localPath);
         return localPath;
     }
 
@@ -585,7 +585,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         Action<IReadOnlyDictionary<string, string>>? onRecord = null)
     {
         if (paths.Count == 0 || paths.Any(s => string.IsNullOrWhiteSpace(s) || s.Any(char.IsControl)))
-            throw new ArgumentException("需要明确指定文件或文件夹。");
+            throw new ArgumentException(Tr("changelists.needFileOrFolder"));
         return RunAsync(workspace, ["-x", "-", .. args], timeout, token,
             string.Join('\n', paths) + "\n", connection, onRecord);
     }
@@ -600,7 +600,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         var cancellation = deadline.Token;
         cancellation.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(FindExecutable("p4.exe")
-            ?? throw new FileNotFoundException("未找到 p4.exe。请安装 Perforce CLI，或将它加入 PATH。"))
+            ?? throw new FileNotFoundException(Tr("changelists.p4MissingPath")))
         {
             WorkingDirectory = workspace,
             UseShellExecute = false,
@@ -618,7 +618,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         if (connection?.Charset is { } charset)
             start.Environment["P4CHARSET"] = charset.Length == 0 ? null : charset;
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new IOException("无法启动 p4.exe。");
+        using var process = Process.Start(start) ?? throw new IOException(Tr("changelists.p4StartFailed"));
         using var stop = cancellation.Register(() => StopProcess(process));
         var output = onRecord == null ? process.StandardOutput.ReadToEndAsync(cancellation) :
             ReadRecordsAsync(process, onRecord, cancellation);
@@ -640,7 +640,7 @@ public sealed partial class P4ChangelistSource : IDisposable
             if (problem != P4LoginProblem.None)
             {
                 if (connection != null) LoginRequired?.Invoke(workspace, connection, problem);
-                throw new P4ConnectionException("P4 票据已过期或未登录，请重新登录。") { LoginProblem = problem };
+                throw new P4ConnectionException(Tr("changelists.ticketExpired")) { LoginProblem = problem };
             }
             return result;
         }
@@ -648,7 +648,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         {
             await process.WaitForExitAsync().ConfigureAwait(false);
             if (token.IsCancellationRequested) throw new OperationCanceledException(token);
-            throw new P4ConnectionException($"P4 操作超过 {timeout.TotalSeconds:0} 秒，请检查连接后重试。");
+            throw new P4ConnectionException(Tr("common.timeout", timeout.TotalSeconds));
         }
 
         void AddOption(string option, string? value)
@@ -750,7 +750,7 @@ public sealed partial class P4ChangelistSource : IDisposable
     private static Dictionary<string, string> ReadRecord(string line)
     {
         using var json = JsonDocument.Parse(line);
-        if (json.RootElement.ValueKind != JsonValueKind.Object) throw new IOException("P4 返回了无法识别的结构化记录。");
+        if (json.RootElement.ValueKind != JsonValueKind.Object) throw new IOException(Tr("changelists.badStructuredRecord"));
         return json.RootElement.EnumerateObject().ToDictionary(property => property.Name,
             property => property.Value.ToString(), StringComparer.Ordinal);
     }
@@ -764,14 +764,14 @@ public sealed partial class P4ChangelistSource : IDisposable
         if (detail.Length > 1000) detail = detail[..1000];
         var login = ClassifyLoginProblem(detail);
         if (login != P4LoginProblem.None)
-            throw new P4ConnectionException("P4 票据已过期或未登录，请重新登录。") { LoginProblem = login };
+            throw new P4ConnectionException(Tr("changelists.ticketExpired")) { LoginProblem = login };
         if (detail.Contains("Connect to server failed", StringComparison.OrdinalIgnoreCase) ||
             detail.Contains("TCP connect", StringComparison.OrdinalIgnoreCase) ||
             detail.Contains("TCP receive", StringComparison.OrdinalIgnoreCase) ||
             detail.Contains("TCP send", StringComparison.OrdinalIgnoreCase) ||
             detail.Contains("SSL connect", StringComparison.OrdinalIgnoreCase))
-            throw new P4ConnectionException("无法连接 Perforce 服务器，请检查网络或在 P4V 中确认连接后重试。");
-        throw new IOException(detail.Length == 0 ? $"P4 操作失败（{result.ExitCode}）。" : detail);
+            throw new P4ConnectionException(Tr("changelists.cannotConnect"));
+        throw new IOException(detail.Length == 0 ? Tr("changelists.operationFailed", result.ExitCode) : detail);
     }
 
     private static string Value(IReadOnlyDictionary<string, string> record, string key) => record.GetValueOrDefault(key, "");
@@ -803,7 +803,7 @@ public sealed partial class P4ChangelistSource : IDisposable
         var matchesRoute = image ? IsImagePath(revision.DepotPath) :
             isText ? !IsUnrealPath(revision.DepotPath) : IsUnrealPath(revision.DepotPath);
         if ((revision.ShelvedChange <= 0 && revision.Revision <= 0) || !IsDepotPath(revision.DepotPath) || !matchesRoute)
-            throw new ArgumentException("只能读取提交中明确指定的文件 revision。", nameof(revision));
+            throw new ArgumentException(Tr("changelists.explicitRevisionOnly"), nameof(revision));
     }
 
     public void Dispose()

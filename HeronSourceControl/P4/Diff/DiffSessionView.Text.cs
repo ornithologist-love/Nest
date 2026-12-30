@@ -7,6 +7,15 @@ namespace HeronUAssetDiff;
 
 public sealed partial class DiffSessionView
 {
+    internal Task OpenPendingFileAsync(P4ChangelistAsset asset, P4StagedAssetPair files, PendingFileItem file,
+        bool shelfLocal, CancellationToken token)
+    {
+        var rightLabel = asset.Right?.Spec ?? (asset.UsesLocalRight ? file.DepotPath + DiffInteraction.LocalSuffix : null);
+        return OpenFilesAsync(files.LeftPath, files.RightPath, asset.Left?.Spec, rightLabel,
+            title: file.FileName, compareMissingSide: true, isText: asset.IsText, cancellationToken: token,
+            workingRight: asset.UsesLocalRight && !shelfLocal, image: asset.IsImage);
+    }
+
     private bool textMode;
     private bool textRevisions;
     private bool workingRight;
@@ -95,26 +104,26 @@ public sealed partial class DiffSessionView
         UpdateSessionTitle();
         AssetTitle.Text = SessionTitle;
         AssetBadges.Children.Clear();
-        AssetBadges.Children.Add(CreateBadge("文本"));
+        AssetBadges.Children.Add(CreateBadge(Tr("common.text")));
         SummaryEntries.Children.Clear();
         SyncRevisionHeaderWidths();
 
         if ((before == null && leftVersion?.Missing != true) || (after == null && rightVersion?.Missing != true))
         {
-            EmptyDetails.Text = "打开两份文本文件开始比较。";
-            Status.Text = "请选择左右文件";
+            EmptyDetails.Text = Tr("diff.openTwoText");
+            Status.Text = Tr("diff.pickLeftRightFiles");
             UpdateControls();
             return;
         }
 
         busy = true;
-        EmptyDetails.Text = "正在读取文本…";
+        EmptyDetails.Text = Tr("diff.readingText");
         Status.Text = EmptyDetails.Text;
         UpdateControls();
         try
         {
             if (mixedWithUnreal)
-                throw new InvalidDataException("请选择两个文本文件，或两份 Unreal 资产。");
+                throw new InvalidDataException(Tr("diff.pickTextOrAssets"));
 
             var inputs = inspectingRevision
                 ? await ReadSingleTextFileAsync(before, textRevisions, cancellationToken)
@@ -136,7 +145,7 @@ public sealed partial class DiffSessionView
                 inputs[0]?.HasBom, inputs[1]?.HasBom, local ? after : null, inputs[1]?.Encoding);
             textLoaded = true;
             textChanged = !sameText || TextDocument.LeftHasBom != TextDocument.RightHasBom;
-            EmptyDetails.Text = "正在打开文本对比…";
+            EmptyDetails.Text = Tr("diff.openingTextDiff");
             TextDiffSlot.IsVisible = true;
             Headline.Text = TextSummary();
             Status.Text = "";
@@ -147,7 +156,7 @@ public sealed partial class DiffSessionView
         {
             if (disposed || cancellationToken.IsCancellationRequested) return;
             EmptyDetails.Text = error.Message;
-            Status.Text = "无法比较这两份文件";
+            Status.Text = Tr("diff.cannotCompareFiles");
         }
         finally
         {
@@ -170,16 +179,16 @@ public sealed partial class DiffSessionView
     internal void SetTextEditorPresentation(bool shown, string? error = null)
     {
         if (TextDocument == null) return;
-        if (!shown) EmptyDetails.Text = error ?? "正在打开文本对比…";
+        if (!shown) EmptyDetails.Text = error ?? Tr("diff.openingTextDiff");
         EmptyDetails.IsVisible = !shown;
         if (error != null) TextStatisticsAvailable?.Invoke(null);
     }
 
-    private string TextSummary() => inspectingRevision ? $"查看版本：{leftVersion?.Display}" : textStatistics switch
+    private string TextSummary() => inspectingRevision ? Tr("diff.viewingRevision", leftVersion?.Display) : textStatistics switch
     {
-        { Changes: > 0 } stats => $"共 {stats.Changes} 处差异 · +{stats.AddedLines} / −{stats.RemovedLines} 行",
-        { Changes: 0 } when textChanged => "文本行相同，文件格式或版本存在差异",
-        _ => textChanged ? "文本有变化" : "两侧文本相同",
+        { Changes: > 0 } stats => Tr("diff.textDiffStats", stats.Changes, stats.AddedLines, stats.RemovedLines),
+        { Changes: 0 } when textChanged => Tr("diff.textSameFormatDiff"),
+        _ => textChanged ? Tr("diff.textChanged") : Tr("diff.textSame"),
     };
 
     private static string? TextFileName(string? path, SessionVersion? version) =>
@@ -214,13 +223,13 @@ public sealed partial class DiffSessionView
             bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
         var length = stream.Length;
         if (length > sizeof(uint) * (long)TextDiffModel.MaxCharacters + sizeof(uint))
-            throw new InvalidDataException($"{Path.GetFileName(path)} 超过原生文本对比的大小上限。");
+            throw new InvalidDataException(Tr("diff.textTooLarge", Path.GetFileName(path)));
         var bytes = new byte[(int)length];
         await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var value = DecodeText(bytes, perforceText, out var encoding);
         if (value == null || value.Any(character => char.IsControl(character) && character is not ('\t' or '\r' or '\n' or '\f' or '\u0085')))
-            throw new InvalidDataException($"{Path.GetFileName(path)} 不是受支持的文本文件。");
+            throw new InvalidDataException(Tr("diff.notSupportedText", Path.GetFileName(path)));
         return new(value, encoding);
     }
 

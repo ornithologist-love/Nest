@@ -1,0 +1,15 @@
+{
+  "cli.usage": { "zh-Hans": "OpenMindCLI tree FILE.omind\r\nOpenMindCLI find FILE.omind QUERY\r\nOpenMindCLI set FILE.omind NODE --expect VERSION [--title TEXT] [--note TEXT] [--dry-run]\r\nOpenMindCLI add FILE.omind PARENT --expect VERSION --title TEXT [--note TEXT] [--dry-run]\r\n\r\n节点路径从 0（根）开始，子节点路径如 0/1/2，编号从 1 开始。\r\ntree/find 返回 JSON 和版本号；编辑时必须传入同一版本的节点路径和 --expect。", "en": "OpenMindCLI tree FILE.omind\nOpenMindCLI find FILE.omind QUERY\nOpenMindCLI set FILE.omind NODE --expect VERSION [--title TEXT] [--note TEXT] [--dry-run]\nOpenMindCLI add FILE.omind PARENT --expect VERSION --title TEXT [--note TEXT] [--dry-run]\n\nNode paths start at 0 (the root). Child paths look like 0/1/2 and are numbered from 1.\ntree/find return JSON and a version. Edits must pass a node path from that same version and --expect." },
+  "cli.needOmind": { "zh-Hans": "请指定 .omind 文件；其他格式请先在 OpenMind 导入", "en": "Specify a .omind file. Import other formats in OpenMind first." },
+  "cli.unknownCommand": { "zh-Hans": "未知命令", "en": "Unknown command" },
+  "cli.query": { "zh-Hans": "tree 不需要查询词；find 需要一个非空查询词", "en": "tree takes no query; find needs a non-empty query" },
+  "cli.needPath": { "zh-Hans": "请指定节点路径", "en": "Specify a node path" },
+  "cli.pathRoot": { "zh-Hans": "节点路径必须从 0 开始", "en": "Node paths must start at 0" },
+  "cli.missingNode": { "zh-Hans": "找不到节点：{0}", "en": "Node not found: {0}" },
+  "cli.dupOption": { "zh-Hans": "参数重复：{0}", "en": "Duplicate option: {0}" },
+  "cli.badOption": { "zh-Hans": "未知参数或缺少参数值：{0}", "en": "Unknown option or missing value: {0}" },
+  "cli.expect": { "zh-Hans": "--expect 必须是 tree/find 返回的 64 位十六进制版本号", "en": "--expect must be the 64-character hex version returned by tree/find" },
+  "cli.titleNewline": { "zh-Hans": "标题不能换行；多行内容请放入备注", "en": "Titles cannot contain line breaks; put multi-line text in the note" },
+  "cli.addTitle": { "zh-Hans": "add 需要非空 --title", "en": "add needs a non-empty --title" },
+  "cli.setFields": { "zh-Hans": "set 至少需要 --title 或 --note", "en": "set needs at least --title or --note" }
+}

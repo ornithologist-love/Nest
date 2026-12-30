@@ -31,9 +31,9 @@ internal sealed record P4LocalFile(string Path, bool IsFolder, bool Exists, stri
     public bool CanRename => CanMarkDelete || IsMovableEdit;
     private bool IsMovableEdit => Action == "edit" && Exists && Have > 0 && Have == Head && !Deleted && !Unresolved &&
         !ReadOnlyMapping && SubmitLock.Length == 0 && !FileType.StartsWith("symlink", StringComparison.Ordinal);
-    public string SubmitIssue => !Exists && !Pending.IsRemoved ? "本地文件缺失" :
-        Unresolved ? "待解决" : CanMergeLatest ? "需拉新" :
-        SubmitLock.Length > 0 ? $"{SubmitLock} 已锁定提交" : "";
+    public string SubmitIssue => !Exists && !Pending.IsRemoved ? Tr("common.localFileMissing") :
+        Unresolved ? Tr("files.unresolved") : CanMergeLatest ? Tr("files.submit.needSync") :
+        SubmitLock.Length > 0 ? Tr("files.submit.lockedBy", SubmitLock) : "";
     public bool CanSync => IsFolder || CanMergeLatest || P4ChangelistSource.IsStructuralConflict(this) ||
         !Open && Depot.Length != 0 && (Have > 0 || !Deleted);
     public bool CanCompare => !IsFolder && Depot.Length > 0 && (Exists || Pending.IsRemoved) &&
@@ -63,12 +63,12 @@ public sealed partial class P4ChangelistSource
     internal static string WorkspacePath(P4WorkspaceRecord ws, string path)
     {
         if (!Path.IsPathFullyQualified(ws.Root) || !Path.IsPathFullyQualified(path))
-            throw new ArgumentException("需要工作区内的绝对路径。");
+            throw new ArgumentException(Tr("files.path.needAbsolute"));
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var relative = Path.GetRelativePath(ws.Root, full);
         if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
             Path.IsPathRooted(relative))
-            throw new ArgumentException("路径超出当前工作区。");
+            throw new ArgumentException(Tr("files.path.outside"));
         return full;
     }
 
@@ -83,7 +83,7 @@ public sealed partial class P4ChangelistSource
         var full = WorkspacePath(ws, path);
         if (full.Contains("...", StringComparison.Ordinal) || full.Any(char.IsControl) || full.IndexOfAny(['*', '?']) >= 0 ||
             !folder && LocalPaths.Equals(Path.TrimEndingDirectorySeparator(ws.Root), full))
-            throw new ArgumentException($"P4 无法精确定位此路径：{full}");
+            throw new ArgumentException(Tr("files.path.cannotLocate", full));
         // add -f and reconcile -f expect local spelling. All other commands
         // require the Perforce spelling so a name never becomes a selector.
         return literal ? full : EscapePathText(full);
@@ -125,11 +125,11 @@ public sealed partial class P4ChangelistSource
         // A manual lock prevents other users from submitting, not checking out.
         var locked = (row.ContainsKey("otherOpen") || others.Length > 0) &&
             P4LocalFile.ExclusiveType(type);
-        var submitLock = locks.Length > 0 ? string.Join(", ", locks) : row.ContainsKey("otherLock") ? "其他工作区" : "";
+        var submitLock = locks.Length > 0 ? string.Join(", ", locks) : row.ContainsKey("otherLock") ? Tr("common.otherWorkspace") : "";
         var change = Value(row, "change");
         var action = Value(row, "action");
         if (action.Length > 0 && change != "default" && !TryRevision(change, out _))
-            throw new IOException($"P4 未返回 {depot} 的待提交编号。");
+            throw new IOException(Tr("files.pending.noNumber", depot));
         var disk = new FileInfo(path);
         return new P4LocalFile(path, false, disk.Exists, depot, have, head, Value(row, "headAction"), type, action,
             int.TryParse(change, NumberStyles.None, CultureInfo.InvariantCulture, out var cl) ? cl : 0,
@@ -197,7 +197,7 @@ public sealed partial class P4ChangelistSource
         {
             AttributesToSkip = FileAttributes.ReparsePoint, RecurseSubdirectories = recursive, IgnoreInaccessible = true,
         };
-        if (!Directory.Exists(ws.Root)) throw new DirectoryNotFoundException($"找不到工作区根目录：{ws.Root}");
+        if (!Directory.Exists(ws.Root)) throw new DirectoryNotFoundException(Tr("files.workspace.missingRoot", ws.Root));
         if (Directory.Exists(folder))
         {
             foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", options))

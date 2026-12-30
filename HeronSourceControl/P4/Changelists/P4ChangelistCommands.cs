@@ -22,27 +22,27 @@ public static partial class P4ChangelistCommands
     {
         var form = BuildForm("new", description);
         var outcome = await Transport(workspace).WriteChangeSpec(Context(workspace), form, token).ConfigureAwait(false);
-        if (!outcome.Success) return new(false, $"新建 CL 失败：{outcome.Detail}");
+        if (!outcome.Success) return new(false, Tr("changelists.createFailed", outcome.Detail));
         var text = string.Join('\n', outcome.InfoLines);
         var match = ChangeCreatedPattern().Match(text);
         if (!match.Success || !int.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var number))
-            return new(false, $"新建 CL 已执行，但未能解析编号：{text}");
-        return new(true, $"已新建 CL {number}。", number);
+            return new(false, Tr("changelists.createNoNumber", text));
+        return new(true, Tr("changelists.created", number), number);
     }
 
     /// <summary>修改 CL 描述：读回原表单，只替换 Description，Files 原样保留。</summary>
     public static async Task<Result> UpdateDescriptionAsync(
         P4WorkspaceRecord workspace, int changeNumber, string description, CancellationToken token)
     {
-        if (changeNumber <= 0) return new(false, "需要一个已编号的 CL。");
+        if (changeNumber <= 0) return new(false, Tr("changelists.needNumberedCl"));
         var transport = Transport(workspace);
         var context = Context(workspace);
         var read = await transport.ReadChangeSpec(context, changeNumber, token).ConfigureAwait(false);
-        if (!read.Success) return new(false, $"读取 CL {changeNumber} 失败：{read.Detail}");
+        if (!read.Success) return new(false, Tr("changelists.readFailed", changeNumber, read.Detail));
         var updated = ReplaceDescription(read.Value, description);
         var write = await transport.WriteChangeSpec(context, updated, token).ConfigureAwait(false);
-        if (!write.Success) return new(false, $"修改描述失败：{write.Detail}");
-        return new(true, $"已更新 CL {changeNumber} 的描述。", changeNumber);
+        if (!write.Success) return new(false, Tr("pending.updateDescriptionFailed", write.Detail));
+        return new(true, Tr("changelists.descriptionUpdated", changeNumber), changeNumber);
     }
 
     /// <summary>
@@ -52,11 +52,11 @@ public static partial class P4ChangelistCommands
     public static async Task<Result> MoveFilesAsync(
         P4WorkspaceRecord workspace, int changeNumber, IReadOnlyList<string> depotPaths, CancellationToken token)
     {
-        if (changeNumber < 0) return new(false, "目标 CL 无效。");
+        if (changeNumber < 0) return new(false, Tr("changelists.invalidTarget"));
         if (depotPaths.Any(path => string.IsNullOrWhiteSpace(path) || !P4ChangelistSource.IsHistoryPath(path)))
-            return new(false, "只允许移动明确的文件，不能包含通配符、版本或目录。");
+            return new(false, Tr("changelists.moveExactFiles"));
         var distinct = depotPaths.Distinct(StringComparer.Ordinal).ToArray();
-        if (distinct.Length == 0) return new(false, "没有选择要移动的文件。");
+        if (distinct.Length == 0) return new(false, Tr("changelists.noFilesToMove"));
 
         try
         {
@@ -64,10 +64,10 @@ public static partial class P4ChangelistCommands
         }
         catch (IOException error)
         {
-            return new(false, $"移动文件失败：{error.Message}");
+            return new(false, Tr("changelists.moveFailed", error.Message));
         }
         var target = changeNumber == 0 ? "default" : $"CL {changeNumber}";
-        return new(true, $"已把 {distinct.Length} 个文件移到 {target}。", changeNumber);
+        return new(true, Tr("changelists.movedCount", distinct.Length, target), changeNumber);
     }
 
     public static IP4Transport Transport(P4WorkspaceRecord workspace) => new P4CLITransport();
@@ -95,7 +95,7 @@ public static partial class P4ChangelistCommands
     {
         var lines = form.ReplaceLineEndings("\n").Split('\n');
         var start = Array.FindIndex(lines, line => line.TrimEnd().Equals("Description:", StringComparison.OrdinalIgnoreCase));
-        if (start < 0) throw new IOException("P4 表单缺少描述字段，已停止保存。");
+        if (start < 0) throw new IOException(Tr("changelists.formMissingDescription"));
         // 描述段到下一个顶格 "Field:" 为止；描述内容本身以制表符开头，不会被误判。
         var end = start + 1;
         while (end < lines.Length && (lines[end].Length == 0 || char.IsWhiteSpace(lines[end][0]))) end++;

@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 namespace OpenMind.Services;
 
 internal sealed class DocumentVersionConflictException(string path)
-    : IOException($"文件已被其他窗口或程序修改、移动或删除，未覆盖：{Path.GetFileName(path)}");
+    : IOException(Tr("error.conflict", Path.GetFileName(path)));
 
 internal static class DocumentFileStore
 {
@@ -52,7 +52,7 @@ internal static class DocumentFileStore
             using var mutex = new Mutex(false, "OpenMind.Document." + key);
             try
             {
-                if (!mutex.WaitOne(TimeSpan.FromSeconds(3))) throw new IOException("该文件正在保存，请稍后重试");
+                if (!mutex.WaitOne(TimeSpan.FromSeconds(3))) throw new IOException(Tr("error.saving"));
             }
             catch (AbandonedMutexException) { /* 上一个保存进程意外退出，当前进程已取得互斥量。 */ }
             try

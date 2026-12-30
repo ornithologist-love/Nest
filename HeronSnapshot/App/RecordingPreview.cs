@@ -29,7 +29,7 @@ internal sealed class RecordingPreview : Window
     internal RecordingPreview(string path)
     {
         draft = path;
-        Title = "HeronSnapshot — 录屏预览";
+        Title = Tr("recording.previewTitle");
         Width = 780;
         Height = 560;
         MinWidth = 460;
@@ -43,7 +43,7 @@ internal sealed class RecordingPreview : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
         var playback = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        play = CaptureUi.IconButton(CaptureIconKind.Play, "播放");
+        play = CaptureUi.IconButton(CaptureIconKind.Play, Tr("recording.play"));
         play.Margin = new Thickness(0, 0, 10, 0);
         play.IsEnabled = false;
         play.Click += (_, _) => TogglePlayback();
@@ -56,7 +56,7 @@ internal sealed class RecordingPreview : Window
         DockPanel.SetDock(time, Dock.Right);
         playback.Children.Add(time);
         scrubber = new Slider { Minimum = 0, IsEnabled = false, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(scrubber, "播放进度");
+        AutomationProperties.SetName(scrubber, Tr("recording.progress"));
         playback.Children.Add(scrubber);
         footer.Children.Add(playback);
 
@@ -64,16 +64,16 @@ internal sealed class RecordingPreview : Window
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         DockPanel.SetDock(buttons, Dock.Right);
         actions.Children.Add(buttons);
-        close = CaptureUi.TextButton("丢弃", CaptureIconKind.Close, tone: ButtonTone.Danger);
+        close = CaptureUi.TextButton(Tr("recording.discard"), CaptureIconKind.Close, tone: ButtonTone.Danger);
         close.Click += (_, _) => Close();
-        save = CaptureUi.TextButton("另存为", CaptureIconKind.Save);
+        save = CaptureUi.TextButton(Tr("recording.saveAs"), CaptureIconKind.Save);
         save.Margin = new Thickness(6, 0, 6, 0);
         save.Click += (_, _) => Save();
-        gif = CaptureUi.TextButton("转 GIF");
+        gif = CaptureUi.TextButton(Tr("recording.toGif"));
         gif.Margin = new Thickness(0, 0, 6, 0);
-        CaptureUi.SetToolTip(gif, $"导出 GIF 动图，最长 {RecordingGif.MaxSeconds} 秒");
+        CaptureUi.SetToolTip(gif, Tr("recording.gifTip", RecordingGif.MaxSeconds));
         gif.Click += async (_, _) => await SaveGifAsync();
-        copy = CaptureUi.TextButton("复制视频", CaptureIconKind.Copy, tone: ButtonTone.Accent);
+        copy = CaptureUi.TextButton(Tr("recording.copyVideo"), CaptureIconKind.Copy, tone: ButtonTone.Accent);
         CaptureUi.Highlight(copy, true, primary: true, tone: ButtonTone.Accent);
         copy.Click += async (_, _) => await CopyAsync();
         buttons.Children.Add(close);
@@ -92,7 +92,7 @@ internal sealed class RecordingPreview : Window
         poster = new Image { Stretch = Stretch.Uniform };
         previewStatus = new TextBlock
         {
-            Text = "正在加载预览…", Foreground = CaptureUi.Muted,
+            Text = Tr("recording.loadingPreview"), Foreground = CaptureUi.Muted,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
         var preview = new Grid();
@@ -141,7 +141,7 @@ internal sealed class RecordingPreview : Window
         catch (Exception error)
         {
             if (closed) return;
-            previewStatus.Text = "无法加载首帧预览";
+            previewStatus.Text = Tr("recording.posterFailed");
             ToolTip.SetTip(previewStatus, error.Message);
         }
     }
@@ -169,7 +169,7 @@ internal sealed class RecordingPreview : Window
     private void SetPlayState(bool isPlaying)
     {
         play.Content = CaptureIcons.Create(isPlaying ? CaptureIconKind.Pause : CaptureIconKind.Play, 15);
-        string label = isPlaying ? "暂停" : "播放";
+        string label = isPlaying ? Tr("recording.pause") : Tr("recording.play");
         CaptureUi.SetToolTip(play, label);
         AutomationProperties.SetName(play, label);
     }
@@ -180,7 +180,7 @@ internal sealed class RecordingPreview : Window
         {
             playing = false;
             SetPlayState(false);
-            previewStatus.Text = "无法播放预览，可复制或另存 MP4。";
+            previewStatus.Text = Tr("recording.playFailed");
             ShowPlayer(false);
             if (string.IsNullOrEmpty(status.Text)) status.Text = previewStatus.Text;
             play.IsEnabled = scrubber.IsEnabled = false;
@@ -224,14 +224,14 @@ internal sealed class RecordingPreview : Window
         {
             var path = await Output.ChooseGifPathAsync(this);
             if (path == null) return;
-            status.Text = "正在转换 GIF…";
+            status.Text = Tr("recording.gifConverting");
             await Task.Run(() => RecordingGif.Export(draft, path));
-            status.Text = "已保存 GIF 动图。";
+            status.Text = Tr("recording.gifSaved");
             ToolTip.SetTip(status, path);
-            close.Content = CaptureUi.IconLabel(CaptureIconKind.Close, "关闭");
+            close.Content = CaptureUi.IconLabel(CaptureIconKind.Close, Tr("recording.close"));
         }
         catch (InvalidDataException error) { status.Text = error.Message; ToolTip.SetTip(status, null); }
-        catch (Exception error) { status.Text = "转换 GIF 失败。"; ToolTip.SetTip(status, error.Message); }
+        catch (Exception error) { status.Text = Tr("recording.gifFailed"); ToolTip.SetTip(status, error.Message); }
         finally { SetExporting(false); }
     }
 
@@ -247,10 +247,10 @@ internal sealed class RecordingPreview : Window
                 exportedPath = path;
             }
             bool copied = await Output.CopyVideoAsync(exportedPath);
-            status.Text = copied ? "已复制 MP4 文件，可以粘贴为附件。" : "剪贴板被占用，请再次复制。";
-            close.Content = CaptureUi.IconLabel(CaptureIconKind.Close, "关闭");
+            status.Text = copied ? Tr("recording.copied") : Tr("recording.clipboardBusyRetry");
+            close.Content = CaptureUi.IconLabel(CaptureIconKind.Close, Tr("recording.close"));
         }
-        catch (Exception error) { status.Text = "复制失败。"; ToolTip.SetTip(status, error.Message); }
+        catch (Exception error) { status.Text = Tr("recording.copyFailed"); ToolTip.SetTip(status, error.Message); }
         finally { SetExporting(false); }
     }
 
@@ -263,11 +263,11 @@ internal sealed class RecordingPreview : Window
         {
             await Task.Run(() => File.Copy(draft, path, overwrite: true));
             exportedPath = path;
-            status.Text = "已保存录屏。";
+            status.Text = Tr("recording.saved");
             ToolTip.SetTip(status, path);
-            close.Content = CaptureUi.IconLabel(CaptureIconKind.Close, "关闭");
+            close.Content = CaptureUi.IconLabel(CaptureIconKind.Close, Tr("recording.close"));
         }
-        catch (Exception error) { status.Text = "保存失败。"; ToolTip.SetTip(status, error.Message); }
+        catch (Exception error) { status.Text = Tr("recording.saveFailed"); ToolTip.SetTip(status, error.Message); }
         finally { SetExporting(false); }
     }
 }

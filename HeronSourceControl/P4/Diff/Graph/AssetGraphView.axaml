@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:HeronUAssetDiff"
              x:Class="HeronUAssetDiff.AssetGraphView">
@@ -39,43 +39,43 @@
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
     <WrapPanel Classes="diffToolbar" ItemSpacing="8" LineSpacing="5">
-      <Button Classes="diffBox" Click="OnClose" ToolTip.Tip="返回属性对比（Esc）" AutomationProperties.Name="返回属性对比">
+      <Button Classes="diffBox" Click="OnClose" ToolTip.Tip="{i:Localized diff.backToPropertiesTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.backToProperties, Catalog={x:Static l10n:P4L10n.Catalog}}">
         <StackPanel Orientation="Horizontal" Spacing="5">
           <PathIcon Data="M8,1 L2,7 L8,13 L9.2,11.8 L4.4,7 L9.2,2.2 Z" Width="7" Height="11" />
-          <TextBlock Text="属性对比" VerticalAlignment="Center" />
+          <TextBlock Text="{i:Localized diff.propertyDiff, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
       <Border Classes="layoutSegment">
         <StackPanel Orientation="Horizontal" Spacing="2">
-          <Button x:Name="Blueprints" Classes="layoutSegmentBtn" Content="蓝图" Click="OnMode" />
-          <Button x:Name="Dependencies" Classes="layoutSegmentBtn" Content="依赖关系" Click="OnMode" />
-          <Button x:Name="Shadows" Classes="layoutSegmentBtn" Content="阴影 / VSM" Click="OnMode"
-                  ToolTip.Tip="阴影、虚拟阴影贴图、世界位置偏移相关属性与直接连接" />
+          <Button x:Name="Blueprints" Classes="layoutSegmentBtn" Content="{i:Localized common.blueprint, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnMode" />
+          <Button x:Name="Dependencies" Classes="layoutSegmentBtn" Content="{i:Localized diff.dependencies, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnMode" />
+          <Button x:Name="Shadows" Classes="layoutSegmentBtn" Content="{i:Localized diff.shadowsVsm, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnMode"
+                  ToolTip.Tip="{i:Localized diff.shadowsTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </StackPanel>
       </Border>
       <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-        <ComboBox x:Name="Scope" Classes="graphChoice" Width="180" AutomationProperties.Name="选择子图"
+        <ComboBox x:Name="Scope" Classes="graphChoice" Width="180" AutomationProperties.Name="{i:Localized diff.chooseSubgraph, Catalog={x:Static l10n:P4L10n.Catalog}}"
                   ToolTip.Tip="{Binding #Scope.SelectedItem}" />
-        <ComboBox x:Name="Side" Classes="graphChoice" Width="104" AutomationProperties.Name="对比视图" />
+        <ComboBox x:Name="Side" Classes="graphChoice" Width="140" AutomationProperties.Name="{i:Localized diff.compareView, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </StackPanel>
       <StackPanel x:Name="SearchBar" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-        <TextBox x:Name="Query" Width="186" MinHeight="28" Height="29" FontSize="12" VerticalContentAlignment="Center"
-                 PlaceholderText="查找节点、引脚、值或路径" AutomationProperties.Name="搜索图" ToolTip.Tip="跨子图查找节点、引脚、值或路径（Ctrl+F）" />
-        <Button x:Name="Previous" Classes="diffBox graphIcon" Click="OnPrevious" ToolTip.Tip="上一项（Shift+Enter）" AutomationProperties.Name="上一项">
+        <TextBox x:Name="Query" Width="240" MinHeight="28" Height="29" FontSize="12" VerticalContentAlignment="Center"
+                 PlaceholderText="{i:Localized diff.searchGraph, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.searchGraphName, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized diff.searchGraphTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <Button x:Name="Previous" Classes="diffBox graphIcon" Click="OnPrevious" ToolTip.Tip="{i:Localized diff.prevHitTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.prevHit, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <PathIcon Width="9" Height="9" Data="M6,3 L10,8 L2,8 Z" />
         </Button>
         <TextBlock x:Name="Counter" Classes="textMeta" VerticalAlignment="Center" TextAlignment="Center" MinWidth="32" />
-        <Button x:Name="Next" Classes="diffBox graphIcon" Click="OnNext" ToolTip.Tip="下一项（Enter）" AutomationProperties.Name="下一项">
+        <Button x:Name="Next" Classes="diffBox graphIcon" Click="OnNext" ToolTip.Tip="{i:Localized diff.nextHitTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.nextHit, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <PathIcon Width="9" Height="9" Data="M6,9 L10,4 L2,4 Z" />
         </Button>
-        <ToggleButton x:Name="Changes" Classes="diffBox" Content="只找变更" ToolTip.Tip="只在变更节点间跳转（F7 / Shift+F7）" />
+        <ToggleButton x:Name="Changes" Classes="diffBox" Content="{i:Localized diff.changesOnlyGraph, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized diff.changesOnlyGraphTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </StackPanel>
     </WrapPanel>
 
     <Border Grid.Row="1" Background="{DynamicResource BgSurfaceSubtleBrush}" ClipToBounds="True"
             BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1">
       <Grid ColumnDefinitions="*,Auto" ClipToBounds="True">
-        <local:AssetGraphCanvas x:Name="Surface" AutomationProperties.Name="资产关系图" />
+        <local:AssetGraphCanvas x:Name="Surface" AutomationProperties.Name="{i:Localized diff.assetGraph, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         <TextBlock x:Name="Message" Classes="textSecondary" HorizontalAlignment="Center" VerticalAlignment="Center"
                    IsHitTestVisible="False" Margin="16" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
         <Border x:Name="DetailsPane" Grid.Column="1" Width="290" HorizontalAlignment="Right"
@@ -92,7 +92,7 @@
                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #InspectorMeta.Text}" />
                 </StackPanel>
                 <Button x:Name="BackToList" Grid.Column="1" Classes="diffBox graphIcon" Click="OnBackToList"
-                        ToolTip.Tip="返回节点列表" AutomationProperties.Name="返回节点列表">
+                        ToolTip.Tip="{i:Localized diff.backToNodes, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.backToNodes, Catalog={x:Static l10n:P4L10n.Catalog}}">
                   <PathIcon Width="13" Height="13" Data="M1,2 H3 V4 H1 Z M5,2 H15 V4 H5 Z M1,7 H3 V9 H1 Z M5,7 H15 V9 H5 Z M1,12 H3 V14 H1 Z M5,12 H15 V14 H5 Z" />
                 </Button>
               </Grid>
@@ -102,7 +102,7 @@
             </ScrollViewer>
             <Button x:Name="Locate" Grid.Row="2" Margin="12,6,12,10" Classes="diffBox"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="定位到对比详情" Click="OnLocate" IsVisible="False" />
+                    Content="{i:Localized diff.locateInDetails, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnLocate" IsVisible="False" />
           </Grid>
         </Border>
       </Grid>
@@ -113,31 +113,31 @@
         <TextBlock x:Name="Summary" Classes="textMeta" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <StackPanel x:Name="Legend" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <Border Background="{DynamicResource BorderDefaultBrush}" Width="1" Height="12" />
-          <TextBlock x:Name="ExecKey" Foreground="{DynamicResource TextDefaultBrush}" FontSize="11" Text="━  执行" />
-          <TextBlock x:Name="DataKey" Foreground="{DynamicResource SyntaxTypeBrush}" FontSize="11" Text="●  数据" />
-          <TextBlock x:Name="ReferenceKey" Foreground="{DynamicResource SyntaxTypeBrush}" FontSize="11" Text="→  引用" />
+          <TextBlock x:Name="ExecKey" Foreground="{DynamicResource TextDefaultBrush}" FontSize="11" Text="{i:Localized diff.legendExec, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <TextBlock x:Name="DataKey" Foreground="{DynamicResource SyntaxTypeBrush}" FontSize="11" Text="{i:Localized diff.legendData, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <TextBlock x:Name="ReferenceKey" Foreground="{DynamicResource SyntaxTypeBrush}" FontSize="11" Text="{i:Localized diff.legendRef, Catalog={x:Static l10n:P4L10n.Catalog}}" />
           <StackPanel x:Name="ChangeKey" Orientation="Horizontal" Spacing="10">
-            <TextBlock Foreground="{DynamicResource TextSuccessBrush}" FontSize="11" Text="＋ 新增" />
-            <TextBlock Foreground="{DynamicResource TextDangerBrush}" FontSize="11" Text="− 移除" />
-            <TextBlock Foreground="{DynamicResource TextWarningBrush}" FontSize="11" Text="Δ 修改" />
+            <TextBlock Foreground="{DynamicResource TextSuccessBrush}" FontSize="11" Text="{i:Localized diff.legendAdded, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+            <TextBlock Foreground="{DynamicResource TextDangerBrush}" FontSize="11" Text="{i:Localized diff.legendRemoved, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+            <TextBlock Foreground="{DynamicResource TextWarningBrush}" FontSize="11" Text="{i:Localized diff.legendModified, Catalog={x:Static l10n:P4L10n.Catalog}}" />
           </StackPanel>
         </StackPanel>
-        <TextBlock x:Name="Hints" Classes="textMeta" Text="拖动平移  ·  滚轮缩放  ·  双击定位" />
+        <TextBlock x:Name="Hints" Classes="textMeta" Text="{i:Localized diff.graphHints, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
         <Border Classes="layoutSegment">
           <StackPanel Orientation="Horizontal">
-            <Button Classes="layoutSegmentBtn" Content="−" Click="OnZoomOut" ToolTip.Tip="缩小" AutomationProperties.Name="缩小" />
+            <Button Classes="layoutSegmentBtn" Content="−" Click="OnZoomOut" ToolTip.Tip="{i:Localized diff.zoomOut, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.zoomOut, Catalog={x:Static l10n:P4L10n.Catalog}}" />
             <Button x:Name="Scale" Classes="layoutSegmentBtn" Padding="3,1" Width="54" Content="100%" Click="OnActualSize"
-                    ToolTip.Tip="还原至 100%" AutomationProperties.Name="还原缩放" />
-            <Button Classes="layoutSegmentBtn" Content="＋" Click="OnZoomIn" ToolTip.Tip="放大" AutomationProperties.Name="放大" />
+                    ToolTip.Tip="{i:Localized diff.resetZoomTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.resetZoom, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+            <Button Classes="layoutSegmentBtn" Content="＋" Click="OnZoomIn" ToolTip.Tip="{i:Localized diff.zoomIn, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.zoomIn, Catalog={x:Static l10n:P4L10n.Catalog}}" />
           </StackPanel>
         </Border>
-        <Button Classes="diffBox graphIcon" Click="OnFit" ToolTip.Tip="适应画布（Ctrl+0）" AutomationProperties.Name="适应画布">
+        <Button Classes="diffBox graphIcon" Click="OnFit" ToolTip.Tip="{i:Localized diff.fitTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.fit, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <PathIcon Width="14" Height="14" Data="M1,1 H6 V2.5 H2.5 V6 H1 Z M10,1 H15 V6 H13.5 V2.5 H10 Z M1,10 H2.5 V13.5 H6 V15 H1 Z M13.5,10 H15 V15 H10 V13.5 H13.5 Z M5,5 H11 V11 H5 Z" />
         </Button>
         <ToggleButton x:Name="ToggleDetails" Classes="diffBox graphIcon" Click="OnToggleDetails"
-                      ToolTip.Tip="显示或收起节点详情" AutomationProperties.Name="切换节点详情">
+                      ToolTip.Tip="{i:Localized diff.toggleDetailsTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.toggleDetails, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <PathIcon Width="14" Height="14" Data="M1,2 H15 V14 H1 Z M2.5,3.5 V12.5 H9 V3.5 Z M10.5,3.5 V12.5 H13.5 V3.5 Z" />
         </ToggleButton>
       </StackPanel>

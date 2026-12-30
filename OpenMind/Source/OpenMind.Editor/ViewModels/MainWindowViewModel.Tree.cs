@@ -30,13 +30,13 @@ public partial class MainWindowViewModel
         {
             PendingMarkdownEditsRequested?.Invoke();
             IsMarkdownMode = false;
-            StatusText = "已应用 Markdown 并切换到大纲视图";
+            StatusText = Tr("status.appliedMarkdown");
             return;
         }
 
         SyncMarkdownFromTree();
         IsMarkdownMode = true;
-        StatusText = "已切换到 Markdown 视图";
+        StatusText = Tr("status.markdownView");
     }
 
     public void Undo()
@@ -48,7 +48,7 @@ public partial class MainWindowViewModel
 
         var step = History[HistoryIndex--];
         RestoreHistoryEntry(History[HistoryIndex], step.Selection, step.Before);
-        StatusText = FormatText("已后退：{0}", History[HistoryIndex].Label);
+        StatusText = FormatText(Tr("status.undone"), History[HistoryIndex].Label);
     }
 
     public void Redo()
@@ -61,7 +61,7 @@ public partial class MainWindowViewModel
         HistoryIndex++;
         var step = History[HistoryIndex];
         RestoreHistoryEntry(step, step.Selection, step.After);
-        StatusText = FormatText("已前进：{0}", History[HistoryIndex].Label);
+        StatusText = FormatText(Tr("status.redone"), History[HistoryIndex].Label);
     }
 
     public bool IsRoot(MindMapNode? node)
@@ -110,8 +110,8 @@ public partial class MainWindowViewModel
             Style: new TopicStyle(Shape: TopicShape.Rounded, Visual: style));
         Root.Children.Add(node);
         SelectedNode = node;
-        RecordHistoryStep("添加独立主题");
-        StatusText = "已添加独立主题";
+        RecordHistoryStep(Tr("history.addFloating"));
+        StatusText = Tr("status.addedFloating");
         return node;
     }
 
@@ -127,7 +127,7 @@ public partial class MainWindowViewModel
         node.Layout = node.Layout.Automatic() with { Floating = true, OffsetX = x, OffsetY = y, BoundaryId = 0, BoundaryComment = null };
         Root.Children.Add(node);
         SelectedNode = node;
-        RecordHistoryStep("转为独立主题");
+        RecordHistoryStep(Tr("topic.makeFloating"));
     }
 
     public MindMapNode AddChild(MindMapNode? parent, string title = "")
@@ -142,8 +142,8 @@ public partial class MainWindowViewModel
                 Visual: visual with { ImageWidth = null, ImageHeight = null, Markers = null, Boundary = null, Role = null }));
         parent.Children.Add(child);
         SelectedNode = child;
-        RecordHistoryStep("添加子节点");
-        StatusText = "已添加子主题";
+        RecordHistoryStep(Tr("history.addChild"));
+        StatusText = Tr("status.addedChild");
         return child;
     }
 
@@ -166,8 +166,8 @@ public partial class MainWindowViewModel
         var index = parent.Children.IndexOf(node);
         parent.Children.Insert(index + 1, sibling);
         SelectedNode = sibling;
-        RecordHistoryStep("添加兄弟节点");
-        StatusText = "已添加同级主题";
+        RecordHistoryStep(Tr("history.addSibling"));
+        StatusText = Tr("status.addedSibling");
         return sibling;
     }
 
@@ -189,8 +189,8 @@ public partial class MainWindowViewModel
 
         parent.Children.Remove(node);
         SelectedNode = focusTarget;
-        RecordHistoryStep("删除节点", before: before);
-        StatusText = "已删除主题";
+        RecordHistoryStep(Tr("history.delete"), before: before);
+        StatusText = Tr("status.deleted");
         return focusTarget;
     }
 
@@ -209,8 +209,8 @@ public partial class MainWindowViewModel
         ResetOffset(node);
         newParent.Children.Add(node);
         SelectedNode = node;
-        RecordHistoryStep("降级为子节点");
-        StatusText = "已降级为子主题";
+        RecordHistoryStep(Tr("history.demote"));
+        StatusText = Tr("status.demoted");
         return true;
     }
 
@@ -240,8 +240,8 @@ public partial class MainWindowViewModel
         ResetOffset(node);
         grandParent.Children.Insert(parentIndex + 1, node);
         SelectedNode = node;
-        RecordHistoryStep("提升为父节点");
-        StatusText = "已提升为父级主题";
+        RecordHistoryStep(Tr("history.promote"));
+        StatusText = Tr("status.promoted");
         return true;
     }
 
@@ -259,7 +259,7 @@ public partial class MainWindowViewModel
 
     public bool MoveNodeUp(MindMapNode? node)
     {
-        return MoveNodeWithinSiblings(node, -1, "上移", "已上移主题");
+        return MoveNodeWithinSiblings(node, -1, Tr("topic.moveUp"), Tr("status.movedUp"));
     }
 
     public bool CanMoveNodeDown(MindMapNode? node)
@@ -282,7 +282,7 @@ public partial class MainWindowViewModel
 
     public bool MoveNodeDown(MindMapNode? node)
     {
-        return MoveNodeWithinSiblings(node, 1, "下移", "已下移主题");
+        return MoveNodeWithinSiblings(node, 1, Tr("topic.moveDown"), Tr("status.movedDown"));
     }
 
     public bool CanPromoteNode(MindMapNode? node)
@@ -354,8 +354,8 @@ public partial class MainWindowViewModel
         }
         else if (oldIndex != insertionIndex) oldParent.Children.Move(oldIndex, insertionIndex);
         SelectedNode = node;
-        RecordHistoryStep("已移动主题");
-        StatusText = "已移动主题";
+        RecordHistoryStep(Tr("history.moved"));
+        StatusText = Tr("history.moved");
         return true;
     }
 

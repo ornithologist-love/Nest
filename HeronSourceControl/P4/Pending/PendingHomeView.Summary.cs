@@ -48,10 +48,10 @@ public sealed partial class PendingHomeView
         }
 
         singleSummary = items.Length == 1 ? items[0] : null;
-        FileSummary.Reset("选文件、目录或待提交单查看差异。");
+        FileSummary.Reset(Tr("pending.selectForDiff"));
         FileSummary.IsVisible = items.Length <= 1;
         SummaryCount.IsVisible = items.Length > 1 || SummaryAll.IsVisible;
-        SummaryCount.Text = $"{items.Length} 个文件 · 差异摘要";
+        SummaryCount.Text = Tr("pending.fileDiffSummary", items.Length);
         SummaryCards.IsVisible = items.Length > 1;
         SummaryCards.ItemsSource = items.Length > 1 ? items : null;
         if (items.Length > 1) SummaryCards.ScrollIntoView(0);

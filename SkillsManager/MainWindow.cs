@@ -10,7 +10,7 @@ internal sealed class MainWindow : ShellWindow
 
     public MainWindow()
     {
-        Title = "Nest · Skills 管理器";
+        Title = L10n.Tr("app.windowTitle");
         Width = 1180;
         Height = 780;
         MinWidth = 780;

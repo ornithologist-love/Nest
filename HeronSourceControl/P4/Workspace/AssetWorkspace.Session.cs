@@ -95,7 +95,7 @@ public sealed partial class AssetWorkspace
         var token = request.Token;
         restoreRequest = request;
         restoringTab = tab;
-        SetTabContent(tab, RestoreStatus("正在恢复提交单…"));
+        SetTabContent(tab, RestoreStatus(Tr("workspace.restoringChange")));
         try
         {
             P4SubmittedChangelist change;
@@ -127,10 +127,10 @@ public sealed partial class AssetWorkspace
         catch (Exception error)
         {
             if (!IsCurrentRestore()) return;
-            var status = RestoreStatus($"暂时无法恢复 CL {number}。{Environment.NewLine}{error.GetBaseException().Message}");
+            var status = RestoreStatus(Tr("workspace.cannotRestore", number, Environment.NewLine, error.GetBaseException().Message));
             var retry = new Button
             {
-                Content = "重试", HorizontalAlignment = HorizontalAlignment.Left,
+                Content = Tr("common.retry"), HorizontalAlignment = HorizontalAlignment.Left,
                 Classes = { "contentButton", "buttonSecondary", "buttonSmall" },
             };
             retry.Click += async (_, _) => await RestoreChangelistAsync(tab);

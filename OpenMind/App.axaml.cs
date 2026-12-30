@@ -24,6 +24,9 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        if (L10n.Catalog.Language == Heron.ClientControls.Localization.TextCatalog.English)
+            foreach (var style in Styles)
+                if (style is Semi.Avalonia.SemiTheme theme) theme.Locale = new System.Globalization.CultureInfo("en-US");
     }
 
     public override void OnFrameworkInitializationCompleted()

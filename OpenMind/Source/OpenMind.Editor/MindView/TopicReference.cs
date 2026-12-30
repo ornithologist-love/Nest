@@ -24,8 +24,8 @@ public sealed record TopicReference(TopicReferenceKind Kind, string Target, stri
     [JsonIgnore]
     internal string Category => Kind switch
     {
-        TopicReferenceKind.MindMap => "脑图", TopicReferenceKind.Markdown => "Markdown",
-        _ => "网页"
+        TopicReferenceKind.MindMap => Tr("refs.mindMap"), TopicReferenceKind.Markdown => "Markdown",
+        _ => Tr("refs.web")
     };
 
     [JsonIgnore]

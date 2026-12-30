@@ -1,0 +1,17 @@
+{
+  "image.saveOriginal": { "zh-Hans": "原图另存为", "en": "Save original…" },
+  "image.insert": { "zh-Hans": "插入图片", "en": "Insert picture" },
+  "image.replace": { "zh-Hans": "更换图片", "en": "Replace picture" },
+  "image.remove": { "zh-Hans": "移除图片", "en": "Remove picture" },
+  "image.fileName": { "zh-Hans": "图片{0}", "en": "Picture{0}" },
+  "image.original": { "zh-Hans": "原图", "en": "Original" },
+  "image.saved": { "zh-Hans": "原图已保存", "en": "Original picture saved" },
+  "image.saveFailed": { "zh-Hans": "保存原图失败，{0}", "en": "Could not save the original picture. {0}" },
+  "image.choose": { "zh-Hans": "选择图片", "en": "Choose picture" },
+  "image.openFailed": { "zh-Hans": "图片无法打开，请检查文件后重试", "en": "Could not open the picture. Check the file and try again." },
+  "image.tooLarge": { "zh-Hans": "单张图片不能超过 32 MB。", "en": "A picture cannot exceed 32 MB." },
+  "image.unrecognized": { "zh-Hans": "无法识别这张图片", "en": "This picture could not be recognized" },
+  "image.tooManyPixels": { "zh-Hans": "图片尺寸过大，请选择 5000 万像素以内的图片", "en": "Picture is too large. Choose one under 50 million pixels." },
+  "image.unreadable": { "zh-Hans": "无法读取图片内容", "en": "Could not read the picture" },
+  "image.saveOriginalShort": { "zh-Hans": "保存原图", "en": "Save original" }
+}

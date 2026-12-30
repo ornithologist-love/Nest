@@ -80,7 +80,7 @@ internal sealed class P4ConflictHunkPlan
                 if (mine.SequenceEqual(theirs, StringComparer.Ordinal)) plan.Add(mine);
                 else
                 {
-                    if (plan.hunks.Count == MaxHunks) throw new NotSupportedException("冲突段过多，请使用 P4V 合并工具。");
+                    if (plan.hunks.Count == MaxHunks) throw new NotSupportedException(Tr("files.hunk.tooMany"));
                     plan.segments.Add(([], plan.hunks.Count));
                     plan.hunks.Add(new(start, original[start..end], mine, theirs));
                 }
@@ -116,7 +116,7 @@ internal sealed class P4ConflictHunkPlan
     internal string Compose(IReadOnlyList<P4HunkChoice?> choices)
     {
         if (choices.Count != hunks.Count || choices.Any(c => c is not (P4HunkChoice.Local or P4HunkChoice.Source or P4HunkChoice.Both)))
-            throw new InvalidOperationException("请逐段选择解决方式。");
+            throw new InvalidOperationException(Tr("files.hunk.needEach"));
         var output = new StringBuilder();
         foreach (var (lines, index) in segments)
         {
@@ -167,7 +167,7 @@ internal sealed class P4ConflictHunkPlan
         // Bound the worst case without a dependency on the desktop diff renderer.
         var width = otherEnd - start + 1;
         var cells = (long)(end - start + 1) * width;
-        if (cells > MaxDiffCells) throw new NotSupportedException("文本改动范围过大，请使用 P4V 合并工具。");
+        if (cells > MaxDiffCells) throw new NotSupportedException(Tr("files.hunk.diffTooLarge"));
         var lengths = new int[(int)cells];
         for (var i = end - 1; i >= start; i--)
         {
@@ -211,21 +211,21 @@ internal sealed record P4ConflictText(string Content, Encoding Encoding, int Bom
         var data = bytes.AsSpan();
         Encoding encoding = new UTF8Encoding(false, true);
         if (data.StartsWith(new byte[] { 0xff, 0xfe, 0, 0 }) || data.StartsWith(new byte[] { 0, 0, 0xfe, 0xff }))
-            throw new NotSupportedException("按段解决不支持 UTF-32，请使用 P4V 合并工具。");
+            throw new NotSupportedException(Tr("files.hunk.utf32"));
         if (data.StartsWith(new byte[] { 0xef, 0xbb, 0xbf })) encoding = new UTF8Encoding(true, true);
         else if (data.StartsWith(new byte[] { 0xff, 0xfe })) encoding = new UnicodeEncoding(false, true, true);
         else if (data.StartsWith(new byte[] { 0xfe, 0xff })) encoding = new UnicodeEncoding(true, true, true);
         var bom = encoding.GetPreamble().Length;
         string text;
         try { text = encoding.GetString(data[bom..]); }
-        catch (DecoderFallbackException error) { throw new NotSupportedException("无法识别文本编码，请使用 P4V 合并工具。", error); }
-        if (text.Contains('\0')) throw new NotSupportedException("文本包含空字符，请使用 P4V 合并工具。");
+        catch (DecoderFallbackException error) { throw new NotSupportedException(Tr("files.hunk.encoding"), error); }
+        if (text.Contains('\0')) throw new NotSupportedException(Tr("files.hunk.nul"));
         var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
         var first = text.IndexOfAny(['\r', '\n']);
         var newline = first < 0 ? "" : text[first] == '\n' ? "\n" :
             first + 1 < text.Length && text[first + 1] == '\n' ? "\r\n" : "\r";
         if (preserveFormat && first >= 0 && normalized.Replace("\n", newline) != text)
-            throw new NotSupportedException("本地稿混用了多种换行符，请使用 P4V 合并工具。");
+            throw new NotSupportedException(Tr("files.hunk.mixedEndings"));
         return new(normalized, encoding, bom, newline);
     }
 
@@ -255,7 +255,7 @@ public sealed partial class P4ChangelistSource
 
     internal static async Task<P4HunkReview> PreviewConflictHunksAsync(P4WorkspaceRecord ws, P4Conflict conflict, CancellationToken token)
     {
-        if (!CanReviewHunks(conflict)) throw new NotSupportedException("此冲突不支持按段解决，请使用 P4V 合并工具。");
+        if (!CanReviewHunks(conflict)) throw new NotSupportedException(Tr("files.hunk.unsupported"));
         var path = conflict.File.Path;
         var baseline = await ReadConflictBaseAsync(ws, conflict, token).ConfigureAwait(false);
         var original = await ReadHunkFileAsync(path, token).ConfigureAwait(false);
@@ -290,14 +290,14 @@ public sealed partial class P4ChangelistSource
             !LocalPaths.Equals(Value(row, "clientFile"), conflict.File.Path) || Value(row, "fromFile") != conflict.Source.DepotPath ||
             !TryRevision(Value(row, "endFromRev"), out var end) || end != conflict.Source.Revision ||
             Value(row, "baseFile") != conflict.File.Depot || !TryRevision(Value(row, "baseRev"), out var revision) || revision >= end)
-            throw new IOException("无法确认同一文件的合并基线，请刷新后重试，或使用 P4V 合并工具。");
+            throw new IOException(Tr("files.hunk.noBase"));
         return new(conflict.File.Depot, revision);
     }
 
     private static async Task<byte[]> ReadHunkFileAsync(string path, CancellationToken token, int maxBytes = P4ConflictHunkPlan.MaxBytes)
     {
         await using var file = File.OpenRead(path);
-        if (file.Length > maxBytes) throw new NotSupportedException("文本超过按段解决的大小限制，请使用 P4V 合并工具。");
+        if (file.Length > maxBytes) throw new NotSupportedException(Tr("files.hunk.tooLarge"));
         var bytes = new byte[(int)file.Length];
         await file.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
         return bytes;
@@ -306,7 +306,7 @@ public sealed partial class P4ChangelistSource
     internal static async Task<bool> ResolveConflictHunksAsync(P4WorkspaceRecord ws, P4HunkReview review,
         IReadOnlyList<P4HunkChoice?> choices, CancellationToken token)
     {
-        if (review.Workspace != ws || !CanReviewHunks(review.Conflict)) throw new InvalidOperationException("请重新预览此冲突。");
+        if (review.Workspace != ws || !CanReviewHunks(review.Conflict)) throw new InvalidOperationException(Tr("files.hunk.repreview"));
         var file = review.Conflict.File;
         var path = file.Path;
         var expected = review.Local.Encode(review.Plan.Compose(choices), review.SourceNewline);
@@ -319,7 +319,7 @@ public sealed partial class P4ChangelistSource
             await CheckOpenedAsync(ws, [file], token).ConfigureAwait(false);
             if (await InspectConflictAsync(ws, file, token).ConfigureAwait(false) != review.Conflict ||
                 await ReadConflictBaseAsync(ws, review.Conflict, token).ConfigureAwait(false) != review.Base)
-                throw new IOException("本地稿或合并来源已变化，请重新核对。");
+                throw new IOException(Tr("files.correct.changed"));
             var spec = WritableSpec(ws, path);
             if (replacesLocal)
             {
@@ -328,13 +328,13 @@ public sealed partial class P4ChangelistSource
                 await staged.WriteAsync(expected, token).ConfigureAwait(false);
             }
             if (!(await ReadHunkFileAsync(path, token).ConfigureAwait(false)).AsSpan().SequenceEqual(review.Original))
-                throw new IOException("本地稿在核对期间已变化，请重新预览。");
+                throw new IOException(Tr("files.hunk.localChanged"));
             token.ThrowIfCancellationRequested();
             if (replacesLocal)
             {
                 File.Replace(scratch, path, backup);
                 if (!(await ReadHunkFileAsync(backup, CancellationToken.None).ConfigureAwait(false)).AsSpan().SequenceEqual(review.Original))
-                    throw new IOException("保存时本地稿同时被修改，未登记解决。");
+                    throw new IOException(Tr("files.hunk.saveRace"));
             }
 
             // Now that the reviewed content is on disk, ack without rewriting it.
@@ -345,7 +345,7 @@ public sealed partial class P4ChangelistSource
             if (status is not [{ Open: true, Exists: true, Unresolved: false } after] || after.Change != file.Change ||
                 after.Pending != file.Pending || !LocalPaths.Equals(after.Path, path) ||
                 !(await ReadHunkFileAsync(path, CancellationToken.None, maxBytes: expected.Length).ConfigureAwait(false)).AsSpan().SequenceEqual(expected))
-                throw new IOException("未能核对解决后的签出状态或磁盘内容，请刷新。");
+                throw new IOException(Tr("files.hunk.unconfirmed"));
             TryDeleteHunkTemp(backup);
             return true;
         }
@@ -358,7 +358,7 @@ public sealed partial class P4ChangelistSource
 
     internal static IOException ConflictHunkBackupFailure(string backup, Exception error) =>
         // The desktop displays GetBaseException().Message. Keep the recovery path there too.
-        new($"按段处理未完成确认，请刷新并核对磁盘内容。原稿备份：{backup}\n{error.GetBaseException().Message}");
+        new(Tr("files.hunk.incomplete", backup, error.GetBaseException().Message));
 
     private static void TryDeleteHunkTemp(string path)
     {
@@ -383,7 +383,7 @@ public sealed partial class P4ChangelistSource
             if (parents != null && current != path && !parents.Add(current)) break;
             var attributes = new FileInfo(current).Attributes;
             if (attributes != (FileAttributes)(-1) && attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException($"路径包含符号链接或联接，请先确认实际位置：{current}");
+                throw new IOException(Tr("files.path.symlink", current));
         }
     }
 
@@ -391,10 +391,10 @@ public sealed partial class P4ChangelistSource
         CancellationToken token)
     {
         if (!IsDepotPath(version.DepotPath) || version.Revision <= 0 || version.ShelvedChange != 0)
-            throw new ArgumentException("请选择已提交的文件版本。");
+            throw new ArgumentException(Tr("files.revision.needSubmitted"));
         var current = await FileStatusAsync(ws, [version.DepotPath], token).ConfigureAwait(false);
         return current.SingleOrDefault(f => f.Depot == version.DepotPath)
-            ?? throw new IOException("所选文件不在这个工作区的映射内。");
+            ?? throw new IOException(Tr("common.notMapped"));
     }
 
     // The exact range gives membership even when sync -n reports up-to-date.
@@ -410,7 +410,7 @@ public sealed partial class P4ChangelistSource
                 if (depot.Length == 0 && Value(row, "generic") == "17") return;
                 if (!IsDepotPath(depot) || Value(row, "change") != ChangeSpec(change) ||
                     !TryRevision(Value(row, "rev"), out var revision))
-                    throw new IOException("无法确认本次提交涉及的文件版本，请重新检查。");
+                    throw new IOException(Tr("files.revision.changeUnknown"));
                 revisions[depot] = revision;
             }).ConfigureAwait(false);
         return revisions;
@@ -421,17 +421,17 @@ public sealed partial class P4ChangelistSource
         DateTime? at = null, bool beforeChange = false)
     {
         if ((onlyChange && change == null) || (beforeChange && !onlyChange))
-            throw new ArgumentException("请指定要取回的提交及文件范围。");
+            throw new ArgumentException(Tr("files.revision.needScope"));
         var latest = revision == null && change == null && at == null;
         if (at != null && (revision != null || change != null || onlyChange || selection.Count != 1))
-            throw new ArgumentException("按时间获取时请选择单个文件或文件夹。");
+            throw new ArgumentException(Tr("files.revision.timeOne"));
         if (revision != null && (revision <= 0 || selection.Count != 1 || selection[0].IsFolder ||
             selection[0].Depot.Length == 0 || change != null))
-            throw new ArgumentException("获取指定版本时只能选择一个已入库文件。");
+            throw new ArgumentException(Tr("files.revision.oneFile"));
         if (revision != null && revision > selection[0].Head)
-            throw new ArgumentException($"版本号不能超过最新版本 #{selection[0].Head}。");
+            throw new ArgumentException(Tr("files.revision.tooHigh", selection[0].Head));
         if (latest && selection.Any(f => !f.CanSync && !(f.Open && IsDepotPath(f.Depot))))
-            throw new InvalidOperationException("请选择已入库文件或工作区文件夹。");
+            throw new InvalidOperationException(Tr("files.revision.needFileOrFolder"));
         var paths = LocalScope(ws, selection);
         var suffix = revision is int rev ? FormattableString.Invariant($"#{rev}") : "";
         if (change is int cl)
@@ -441,7 +441,7 @@ public sealed partial class P4ChangelistSource
             var matches = await WorkspaceCommandAsync(ws, ["changes", "-s", "submitted", "-m", "1"],
                 [exact], token, allowEmpty: true).ConfigureAwait(false);
             if (!matches.Any(r => Value(r, "change") == ChangeSpec(cl)))
-                throw new IOException($"找不到已提交的 CL {cl}，请核对编号。");
+                throw new IOException(Tr("files.revision.noChange", cl));
             suffix = onlyChange ? exact : FormattableString.Invariant($"@{cl}");
         }
         if (at is { } moment)
@@ -452,14 +452,14 @@ public sealed partial class P4ChangelistSource
             var history = await WorkspaceCommandAsync(ws, ["changes", "-s", "submitted", "-m", "1"],
                 [paths[0] + suffix], token, allowEmpty: true).ConfigureAwait(false);
             if (!history.Any(r => r.ContainsKey("change")))
-                throw new IOException("该时间之前没有可用的提交，请核对服务器时间和所选范围。");
+                throw new IOException(Tr("files.revision.noTime"));
         }
         var specs = paths.Select(p => p + suffix).ToArray();
         Dictionary<string, int>? changeTargets = null;
         if (onlyChange && change is { } selectedChange)
         {
             changeTargets = await ChangeRevisionsAsync(ws, specs, selectedChange, token).ConfigureAwait(false);
-            if (changeTargets.Count == 0) throw new IOException($"CL {change} 在所选范围内没有涉及的文件。");
+            if (changeTargets.Count == 0) throw new IOException(Tr("files.revision.changeEmpty", change));
             if (beforeChange)
             {
                 // The preceding file revision may belong to a completely different CL.
@@ -470,7 +470,7 @@ public sealed partial class P4ChangelistSource
         }
         var opened = (await ScopeFilesAsync(ws, paths, true, token).ConfigureAwait(false)).ToDictionary(f => f.Path, LocalPaths);
         if (selection.Any(f => !f.IsFolder && f.Open != opened.ContainsKey(f.Path)))
-            throw new IOException("签出状态已变化，请刷新。");
+            throw new IOException(Tr("files.checkout.changed"));
         var files = new Dictionary<string, P4SyncFile>(LocalPaths);
         var protectedFiles = new Dictionary<string, P4SyncEntry>(LocalPaths);
         var openedPaths = opened.Values.ToDictionary(f => f.Depot, f => f.Path, StringComparer.Ordinal);
@@ -481,12 +481,12 @@ public sealed partial class P4ChangelistSource
         {
             if (explicitFiles.TryGetValue(path, out var exact))
             {
-                if (exact.Depot != depot) throw new IOException("文件映射已变更，请刷新。");
+                if (exact.Depot != depot) throw new IOException(Tr("files.mapping.changed"));
                 return exact;
             }
             if (!folders.Any(dir => path.StartsWith(dir,
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
-                throw new IOException("同步预览包含选择范围以外的文件。");
+                throw new IOException(Tr("files.sync.outsidePreview"));
             return null;
         }
         await WorkspaceCommandAsync(ws, ["sync", "-s", "-n"], specs, token, allowEmpty: true,
@@ -510,10 +510,10 @@ public sealed partial class P4ChangelistSource
             if (opened.ContainsKey(path) || protectedFiles.ContainsKey(path)) return;
             var exact = MatchScope(path, depot);
             if (!TryRevision(Value(row, "rev"), out var rev) || revision.HasValue && (revision != rev || action == "deleted"))
-                throw new IOException("P4 返回了意外的目标版本，请刷新后重试。");
+                throw new IOException(Tr("files.sync.unexpectedRev"));
             if (changeTargets != null && (!changeTargets.TryGetValue(depot, out var expected) ||
                 action != "deleted" && expected != rev))
-                throw new IOException("目标文件或版本与所选提交的范围不一致，已停止操作。");
+                throw new IOException(Tr("files.sync.mismatch"));
             if (action == "added" && Path.Exists(path))
             {
                 protectedFiles[path] = new(path, P4SyncOutcome.Protected, "exists");
@@ -554,7 +554,7 @@ public sealed partial class P4ChangelistSource
                 foreach (var file in missingPlan.Files)
                 {
                     if (explicitFiles.TryGetValue(file.Path, out var exact) && exact.Depot != file.Depot)
-                        throw new IOException("文件映射已变更，请刷新。");
+                        throw new IOException(Tr("files.mapping.changed"));
                     missing[file.Path] = file;
                 }
             }
@@ -565,14 +565,14 @@ public sealed partial class P4ChangelistSource
             var targets = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var batch in candidates.Chunk(4096))
             {
-                if (batch.Any(f => !IsDepotPath(f.Depot))) throw new IOException("无法确认缺失文件的仓库路径。");
+                if (batch.Any(f => !IsDepotPath(f.Depot))) throw new IOException(Tr("files.repair.noDepot"));
                 var targetSpecs = batch.Select(f => f.Depot + (!beforeChange ? suffix :
                     FormattableString.Invariant($"#{f.Revision}"))).ToArray();
                 await WorkspaceCommandAsync(ws, ["files", "-e"], targetSpecs, token, allowEmpty: true,
                     timeout: TimeSpan.FromMinutes(3), onRecord: row =>
                     {
                         if (!IsDepotPath(Value(row, "depotFile")) || !TryRevision(Value(row, "rev"), out var target))
-                            throw new IOException("无法确认缺失文件的目标版本，请重新预览。");
+                            throw new IOException(Tr("files.repair.noRev"));
                         targets[Value(row, "depotFile")] = target;
                     }).ConfigureAwait(false);
             }
@@ -614,7 +614,7 @@ public sealed partial class P4ChangelistSource
         CancellationToken token)
     {
         if (selection.Length == 0 || selection.Any(f => !f.IsFolder && !f.Missing))
-            throw new ArgumentException("请选择要检查的目录或缺失文件。");
+            throw new ArgumentException(Tr("files.repair.needSelection"));
         // -d only finds missing files. Never include -a or -e here: clean
         // could otherwise remove local additions or replace local edits.
         var rows = await WorkspaceCommandAsync(ws, ["clean", "-n", "-d"], LocalScope(ws, selection), token,
@@ -636,7 +636,7 @@ public sealed partial class P4ChangelistSource
             var path = WorkspacePath(ws, Value(row, "clientFile"));
             var depot = Value(row, "depotFile");
             if (Value(row, "action") != "refreshed" || !InScope(path) || !TryRevision(Value(row, "rev"), out var rev) || !IsDepotPath(depot))
-                throw new IOException("缺失文件范围已变化，请重新检查。");
+                throw new IOException(Tr("files.repair.scopeChanged"));
             files[path] = new(path, rev, "restore", 0, Depot: depot);
         }
         return new(ws, files.Keys.Select(p => WritableSpec(ws, p)).ToArray(), files.Values.OrderBy(f => f.Path, LocalPaths).ToArray(), []);
@@ -674,7 +674,7 @@ public sealed partial class P4ChangelistSource
             if (pathsByDepot.TryGetValue(depot, out var path))
                 return new(path, resolve >= 0 ? P4SyncOutcome.Resolve : P4SyncOutcome.Protected, "opened");
         }
-        throw new IOException(note.Length > 0 ? note : $"P4 返回了无法识别的同步操作：{action}");
+        throw new IOException(note.Length > 0 ? note : Tr("files.sync.unknownAction", action));
     }
 
     // A single file can emit both "is opened" and "must resolve"; never let
@@ -696,10 +696,10 @@ public sealed partial class P4ChangelistSource
             var local = Value(row, "path");
             if (!IsDepotPath(depot) || !Path.IsPathFullyQualified(local) ||
                 !wanted.Remove(byDepot ? depot : local, out var file) || depot != file.Depot || !LocalPaths.Equals(local, file.Path))
-                throw new IOException("预览后的文件映射已变化或不唯一，请重新预览。");
+                throw new IOException(Tr("files.sync.mappingChanged"));
         }
         if (wanted.Count != 0)
-            throw new IOException($"当前工作区 {ws.Name} 的文件映射已变化，请重新预览：{wanted.Values.First().Path}");
+            throw new IOException(Tr("files.sync.workspaceMapping", ws.Name, wanted.Values.First().Path));
     }
 
     private static async Task CheckSyncMappingsAsync(P4WorkspaceRecord ws, IReadOnlyList<P4SyncFile> files, CancellationToken token)
@@ -732,8 +732,8 @@ public sealed partial class P4ChangelistSource
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                var state = writing ? "未完成核对，可能已处理部分文件" : "执行前复验失败，未写入";
-                throw new IOException($"已完成 {completed} 批；第 {completed + 1} 批{state}，已停止后续批次。{error.GetBaseException().Message}");
+                var state = writing ? Tr("files.sync.partialWrite") : Tr("files.sync.precheckFailed");
+                throw new IOException(Tr("files.sync.batchStopped", completed, completed + 1, state, error.GetBaseException().Message));
             }
         }
     }
@@ -741,18 +741,18 @@ public sealed partial class P4ChangelistSource
     internal static async Task<IReadOnlyList<P4SyncEntry>> SyncLocalAsync(P4WorkspaceRecord ws, P4SyncPreview preview, CancellationToken token,
         Action<int, string>? progress = null, P4SyncJournal? journal = null)
     {
-        if (ws != preview.Workspace) throw new InvalidOperationException("工作区已切换，请重新预览。");
+        if (ws != preview.Workspace) throw new InvalidOperationException(Tr("files.sync.workspacePreview"));
         if (preview.Files.Count == 0) return preview.Protected;
         var results = preview.Protected.ToDictionary(f => f.Path, LocalPaths);
-        if (preview.Files.Any(f => !IsDepotPath(f.Depot))) throw new IOException("预览中缺少有效的仓库路径，请重新预览。");
+        if (preview.Files.Any(f => !IsDepotPath(f.Depot))) throw new IOException(Tr("files.sync.missingDepot"));
         var sync = new List<P4SyncFile>();
         var restore = new List<P4SyncFile>();
         var merges = new List<P4SyncFile>();
         foreach (var file in preview.Files)
         {
             token.ThrowIfCancellationRequested();
-            if (results.ContainsKey(file.Path)) throw new IOException("同步范围与受保护文件重叠，请重新预览。");
-            if (file.Revision <= 0) throw new ArgumentException("必须指定有效版本。");
+            if (results.ContainsKey(file.Path)) throw new IOException(Tr("files.sync.overlapProtected"));
+            if (file.Revision <= 0) throw new ArgumentException(Tr("files.sync.needRevision"));
             if ((file.Action is "added" or "restore") && Path.Exists(file.Path))
             {
                 results[file.Path] = new(file.Path, P4SyncOutcome.Protected, "exists");
@@ -768,7 +768,7 @@ public sealed partial class P4ChangelistSource
         var current = (await ScopeFilesAsync(ws, preview.Scope, true, token).ConfigureAwait(false))
             .ToDictionary(f => f.Path, LocalPaths);
         if (preview.Files.Any(f => current.GetValueOrDefault(f.Path) != f.Opened))
-            throw new IOException("预览后签出状态有变化，请重新拉新。");
+            throw new IOException(Tr("files.sync.checkoutAfterPreview"));
         var processed = 0;
         // p4 -x sends up to 128 specs per request by default. Never let it
         // start another write request without a fresh mapping check.
@@ -785,11 +785,11 @@ public sealed partial class P4ChangelistSource
                 var missing = await FileStatusAsync(ws, expected.Keys.ToArray(), token).ConfigureAwait(false);
                 if (missing.Length != batch.Length || missing.Any(f => !f.Missing || !expected.TryGetValue(f.Depot, out var file) ||
                     !LocalPaths.Equals(f.Path, file.Path) || f.Have != file.Revision))
-                    throw new IOException("缺失文件的本地状态已变化，请重新预览。");
+                    throw new IOException(Tr("files.repair.localChanged"));
             }
             await CheckSyncMappingsAsync(ws, batch, token).ConfigureAwait(false);
             if (batch.Any(f => f.Action == "added" && Path.Exists(f.Path)))
-                throw new IOException("本地出现同名文件，已停止本批更新，请重新预览。");
+                throw new IOException(Tr("files.sync.sameName"));
             var revisions = batch.Where(f => f.ExistedAtPreview.HasValue).ToArray();
             if (revisions.Length > 0)
                 await RecheckRevisionTargetsAsync(ws, revisions, token).ConfigureAwait(false);
@@ -822,16 +822,16 @@ public sealed partial class P4ChangelistSource
                 var actual = await FileStatusAsync(ws, pathsByDepot.Keys.ToArray(), token).ConfigureAwait(false);
                 if (actual.Length != batch.Length || actual.Any(f => !f.Open || !expected.TryGetValue(f.Path, out var prior) ||
                     prior.Depot != f.Depot || results.GetValueOrDefault(f.Path)?.Outcome != P4SyncOutcome.Protected && f.Have != prior.Revision))
-                    throw new IOException("部分签出文件未更新到目标版本，请刷新检查。");
+                    throw new IOException(Tr("files.sync.openedNotUpdated"));
             }
             foreach (var file in batch)
                 if (results.GetValueOrDefault(file.Path) is { Outcome: P4SyncOutcome.Updated } result &&
                     File.Exists(file.Path) == (result.Action == "deleted"))
-                    throw new IOException($"同步后本地状态与输出不符，请刷新：{file.Path}");
+                    throw new IOException(Tr("files.sync.stateMismatch", file.Path));
             if (journal != null)
             {
                 if (batch.Any(f => !results.ContainsKey(f.Path)))
-                    throw new IOException("P4 未确认本批全部文件的同步结果，请刷新核对。");
+                    throw new IOException(Tr("files.sync.unconfirmedBatch"));
                 journal.CompleteBatch(batch.Select(f => results[f.Path]));
             }
 
@@ -842,7 +842,7 @@ public sealed partial class P4ChangelistSource
                 if (ParseSyncRecord(ws, row, pathsByDepot) is not { } entry) return;
                 if (!expected.TryGetValue(entry.Path, out var file) || entry.Outcome == P4SyncOutcome.Updated &&
                     (Value(row, "depotFile") != file.Depot || !TryRevision(Value(row, "rev"), out var rev) || rev != file.Revision))
-                    throw new IOException("同步结果包含本批预览之外的文件或版本，请刷新检查。");
+                    throw new IOException(Tr("files.sync.extraResults"));
                 journal?.Observe(entry);
                 if (!results.ContainsKey(entry.Path)) progress?.Invoke(++processed, entry.Path);
                 RecordSyncOutcome(results, entry);
@@ -855,7 +855,7 @@ public sealed partial class P4ChangelistSource
     {
         ArgumentOutOfRangeException.ThrowIfNegative(change);
         if (selection.Count == 0 || selection.Any(f => add ? !f.CanAdd : !f.CanEdit || f.Have != f.Head && !allowOlder))
-            throw new InvalidOperationException(add ? "请选择本地未入库文件。" : "请先拉新，确认文件可签出且未被独占。");
+            throw new InvalidOperationException(add ? Tr("files.add.needLocal") : Tr("files.checkout.needReady"));
         var paths = selection.Select(f => WritableSpec(ws, f.Path)).ToArray();
         var fresh = (await FileStatusAsync(ws, paths, token).ConfigureAwait(false)).ToDictionary(f => f.Path, LocalPaths);
         foreach (var file in selection)
@@ -864,14 +864,14 @@ public sealed partial class P4ChangelistSource
                 ? (add ? !now.CanAdd : !now.CanEdit || now.Depot != file.Depot || now.Have != file.Have ||
                     now.Head != file.Head || now.FileType != file.FileType ||
                     now.Others != file.Others || now.SubmitLock != file.SubmitLock) : !add))
-                throw new IOException($"文件状态已变化，请刷新：{file.Path}");
+                throw new IOException(Tr("files.open.stateChanged", file.Path));
         }
         var cl = ChangeSpec(change);
         var rows = await WorkspaceCommandAsync(ws, add ? ["add", "-f", "-c", cl] : ["edit", "-c", cl],
             add ? selection.Select(f => LocalSpec(ws, f.Path, literal: true)).ToArray() : paths, token).ConfigureAwait(false);
         if (rows.Count(r => Value(r, "action") == (add ? "add" : "edit")) != paths.Length)
             throw new IOException(rows.Select(r => Value(r, "data").Trim()).FirstOrDefault(s => s.Length > 0)
-                ?? "部分文件未能打开，请检查刷新后的状态。");
+                ?? Tr("files.open.partial"));
     }
 
     internal static async Task<int> RevertLocalFilesAsync(P4WorkspaceRecord ws, IReadOnlyList<P4LocalFile> selection,
@@ -879,9 +879,9 @@ public sealed partial class P4ChangelistSource
         HashSet<string>? revertedEdits = null)
     {
         if (selection.Count == 0 || selection.Any(f => !f.CanRevert))
-            throw new ArgumentException("仅能还原选中的已打开文件。");
+            throw new ArgumentException(Tr("files.revert.openedOnly"));
         if ((reopen || getLatest) && (unchangedOnly || selection.Any(f => f.Action != "edit")))
-            throw new ArgumentException("拉新和重新签出仅适用于普通编辑。");
+            throw new ArgumentException(Tr("files.revert.editOnly"));
         CheckRevertReopenRisk(selection, reopen);
         ValidateMovePairs(selection);
         // Direct revert -a uses the fresh fstat selection without an intervening dialog.
@@ -899,7 +899,7 @@ public sealed partial class P4ChangelistSource
                 .Select(f => f.Depot).ToArray();
             if (paths.Length == 0) continue;
             var cl = ChangeSpec(group.Key);
-            var stage = "还原";
+            var stage = Tr("files.revert.stage");
             var exclusiveReleased = 0;
             try
             {
@@ -911,33 +911,32 @@ public sealed partial class P4ChangelistSource
                 count += done.Count;
                 exclusiveReleased = group.Count(f => f.Exclusive && done.Contains(f.Depot));
                 if (!unchangedOnly && group.Any(f => !done.Contains(f.Depot)))
-                    throw new IOException("有文件未还原，请刷新核对签出状态。");
+                    throw new IOException(Tr("files.revert.incomplete"));
                 if (!getLatest && !reopen) continue;
 
                 var expected = group.ToDictionary(f => f.Depot, StringComparer.Ordinal);
-                stage = getLatest ? "拉新" : "重新签出";
+                stage = getLatest ? Tr("common.sync") : Tr("files.revert.reopenStage");
                 var files = await ReadRevertedAsync().ConfigureAwait(false);
                 if (getLatest)
                 {
                     var plan = await PreviewLocalSyncAsync(ws, files, null, token).ConfigureAwait(false);
                     if (plan.Protected.Count > 0 || plan.Files.Any(f => f.Action == "deleted"))
-                        throw new IOException("存在本地修改或服务器删除，请手动拉新。");
+                        throw new IOException(Tr("files.revert.needManualSync"));
                     var result = await SyncLocalAsync(ws, plan, token).ConfigureAwait(false);
                     if (result.Any(f => f.Outcome != P4SyncOutcome.Updated))
-                        throw new IOException("有文件受保护或待解决，请核对本地稿。");
+                        throw new IOException(Tr("files.revert.protected"));
                     files = await ReadRevertedAsync().ConfigureAwait(false);
                     if (files.Any(f => f.Deleted || f.Have != f.Head))
-                        throw new IOException("部分文件未拉到最新版，请刷新。");
+                        throw new IOException(Tr("files.revert.notHead"));
                     synced += files.Length;
                 }
                 if (reopen)
                 {
-                    stage = "重新签出";
+                    stage = Tr("files.revert.reopenStage");
                     if (files.Any(f => !reopen.Allows(f)))
-                        throw new IOException("有文件现在需要独占签出，但没有确认过释放独占锁的风险，请手动核对签出状态。");
+                        throw new IOException(Tr("files.revert.exclusiveNow"));
                     if (files.FirstOrDefault(f => f.Exclusive && f.Locked) is { } taken)
-                        throw new IOException($"未能重新取得独占锁：{taken.Depot} 已被其他工作区签出" +
-                            (taken.Others.Length == 0 ? "。" : $"（{taken.Others}）。"));
+                        throw new IOException(taken.Others.Length == 0 ? Tr("files.revert.lockFailedPlain", taken.Depot) : Tr("files.revert.lockFailedOthers", taken.Depot, taken.Others));
                     await OpenLocalFilesAsync(ws, files, group.Key, false, token, allowOlder: !getLatest).ConfigureAwait(false);
                     reopened += files.Length;
                 }
@@ -947,20 +946,22 @@ public sealed partial class P4ChangelistSource
                     var current = await FileStatusAsync(ws, paths, token).ConfigureAwait(false);
                     if (current.Length != expected.Count || current.Any(f => f.Open ||
                         !expected.TryGetValue(f.Depot, out var before) || !LocalPaths.Equals(f.Path, before.Path)))
-                        throw new IOException("文件状态或映射有变化，请刷新。");
+                        throw new IOException(Tr("files.revert.mappingChanged"));
                     return current;
                 }
             }
             catch (Exception error) when ((getLatest || reopen) &&
                 error is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or OperationCanceledException)
             {
-                var completed = $"已确认还原 {count} 个" + (getLatest ? $"、拉新 {synced} 个" : "") +
-                    (reopen ? $"、重新签出 {reopened} 个" : "");
-                var reason = error is OperationCanceledException ? "操作已取消" : error.GetBaseException().Message;
+                var completed = getLatest && reopen ? Tr("files.revert.confirmedSyncedReopened", count, synced, reopened) :
+                    getLatest ? Tr("files.revert.confirmedSynced", count, synced) :
+                    reopen ? Tr("files.revert.confirmedReopened", count, reopened) :
+                    Tr("files.revert.confirmedPlain", count);
+                var reason = error is OperationCanceledException ? Tr("files.canceledShort") : error.GetBaseException().Message;
                 var lockState = exclusiveReleased > 0 && reopen.Requested ?
-                    $"本批已释放 {exclusiveReleased} 个原独占锁，未能确认已全部重新取得。" : "";
+                    Tr("files.revert.locksReleased", exclusiveReleased) : "";
                 // The desktop displays GetBaseException().Message, so keep the phase in that message.
-                throw new IOException($"{completed}。{cl} 的「{stage}」阶段未完成：{reason.TrimEnd('。')}。{lockState}部分文件可能已处理，请刷新核对。");
+                throw new IOException(Tr("files.revert.stageFailed", completed, cl, stage, reason.TrimEnd('。', '.'), lockState));
             }
         }
         return count;
@@ -969,6 +970,6 @@ public sealed partial class P4ChangelistSource
     internal static void CheckRevertReopenRisk(IReadOnlyList<P4LocalFile> selection, P4RevertReopen reopen)
     {
         if (selection.Any(f => !reopen.Allows(f)))
-            throw new InvalidOperationException("未执行还原。独占文件（+l）还原会释放独占锁，重新签出时可能被别人抢走。请在确认窗勾选接受此风险。");
+            throw new InvalidOperationException(Tr("files.revert.needAck"));
     }
 }

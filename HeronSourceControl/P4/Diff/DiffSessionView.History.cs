@@ -39,7 +39,7 @@ public sealed partial class DiffSessionView
         if (older.DepotPath != newer.DepotPath || older.ShelvedChange != 0 || newer.ShelvedChange != 0 ||
             older.Revision < 1 || newer.Revision < 1 || older.Revision == newer.Revision)
         {
-            HistoryStatus.Text = "请选择同一文件的两个不同提交版本。";
+            HistoryStatus.Text = Tr("diff.pickTwoRevisions");
             return;
         }
         if (older.Revision > newer.Revision) (older, newer) = (newer, older);
@@ -60,7 +60,7 @@ public sealed partial class DiffSessionView
         if (disposed || (historyPath != path && start != HistoryStart.PreviousName)) return;
         if (version != null && (HistoryRows.SelectedItem as P4HistoryRevision)?.Version != version)
         {
-            HistoryStatus.Text = $"未查到指定版本 {version.Spec}。";
+            HistoryStatus.Text = Tr("diff.revisionNotFound", version.Spec);
             return;
         }
         if (start == HistoryStart.List) return;
@@ -72,7 +72,7 @@ public sealed partial class DiffSessionView
             {
                 HistoryStart.Head => new("Head", Head: true, Depot: path),
                 HistoryStart.Have => new("Have", Have: true, Depot: path),
-                HistoryStart.Local => new("本地", Local: path),
+                HistoryStart.Local => new(Tr("common.local"), Local: path),
                 _ => null
             };
             await ShowHistoryComparisonAsync(RowChoice(exact, path), target, start == HistoryStart.Previous);
@@ -88,7 +88,7 @@ public sealed partial class DiffSessionView
     {
         if (UndoRevision == null || disposed || historyRequest != null || !HistoryAddressCurrent ||
             SelectedRevisions() is not [{ IsAbsent: false, IsPurged: false } row]) return;
-        using var request = BeginHistoryRequest("正在检查撤销范围…");
+        using var request = BeginHistoryRequest(Tr("diff.checkingUndo"));
         try
         {
             var message = await UndoRevision(row.Version, sender == RestoreSelected);
@@ -150,13 +150,13 @@ public sealed partial class DiffSessionView
                 original?.IsText ?? textRevisions);
             HistoryDepotInput.Text = original?.DepotPath;
             if (original == null)
-                HistoryStatus.Text = "要查 P4 历史，请粘贴完整 Depot 路径；使用 P4 默认工作区。";
+                HistoryStatus.Text = Tr("diff.historyNeedDepot");
         }
         else
         {
             HistoryPanel.IsVisible = true;
             SetHistoryContent(false);
-            HistoryStatus.Text = "未修改的文件也能查。粘贴 Depot 路径后按 Enter。";
+            HistoryStatus.Text = Tr("diff.historyUnchangedOk");
             Loaded += (_, _) => { if (HistoryPanel.IsVisible && historyPath == null) HistoryDepotInput.Focus(); };
         }
         UpdateHistoryControls();
@@ -179,7 +179,7 @@ public sealed partial class DiffSessionView
             e.Handled = true;
             HistoryDepotInput.Text = historyPath;
             UpdateHistoryControls();
-            HistoryStatus.Text = $"正在查看 {P4ChangelistSource.DisplayPath(historyPath)}";
+            HistoryStatus.Text = Tr("diff.viewingPath", P4ChangelistSource.DisplayPath(historyPath));
             P4ListMenu.FocusSelection(HistoryRows);
             return;
         }
@@ -216,7 +216,7 @@ public sealed partial class DiffSessionView
         {
             if (!TryHistoryNumber(path[hash..], out var revision))
             {
-                HistoryStatus.Text = "版本号须为正整数，例如 #12。";
+                HistoryStatus.Text = Tr("diff.revisionMustBePositive");
                 return;
             }
             path = hash == 0 ? historyPath : path[..hash];
@@ -224,18 +224,18 @@ public sealed partial class DiffSessionView
         }
         if (path == null || !P4ChangelistSource.IsHistoryPath(path))
         {
-            HistoryStatus.Text = "请输入单个文件的完整 Depot 路径，可在末尾附带 #版本号。";
+            HistoryStatus.Text = Tr("diff.needSingleDepotPath");
             return;
         }
         if (more && historyCursor == null) return;
 
-        using var request = BeginHistoryRequest("正在读取提交历史（不下载内容）…");
+        using var request = BeginHistoryRequest(Tr("diff.readingHistory"));
         try
         {
             if (historyWorkspace == null)
             {
                 var workspace = await historySource.ReadDefaultWorkspaceAsync(request.Token)
-                    ?? throw new IOException("未找到 P4 默认工作区，请在 Pending 选好工作区后打开「文件历史」。");
+                    ?? throw new IOException(Tr("diff.noDefaultWorkspace"));
                 historyWorkspace = workspace.Root;
                 historyConnection = workspace.Connection;
             }
@@ -244,10 +244,10 @@ public sealed partial class DiffSessionView
             {
                 var from = await historySource.ReadPreviousNameAsync(historyWorkspace, historyConnection, path, request.Token);
                 if (disposed || request.IsCancellationRequested) return;
-                if (from == null) note = "没有查到改名记录。";
+                if (from == null) note = Tr("diff.noRenameRecord");
                 else
                 {
-                    note = $"{Path.GetFileName(path)} 改名前为 {from.Spec}。";
+                    note = Tr("diff.renamedFrom", Path.GetFileName(path), from.Spec);
                     HistoryDepotInput.Text = path = from.DepotPath;
                     through = from.Revision;
                 }
@@ -258,9 +258,9 @@ public sealed partial class DiffSessionView
                 var liveRow = historyRows.FirstOrDefault(r => r.Version == live) ??
                     await historySource.ReadHistoryRevisionAsync(historyWorkspace, historyConnection, live, request.Token);
                 if (disposed || request.IsCancellationRequested) return;
-                focus = liveRow.MovedInto ?? throw new IOException("没有查到唯一的改名后路径。");
+                focus = liveRow.MovedInto ?? throw new IOException(Tr("diff.renameTargetAmbiguous"));
                 path = focus.DepotPath;
-                note = $"已定位改名后的 {P4ChangelistSource.DisplayPath(focus.Spec)}。";
+                note = Tr("diff.locatedAfterRename", P4ChangelistSource.DisplayPath(focus.Spec));
             }
             var have = ReadHistoryHaveAsync(path, request.Token);
             var count = P4ChangelistSource.HistoryPageSize;
@@ -272,7 +272,7 @@ public sealed partial class DiffSessionView
             var page = await read;
             if (disposed || request.IsCancellationRequested) return;
             if (through.HasValue && page.Revisions.FirstOrDefault()?.Version.Revision != through)
-                throw new IOException($"未查到改名前的版本 {path}#{through}。");
+                throw new IOException(Tr("diff.preRenameRevisionMissing", path, through));
             var samePath = StringComparer.Ordinal.Equals(historyPath, path);
             var previous = samePath ? SelectedRevisions().Select(row => row.Version).ToArray() : [];
             if (focus?.DepotPath == path && !previousName)
@@ -290,13 +290,13 @@ public sealed partial class DiffSessionView
             if (disposed || request.IsCancellationRequested) return;
             if (!previousName && focus?.DepotPath == path &&
                 previous.FirstOrDefault(p => !page.Revisions.Concat(pinned).Any(r => r.Version == p)) is { } missing)
-                throw new IOException($"未查到指定版本 {missing.Spec}。");
+                throw new IOException(Tr("diff.revisionNotFound", missing.Spec));
             if (renamedFrom != null)
             {
                 var target = page.Revisions.Concat(pinned).Single(r => r.Version == focus);
                 if (target.Action != "move/add" || target.MovedFrom != renamedFrom.RenameSource ||
                     renamedFrom.Action == "move/delete" && target.Change != renamedFrom.Change)
-                    throw new IOException("改名前后的两条记录不匹配，已保留原路径。");
+                    throw new IOException(Tr("diff.renameMismatch"));
             }
             if (!samePath) pinnedHistorySide = null;
             var leftChoice = samePath ? HistoryLeft.SelectedItem as HistoryChoice : null;
@@ -336,7 +336,7 @@ public sealed partial class DiffSessionView
         catch (Exception error)
         {
             if (!disposed) HistoryStatus.Text = refreshResult == null ? error.GetBaseException().Message :
-                $"{refreshResult} 刷新历史失败：{error.GetBaseException().Message}";
+                Tr("diff.refreshHistoryFailed", refreshResult, error.GetBaseException().Message);
         }
         finally { FinishHistoryRequest(); }
     }
@@ -345,12 +345,12 @@ public sealed partial class DiffSessionView
     {
         var available = new List<HistoryChoice>
         {
-            new(historyHead is int head ? $"Head · 最新 #{head}" : "Head · 服务器最新版", Head: true, Depot: path),
-            new(historyHave is int have ? $"Have · 已同步 #{have}" : "Have · 未查到已同步版", Have: true, Depot: path),
-            new("Local · 此工作区磁盘文件", Local: path),
+            new(historyHead is int head ? Tr("diff.headLatest", head) : Tr("diff.headServer"), Head: true, Depot: path),
+            new(historyHave is int have ? Tr("diff.haveSynced", have) : Tr("diff.haveMissing"), Have: true, Depot: path),
+            new(Tr("diff.localDisk"), Local: path),
         };
         available.AddRange(historyRows.Select(row => RowChoice(row, path)));
-        if (historyRows is [{ Version.Revision: 1 }]) available.Add(new("无此版本", Empty: true));
+        if (historyRows is [{ Version.Revision: 1 }]) available.Add(new(Tr("diff.noSuchRevision"), Empty: true));
         if (historyOriginal?.Asset is { } original && original.DepotPath == path)
         {
             available.Add(OriginalChoice(original, leftSide: true));
@@ -392,17 +392,17 @@ public sealed partial class DiffSessionView
 
     private static HistoryChoice OriginalChoice(P4ChangelistAsset asset, bool leftSide)
     {
-        var name = leftSide ? "原始左侧" : "原始右侧";
+        var name = leftSide ? Tr("diff.originalLeft") : Tr("diff.originalRight");
         if ((leftSide ? asset.Left : asset.Right) is { } revision)
             return new($"{name} · {revision.Spec}", ExactVersion: revision, KnownText: asset.IsText);
         if (!leftSide && asset.UsesLocalRight)
             return new($"{name} · Local", Local: asset.DepotPath, KnownText: asset.IsText);
-        return new($"{name} · 无此版本", Empty: true);
+        return new(Tr("diff.namedNoRevision", name), Empty: true);
     }
 
     private static HistoryChoice RowChoice(P4HistoryRevision revision, string path) =>
         new($"{revision.Caption} · {revision.ActionLabel} · {revision.Version.DepotPath[(revision.Version.DepotPath.LastIndexOf('/') + 1)..]}"
-            + (revision.Version.DepotPath == path ? "" : "（其他路径）"), revision);
+            + (revision.Version.DepotPath == path ? "" : Tr("diff.otherPath")), revision);
 
     bool summaryHadImage, summaryHadContent;
 
@@ -440,7 +440,7 @@ public sealed partial class DiffSessionView
         if (disposed || !HistorySummary.IsVisible || historySource == null || historyWorkspace == null) return;
         if (historyRequest != null)
         {
-            HistorySummary.Reset("正在读取版本，请稍候…");
+            HistorySummary.Reset(Tr("diff.readingRevision"));
             return;
         }
         var rows = SelectedRevisions();
@@ -448,7 +448,7 @@ public sealed partial class DiffSessionView
             HistorySummary.ShowVersions(historySource, historyWorkspace, historyConnection, later, earlier);
         else if (rows is [var one])
             HistorySummary.ShowVersions(historySource, historyWorkspace, historyConnection, one);
-        else HistorySummary.Reset("选择一版与上一版比较，或选择两版直接比较。");
+        else HistorySummary.Reset(Tr("diff.pickRevisionHint"));
     }
 
     private void OnHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -487,7 +487,7 @@ public sealed partial class DiffSessionView
     private async void OnCompareToLocal(object? sender, RoutedEventArgs e)
     {
         if (HistoryRows.SelectedItem is P4HistoryRevision row && historyPath is { } path)
-            await ShowHistoryComparisonAsync(RowChoice(row, path), new("本地", Local: path));
+            await ShowHistoryComparisonAsync(RowChoice(row, path), new(Tr("common.local"), Local: path));
     }
 
     private async void OnCompareToPrevious(object? sender, RoutedEventArgs e)
@@ -512,7 +512,7 @@ public sealed partial class DiffSessionView
         if (historySource == null || historyWorkspace == null || historyRequest != null || busy || disposed ||
             !HistoryAddressCurrent || historyPath is not { } path) return;
         FollowHistory.IsChecked = false;
-        using var request = BeginHistoryRequest("正在读取所选版本…");
+        using var request = BeginHistoryRequest(Tr("diff.readingSelected"));
         var token = request.Token;
         P4StagedAssetPair? files = null;
         try
@@ -528,7 +528,7 @@ public sealed partial class DiffSessionView
                     (selectedRow.Version.Revision > 1 && selectedRow.Action is not ("add" or "branch" or "move/add")
                         ? selectedRow.Version with { Revision = selectedRow.Version.Revision - 1 } : null);
                 leftRow = previous == null ? null : await ReadExactHistoryAsync(previous, token);
-                leftInput = leftRow == null ? new("无此版本") : ToVersionInput(RowChoice(leftRow, leftRow.Version.DepotPath), leftRow);
+                leftInput = leftRow == null ? new(Tr("diff.noSuchRevision")) : ToVersionInput(RowChoice(leftRow, leftRow.Version.DepotPath), leftRow);
             }
             else if (compareNext && leftRow is { } current)
             {
@@ -552,18 +552,18 @@ public sealed partial class DiffSessionView
             {
                 if (rightInput == null) return;
                 var first = comparePrevious
-                    ? leftRow == null ? new HistoryChoice("无此版本", Empty: true) : RowChoice(leftRow, path)
+                    ? leftRow == null ? new HistoryChoice(Tr("diff.noSuchRevision"), Empty: true) : RowChoice(leftRow, path)
                     : leftChoice;
                 PopulateHistoryChoices(path, first, comparePrevious ? leftChoice : rightChoice);
             }
             var leftIsText = HistoryInputIsText(leftInput, leftRow, comparePrevious ? null : leftChoice.KnownText);
             var rightIsText = rightInput == null ? null : HistoryInputIsText(rightInput, rightRow, rightChoice?.KnownText);
             if (leftIsText != null && rightIsText != null && leftIsText != rightIsText)
-                throw new IOException("这两个版本一个是文本、一个是 Unreal 资产，不能直接比较。");
+                throw new IOException(Tr("diff.mixedTextAsset"));
             var isText = leftIsText ?? rightIsText ?? false;
             var isSingle = rightInput == null;
             if (isSingle && leftInput.IsAbsent)
-                throw new IOException($"{leftInput.Label} 已删除，没有可查看的文件内容。");
+                throw new IOException(Tr("diff.revisionDeleted", leftInput.Label));
 
             var focus = CaptureFocus();
             if (historyFiles == null && historyOriginal is { } original)
@@ -591,8 +591,8 @@ public sealed partial class DiffSessionView
             SelectComparedVersions();
             RestoreFocus(focus);
             var displayLoaded = isText ? TextDocument != null : result != null;
-            HistoryStatus.Text = !displayLoaded ? "版本已取回，但内容解析失败；详情见下方。"
-                : isSingle ? $"正在查看：{leftInput.Label}" : $"当前比较：{leftInput.Label} → {rightInput?.Label}";
+            HistoryStatus.Text = !displayLoaded ? Tr("diff.revisionParseFailed")
+                : isSingle ? Tr("diff.viewingLabel", leftInput.Label) : Tr("diff.comparingLabels", leftInput.Label, rightInput?.Label);
             if (CompactHistory || displayLoaded && isSingle) HistoryPanel.IsVisible = false;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -628,7 +628,7 @@ public sealed partial class DiffSessionView
         var listOnly = HistoryPanel.IsVisible && (CompactHistory || !HeaderBorder.IsVisible && !HistoryImages.IsVisible);
         ComparisonToolbar.IsVisible = ComparisonContent.IsVisible = ComparisonFooter.IsVisible =
             HeaderBorder.IsVisible && !listOnly;
-        HistoryToggle.Content = listOnly && HeaderBorder.IsVisible ? "返回对比" : "版本 / 历史";
+        HistoryToggle.Content = listOnly && HeaderBorder.IsVisible ? Tr("diff.backToDiff") : Tr("diff.revisionHistory");
         ImagePair.IsVisible = !listOnly;
         RootGrid.RowDefinitions[1].Height = listOnly ? GridLength.Star : GridLength.Auto;
         RootGrid.RowDefinitions[3].Height = listOnly ? GridLength.Auto : GridLength.Star;
@@ -664,11 +664,11 @@ public sealed partial class DiffSessionView
             if (first != null && singleRevision is { ShelvedChange: 0, Revision: > 0 })
             {
                 displayedImage = singleRevision;
-                GetDisplayedImage.Content = $"获取 #{singleRevision.Revision} 到本地…";
+                GetDisplayedImage.Content = Tr("common.getRevisionNumber", singleRevision.Revision);
             }
             SetHistoryContent(false);
             SetImageHistory(!initial && after != null && !CompactHistory);
-            HistoryStatus.Text = after == null ? "正在查看所选图片。" : "正在对比两个版本。";
+            HistoryStatus.Text = after == null ? Tr("diff.viewingImage") : Tr("diff.comparingTwo");
         }
         finally
         {
@@ -689,7 +689,7 @@ public sealed partial class DiffSessionView
         HistoryPanel.IsVisible = show;
         ImageStatus.IsVisible = !show && displayedImage != null;
         GetDisplayedImage.IsVisible = !show && displayedImage != null && GetRevision != null;
-        ToggleImageHistory.Content = show ? "放大预览" : "展开历史";
+        ToggleImageHistory.Content = show ? Tr("diff.enlargePreview") : Tr("diff.expandHistory");
     }
 
     private void ClearHistoryImages()
@@ -707,15 +707,15 @@ public sealed partial class DiffSessionView
         if (choice.Row != null) return choice.Row;
         if (choice.Local != null || choice.Empty || choice.ExactVersion != null) return null;
         if (choice.Depot is not { } path || historySource == null || historyWorkspace == null)
-            throw new InvalidOperationException("请先选择版本。");
+            throw new InvalidOperationException(Tr("diff.selectRevisionFirst"));
         if (choice.Head)
         {
             return await historySource.ReadHeadRevisionAsync(historyWorkspace, historyConnection, path, token);
 
         }
-        if (!choice.Have) throw new InvalidOperationException("无法解析该版本。");
+        if (!choice.Have) throw new InvalidOperationException(Tr("diff.cannotResolveRevision"));
         var revision = await historySource.ReadHaveRevisionAsync(historyWorkspace, historyConnection, path, token)
-            ?? throw new IOException("此工作区没有该文件的 Have 版本；未执行同步。");
+            ?? throw new IOException(Tr("diff.noHaveRevision"));
         return await ReadExactHistoryAsync(new(path, revision), token);
     }
 
@@ -726,10 +726,10 @@ public sealed partial class DiffSessionView
     {
         if (choice.Local is { } local) return new(local + DiffInteraction.LocalSuffix, LocalDepotPath: local);
         if (choice.ExactVersion is { } version) return new(version.Spec, Revision: version);
-        if (choice.Empty) return new("无此版本");
-        if (row == null) throw new InvalidOperationException("无法解析该版本。");
-        if (row.IsPurged) throw new IOException($"{row.Version.Spec} 的内容已清理或归档，不视为删除。");
-        return row.IsAbsent ? new($"{row.Version.Spec}（已删除）") : new(row.Version.Spec, Revision: row.Version);
+        if (choice.Empty) return new(Tr("diff.noSuchRevision"));
+        if (row == null) throw new InvalidOperationException(Tr("diff.cannotResolveRevision"));
+        if (row.IsPurged) throw new IOException(Tr("diff.revisionPurged", row.Version.Spec));
+        return row.IsAbsent ? new(Tr("diff.deletedSpec", row.Version.Spec)) : new(row.Version.Spec, Revision: row.Version);
     }
 
     private bool? HistoryInputIsText(P4VersionInput input, P4HistoryRevision? row, bool? knownType)
@@ -740,7 +740,7 @@ public sealed partial class DiffSessionView
         if (historyOriginal?.Asset is { } original && input.LocalDepotPath == original.DepotPath)
             return original.IsText;
         var latest = historyRows.FirstOrDefault(item => item.Version.DepotPath == input.LocalDepotPath)
-            ?? throw new IOException("请先查询此本地文件对应的 Depot 历史。");
+            ?? throw new IOException(Tr("diff.queryDepotHistoryFirst"));
         return P4ChangelistSource.HistoryIsText(latest);
     }
 
@@ -766,7 +766,7 @@ public sealed partial class DiffSessionView
     {
         if (historyOriginal is not { } original || !CanRestoreHistory || historyRequest != null || busy || disposed) return;
         FollowHistory.IsChecked = false;
-        using var request = BeginHistoryRequest("正在恢复原始比较…");
+        using var request = BeginHistoryRequest(Tr("diff.restoringOriginal"));
         try
         {
             ClearHistoryImages();
@@ -802,7 +802,7 @@ public sealed partial class DiffSessionView
             }
             historyHidOriginal = false;
             RestoreFocus(original.Focus);
-            HistoryStatus.Text = "已回到原始比较。";
+            HistoryStatus.Text = Tr("diff.restoredOriginal");
             HistoryPanel.IsVisible = false;
         }
         finally { FinishHistoryRequest(); }
@@ -857,19 +857,19 @@ public sealed partial class DiffSessionView
         CompareHistoryEnds.IsEnabled = false;
         if (CompareHistoryEnds.IsVisible && SelectedRevisions() is [var oldest, _, .., var newest])
         {
-            CompareHistoryEnds.Content = $"仅对比首尾 #{oldest.Version.Revision} → #{newest.Version.Revision}";
+            CompareHistoryEnds.Content = Tr("diff.diffEnds", oldest.Version.Revision, newest.Version.Revision);
             CompareHistoryEnds.IsEnabled = ready && !oldest.IsPurged && !newest.IsPurged;
         }
         CompareToPrevious.Content = selection?.Count == 2 && SelectedRevisions() is [var first, var last]
-            ? $"对比 #{first.Version.Revision} → #{last.Version.Revision}" : "与前一版对比";
+            ? Tr("common.diffRange", first.Version.Revision, last.Version.Revision) : Tr("common.diffWithPrevious");
         CompareToPrevious.IsEnabled = ready && selection?.Count is 1 or 2 &&
             selection.OfType<P4HistoryRevision>().All(r => !r.IsPurged);
         InspectHistory.IsEnabled = ready && row is { IsAbsent: false, IsPurged: false };
         // The manual comparison pair can differ from the highlighted revision.
-        GetSelectedRevision.Content = row == null ? "获取此版本到本地…" : $"获取 #{row.Version.Revision} 到本地…";
-        ShowChange.Content = row == null ? "查看整单" : $"查看 CL {row.Change}";
-        UndoSelected.Content = row == null ? "撤销这一版…" : $"撤销 #{row.Version.Revision}…";
-        RestoreSelected.Content = row == null ? "用此版生成更正…" : $"用 #{row.Version.Revision} 生成更正…";
+        GetSelectedRevision.Content = row == null ? Tr("common.getThisRevision") : Tr("common.getRevisionNumber", row.Version.Revision);
+        ShowChange.Content = row == null ? Tr("common.viewChangelist") : Tr("common.viewChange", row.Change);
+        UndoSelected.Content = row == null ? Tr("diff.undoThisRevision") : Tr("diff.undoRevision", row.Version.Revision);
+        RestoreSelected.Content = row == null ? Tr("diff.fixWithThis") : Tr("diff.fixWithRevision", row.Version.Revision);
         GetSelectedRevision.IsVisible = GetRevision != null;
         GetSelectedRevision.IsEnabled = InspectHistory.IsEnabled;
         GetLatestHistory.IsVisible = GetLatest != null;
@@ -882,7 +882,7 @@ public sealed partial class DiffSessionView
         RestoreSelected.IsEnabled = InspectHistory.IsEnabled && row is { IsHead: false } && historyHead > row.Version.Revision;
         ShowTimeline.IsEnabled = ready && row is { IsPurged: false } && P4ChangelistSource.CanDiffSubmitted(row);
         ShowTimeline.Content = row != null && P4ChangelistSource.HasPictureHistory(row.Version.DepotPath)
-            ? "图片时间轴" : "时间轴 / 作者";
+            ? Tr("common.imageTimeline") : Tr("diff.timelineAuthors");
         MoreHistory.IsVisible = historyCursor != null;
         MoreHistory.IsEnabled = ready;
         RestoreHistory.IsVisible = historyOriginal != null && CanRestoreHistory;

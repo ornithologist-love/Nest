@@ -18,17 +18,17 @@ public sealed partial class LocalFilesView
     void MarkDelete(P4LocalFile[] selected)
     {
         var change = TargetNumber;
-        _ = RunAsync("正在核对删除范围…", async (ws, token) =>
+        _ = RunAsync(Tr("files.delete.checking"), async (ws, token) =>
         {
-            const string detail = "勾选的文件会立即从本地移除。提交前可用「还原」找回，提交后才会从仓库最新版移除。";
-            var warning = selected.Any(f => IsUnrealPackage(f.Path)) ? " 删除 UE 资源前，请在编辑器里检查引用。" : "";
-            var review = await ChooseAsync(Owner, "标记删除", $"标记删除到 {Label(change)} · {selected.Length} 个文件",
+            var detail = Tr("files.delete.detail");
+            var warning = selected.Any(f => IsUnrealPackage(f.Path)) ? Tr("files.delete.ueWarning") : "";
+            var review = await ChooseAsync(Owner, Tr("files.delete.title"), Tr("files.delete.summary", Label(change), selected.Length),
                 detail + warning, selected, f => $"{Relative(ws, f.Path)}  #{f.Have}  {f.Others}", token);
             if (review == null) return null;
             EnsureSaved(review.Files.Select(f => f.Path));
-            SetMessage("正在核对未签出的本地修改…");
+            SetMessage(Tr("files.delete.checkingLocal"));
             await MarkDeleteAsync(ws, review.Files, change, token);
-            return $"已标记删除 {review.Files.Length} 个文件 · {Label(change)}。提交前可用 Ctrl+R 还原。";
+            return Tr("files.delete.done", review.Files.Length, Label(change));
         });
     }
 
@@ -36,18 +36,18 @@ public sealed partial class LocalFilesView
     {
         string? movedTo = null;
         var target = TargetNumber;
-        return RunAsync("正在检查改名或移动…", async (ws, token) =>
+        return RunAsync(Tr("files.rename.checking"), async (ws, token) =>
         {
             var file = local ?? (await PendingSelectionAsync(ws, [pending!], token)).Single();
-            if (!file.CanRename) throw new IOException("请先拉新并处理本地修改、独占或待解决项。");
+            if (!file.CanRename) throw new IOException(Tr("files.rename.needLatest"));
             var change = file.Open ? file.Change : target;
             var destination = await ChooseDestinationAsync(Owner, ws, file, change, token);
             if (destination == null) return null;
             EnsureSaved([file.Path, destination]);
-            SetMessage("正在核对原文件和目标路径…");
+            SetMessage(Tr("files.rename.checkingPaths"));
             await RenameLocalAsync(ws, file, destination, change, token);
             movedTo = destination;
-            return $"已移到 {Relative(ws, destination)} · {Label(change)}。原名和新名会一起提交。";
+            return Tr("files.rename.done", Relative(ws, destination), Label(change));
         }, () => movedTo);
     }
 
@@ -56,23 +56,23 @@ public sealed partial class LocalFilesView
     {
         var name = new TextBox { Name = "MoveName", Text = Path.GetFileName(file.Path) };
         var directory = new TextBox { Name = "MoveDirectory", Text = Relative(ws, Path.GetDirectoryName(file.Path)!) };
-        var browse = Button("选择目录…");
+        var browse = Button(Tr("files.rename.browse"));
         var location = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 6, Children = { directory, browse } };
         Grid.SetColumn(browse, 1);
         var note = Note("");
-        var apply = Button("确认移动", true);
-        var cancel = Button("取消");
+        var apply = Button(Tr("files.rename.confirm"), true);
+        var cancel = Button(Tr("common.cancel"));
         var buttons = Line(cancel, apply);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         var hint = IsUnrealPackage(file.Path) ?
-            "移动文件不会更新 UE 引用和关联文件。需要更新引用时，请在 Unreal 编辑器内移动资源。" :
-            "保留文件内容，原名与新名一起登记到待提交列表。还原整次移动时，本地编辑也会被丢弃。";
+            Tr("files.rename.ueHint") :
+            Tr("files.rename.keepHint");
         var fields = new StackPanel
         {
             Spacing = 8, Children =
             {
-                new TextBlock { Text = $"重命名 / 移动   ·   {Label(change)}", FontSize = 16, FontWeight = FontWeight.SemiBold },
-                Note($"原文件   {Relative(ws, file.Path)}"), Note("新文件名"), name, Note("目标目录（相对工作区根目录或完整路径）"),
+                new TextBlock { Text = Tr("files.rename.heading", Label(change)), FontSize = 16, FontWeight = FontWeight.SemiBold },
+                Note(Tr("files.rename.source", Relative(ws, file.Path))), Note(Tr("files.rename.newName")), name, Note(Tr("files.rename.targetDir")),
                 location, Note(hint), note,
             }
         };
@@ -80,18 +80,18 @@ public sealed partial class LocalFilesView
         content.Children.Add(new ScrollViewer { Content = fields });
         Grid.SetRow(buttons, 1);
         content.Children.Add(buttons);
-        var dialog = Dialog("重命名 / 移动", content, 668, 404);
+        var dialog = Dialog(Tr("files.rename.title"), content, 668, 404);
         string? Validate()
         {
             try
             {
                 var value = name.Text ?? "";
                 if (string.IsNullOrWhiteSpace(value) || value is "." or ".." || Path.GetFileName(value) != value)
-                    throw new ArgumentException("请输入文件名，移动目录请修改下方的目标目录。");
+                    throw new ArgumentException(Tr("files.rename.needName"));
                 var dir = directory.Text?.Trim().Trim('"') ?? "";
-                if (dir.Length == 0) throw new ArgumentException("请输入目标目录。根目录可填 .");
+                if (dir.Length == 0) throw new ArgumentException(Tr("files.rename.needDir"));
                 var target = MoveTarget(ws, file, Path.Combine(Path.GetFullPath(dir, ws.Root), value));
-                note.Text = $"将移到   {Relative(ws, target)}";
+                note.Text = Tr("files.rename.willMove", Relative(ws, target));
                 if (dialog.FindResource("TextSuccessBrush") is IBrush green) note.Foreground = green;
                 apply.IsEnabled = true;
                 return target;
@@ -111,7 +111,7 @@ public sealed partial class LocalFilesView
                 var start = await dialog.StorageProvider.TryGetFolderFromPathAsync(new Uri(Path.GetDirectoryName(file.Path)!));
                 var chosen = await dialog.StorageProvider.OpenFolderPickerAsync(new()
                 {
-                    Title = "选择工作区内的目标目录", SuggestedStartLocation = start, AllowMultiple = false,
+                    Title = Tr("files.rename.pickDir"), SuggestedStartLocation = start, AllowMultiple = false,
                 });
                 if (chosen.FirstOrDefault()?.TryGetLocalPath() is { } path) directory.Text = Relative(ws, path);
             }

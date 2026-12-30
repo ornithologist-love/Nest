@@ -51,7 +51,13 @@ internal sealed partial class App : Application
         }).StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
     }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        if (L10n.Language == Heron.ClientControls.Localization.TextCatalog.English)
+            foreach (var style in Styles)
+                if (style is Semi.Avalonia.SemiTheme theme) theme.Locale = new System.Globalization.CultureInfo("en-US");
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -218,7 +224,7 @@ internal sealed partial class App : Application
             {
                 if (request.Action == CaptureAction.PinImage)
                 {
-                    var document = request.Pin ?? throw new InvalidOperationException("没有可贴出的截图。");
+                    var document = request.Pin ?? throw new InvalidOperationException(Tr("errors.noPinImage"));
                     var pinned = new PinnedImageWindow(document, request.Bounds);
                     pinned.EditRequested += (_, _) => EditPin(pinned);
                     pinned.Closed += (_, _) => ExitIfIdle();
@@ -226,10 +232,10 @@ internal sealed partial class App : Application
                     return;
                 }
 
-                var image = request.Image ?? throw new InvalidOperationException("No screenshot was captured.");
+                var image = request.Image ?? throw new InvalidOperationException(Tr("errors.noScreenshot"));
                 if (request.Action == CaptureAction.SaveImage)
                 {
-                    string path = request.Destination ?? throw new InvalidOperationException("截图缺少保存路径。");
+                    string path = request.Destination ?? throw new InvalidOperationException(Tr("errors.missingSavePath"));
                     DesktopCapture.SavePng(image, path);
                 }
                 else if (!await Output.CopyAsync(image))
@@ -292,7 +298,7 @@ internal sealed partial class App : Application
         catch (Exception ex)
         {
             Report(path != null && File.Exists(path)
-                ? new IOException($"录屏保存在 {path}\n{ex.Message}", ex) : ex);
+                ? new IOException(Tr("errors.recordingSavedAt", path, ex.Message), ex) : ex);
         }
         finally
         {
@@ -359,7 +365,7 @@ internal sealed partial class App : Application
     private void Report(Exception ex)
     {
         CaptureTray.Log(ex.ToString());
-        CaptureDialog.Show(ex.Message, "截图失败");
+        CaptureDialog.Show(ex.Message, Tr("errors.captureFailed"));
         ExitIfIdle();
     }
 

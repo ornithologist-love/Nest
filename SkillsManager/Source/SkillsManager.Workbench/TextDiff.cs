@@ -116,7 +116,7 @@ internal static class TextDiff
             {
                 if (skipping && skippedCount > 0)
                 {
-                    result.Add(new(DiffLineKind.Header, null, null, $"··· 省略 {skippedCount} 行未改动内容 ···"));
+                    result.Add(new(DiffLineKind.Header, null, null, Tr("diff.skipped", skippedCount)));
                     skipping = false;
                     skippedCount = 0;
                 }
@@ -129,7 +129,7 @@ internal static class TextDiff
             }
         }
         if (skipping && skippedCount > 0)
-            result.Add(new(DiffLineKind.Header, null, null, $"··· 省略 {skippedCount} 行未改动内容 ···"));
+            result.Add(new(DiffLineKind.Header, null, null, Tr("diff.skipped", skippedCount)));
 
         return result;
     }
@@ -140,10 +140,10 @@ internal static class TextDiff
         if (!File.Exists(full)) return null;
         SkillStore.CheckPath(full);
         var info = new FileInfo(full);
-        if (info.Length > 512 * 1024) return $"[文件过大：{FormatSize(info.Length)}，已跳过文本对比]";
+        if (info.Length > 512 * 1024) return Tr("diff.tooLarge", FormatSize(info.Length));
         var bytes = File.ReadAllBytes(full);
         if (bytes.Take(Math.Min(bytes.Length, 4096)).Any(b => b == 0))
-            return $"[二进制文件：{FormatSize(info.Length)}]";
+            return Tr("diff.binary", FormatSize(info.Length));
         return Encoding.UTF8.GetString(bytes);
     }
 

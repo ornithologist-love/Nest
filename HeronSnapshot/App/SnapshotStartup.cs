@@ -20,7 +20,7 @@ internal static class SnapshotStartup
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
         if (!enabled) { key.DeleteValue(ValueName, throwOnMissingValue: false); return; }
         var executable = SnapshotPaths.Executable;
-        if (!File.Exists(executable)) throw new FileNotFoundException("找不到 HeronSnapshot 主程序。", executable);
+        if (!File.Exists(executable)) throw new FileNotFoundException(Tr("settings.startup.missingApp"), executable);
         key.SetValue(ValueName, $"\"{executable}\" {SnapshotPaths.StartupArgument}", RegistryValueKind.String);
     }
 }

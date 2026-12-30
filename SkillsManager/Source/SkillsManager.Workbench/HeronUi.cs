@@ -234,7 +234,7 @@ internal static class HeronUi
         });
         var label = new TextBlock
         {
-            Text = status,
+            Text = SkillLabels.Status(status),
             FontSize = 11.5,
             FontWeight = FontWeight.Medium,
             VerticalAlignment = VerticalAlignment.Center
@@ -350,7 +350,7 @@ internal static class HeronUi
         searchIcon.Margin = new Thickness(7, 0, 2, 0);
         box.InnerLeftContent = searchIcon;
 
-        var clear = Button(null, Glyph.Dismiss, ButtonRole.Flat, ButtonSize.CompactIcon, "清除搜索", iconSize: 12);
+        var clear = Button(null, Glyph.Dismiss, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("common.clearSearch"), iconSize: 12);
         clear.Width = 22;
         clear.Height = 22;
         clear.MinWidth = 22;
@@ -369,7 +369,7 @@ internal static class HeronUi
         var stack = new StackPanel { Spacing = 0 };
         if (lines.Count == 0)
         {
-            var empty = Text("文件内容无行级差异。", "textSecondary");
+            var empty = Text(Tr("diff.noLineDiff"), "textSecondary");
             empty.Margin = new Thickness(12, 16);
             stack.Children.Add(empty);
         }

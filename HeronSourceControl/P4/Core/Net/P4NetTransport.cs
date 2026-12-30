@@ -157,7 +157,7 @@ public sealed partial class P4NetTransport : IP4Transport
         CancellationToken token, bool requireExistingFiles)
     {
         if (fileSpecs.Count == 0 || fileSpecs.Any(spec => string.IsNullOrWhiteSpace(spec) || spec.StartsWith('-')))
-            throw new ArgumentException("同步预估必须明确指定文件范围。", nameof(fileSpecs));
+            throw new ArgumentException(P4Text.Tr("transport.preview.needScope", "同步预估必须明确指定文件范围。"), nameof(fileSpecs));
         return RetryQueryAsync(context, token, async () =>
         {
             // A queued sync can outlive the connection used during discovery.
@@ -281,7 +281,7 @@ public sealed partial class P4NetTransport : IP4Transport
         for (var index = 0; record.TryGetValue($"depotFile{index}", out var depotFile); index++)
         {
             if (!int.TryParse(Value(record, $"rev{index}"), out var revision))
-                return P4Query<P4DescribeSummary>.Fail(P4FailureKind.Unknown, $"无法读取 {depotFile} 在提交中的 revision");
+                return P4Query<P4DescribeSummary>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.describe.missingRevision", "无法读取 {0} 在提交中的 revision", depotFile));
             files.Add(new(depotFile, revision, Value(record, $"action{index}")));
         }
         return P4Query<P4DescribeSummary>.Ok(new(change, files));
@@ -322,7 +322,7 @@ public sealed partial class P4NetTransport : IP4Transport
     public async Task<P4Outcome> Sync(P4SyncRequest request, CancellationToken token)
     {
         if (request.RequireExistingFiles && request.FileSpecs.Count == 0)
-            throw new ArgumentException("文件清单不能为空。", nameof(request));
+            throw new ArgumentException(P4Text.Tr("transport.sync.emptyFileList", "文件清单不能为空。"), nameof(request));
         var arguments = new List<string>();
         if (request.Mode == P4SyncMode.Safe) arguments.Add("-s");
         else if (request.Mode == P4SyncMode.Force) arguments.Add("-f");

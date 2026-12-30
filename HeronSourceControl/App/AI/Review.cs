@@ -42,7 +42,7 @@ internal sealed partial class WorkspaceView
                 MarkFindings();
             }),
             Tool(IconId.Gear, Tr("ai.action.settings"), () => host.PreferencesAI()),
-            Tool(IconId.Close, T("隐藏", "Hide"), () => ShowAI(false)));
+            Tool(IconId.Close, Tr("ai.hide"), () => ShowAI(false)));
         if (scope == null) findings.Children.Add(Wrap(Tr("ai.empty"), Dim));
         right.Child = Card(Rows("Auto,*,Auto", Bar(Columns("*,Auto", Label(Tr("toolwindow.aiReview"), Ink, 13, true), bar)),
             Scroll(Pad(Stack(10, findings, activityLog), 12, 10)), Pad(usage)));
@@ -73,7 +73,7 @@ internal sealed partial class WorkspaceView
         if (!AISettings.HasConsent(root.Folder, identity))
         {
             var prompt = Tr("ai.consent.cli.message", root.Name, tool.DisplayName) + "\n\n" + tool.Path;
-            if (cli.WritePermission) prompt += "\n" + T("已允许 CLI 写入文件。", "File writes are allowed.");
+            if (cli.WritePermission) prompt += "\n" + Tr("ai.fileWritesAreAllowed");
             if (!await Forms.Confirm(host, Tr("ai.consent.cli.title", tool.DisplayName), prompt, Tr("ai.consent.allow"))) return null;
             AISettings.GrantConsent(root.Folder, identity);
         }
@@ -223,7 +223,7 @@ internal sealed partial class WorkspaceView
             var root = reviewed;
             var (before, after) = await Task.Run(() => (reviewedHead == null ? "" : root.Repo.FileAtRevision(reviewedHead, f.File),
                 root.Repo.FileAtRevision(tree, f.File)));
-            await OpenDiff(root, f.File, tree, ShortId(reviewedHead), T("评审时的暂存区", "Reviewed Index"), before ?? "", after ?? "");
+            await OpenDiff(root, f.File, tree, ShortId(reviewedHead), Tr("ai.reviewedIndex"), before ?? "", after ?? "");
         }
         else if (result?.Revision is string rev) await CommitDiff(reviewed, rev, rev + "^", new(f.File, null, ChangeKind.Modified));
     }
@@ -237,7 +237,7 @@ internal sealed partial class WorkspaceView
             part = part is FileInfo file ? file.Directory : ((DirectoryInfo)part).Parent)
         {
             if (part.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException(T("请手动处理链接指向的文件。", "Edit linked files manually."));
+                throw new IOException(Tr("ai.editLinkedFilesManually"));
         }
         await OpenFile(root, finding.File, (int)finding.Line - 1);
         if (FindDoc(root, path) is not { Code: { } code } doc) return;

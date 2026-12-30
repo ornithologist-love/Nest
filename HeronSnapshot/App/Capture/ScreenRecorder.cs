@@ -62,21 +62,21 @@ public sealed class ScreenRecorder : IRecording
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         if (bounds.Width < 2 || bounds.Height < 2)
-            throw new ArgumentOutOfRangeException(nameof(bounds), "A recording area must be at least 2 × 2 pixels.");
+            throw new ArgumentOutOfRangeException(nameof(bounds), Tr("errors.recordingTooSmall"));
         // Check the buffer allocation without silently overflowing on an invalid rectangle.
         _ = checked(bounds.Width * bounds.Height * 4);
         var evenBounds = new CaptureRect(bounds.X, bounds.Y, bounds.Width & ~1, bounds.Height & ~1);
         var path = Path.GetFullPath(outputPath);
         if (!string.Equals(Path.GetExtension(path), ".mp4", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("The recording filename must end in .mp4.", nameof(outputPath));
+            throw new ArgumentException(Tr("errors.recordingNeedMp4"), nameof(outputPath));
 
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_session is { } previous && !previous.Completion.Task.IsCompleted)
-                throw new InvalidOperationException("A recording is already starting, recording, or saving.");
+                throw new InvalidOperationException(Tr("errors.recordingBusy"));
             if (File.Exists(path))
-                throw new IOException("A file already exists at the recording destination.");
+                throw new IOException(Tr("errors.recordingExists"));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
             var session = new Session();
@@ -121,9 +121,9 @@ public sealed class ScreenRecorder : IRecording
         Exception? failure = null;
         try
         {
-            MediaFoundation.Check(MediaFoundation.CoInitializeEx(IntPtr.Zero, 0), "Initialize recording COM thread");
+            MediaFoundation.Check(MediaFoundation.CoInitializeEx(IntPtr.Zero, 0), Tr("media.initCom"));
             comInitialized = true;
-            MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0), "Initialize Windows Media Foundation");
+            MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0), Tr("media.initMf"));
             mediaInitialized = true;
             if (sources != RecordingAudioSources.None) audio = new RecordingAudio(sources);
             writer = new MediaFoundationWriter(path, bounds.Width, bounds.Height, FramesPerSecond, includeAudio: audio != null);
@@ -192,7 +192,7 @@ public sealed class ScreenRecorder : IRecording
             writer?.Dispose();
             if (mediaInitialized)
             {
-                try { MediaFoundation.Check(MediaFoundation.MFShutdown(), "Shut down Windows Media Foundation"); }
+                try { MediaFoundation.Check(MediaFoundation.MFShutdown(), Tr("media.shutdownMf")); }
                 catch (Exception error) { failure = Combine(failure, error); }
             }
             if (comInitialized)
@@ -213,7 +213,7 @@ public sealed class ScreenRecorder : IRecording
     }
 
     private static Exception Combine(Exception? first, Exception second) =>
-        first is null ? second : new AggregateException("Recording failed and could not be fully finalized.", first, second);
+        first is null ? second : new AggregateException(Tr("errors.recordingFinalize"), first, second);
 
     private void NotifyFailure(Exception failure)
     {

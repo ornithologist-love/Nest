@@ -13,7 +13,7 @@ public sealed class ApplicationActions(OpenMindWorkspace owner, Action openNewWi
     public void OpenFileLocation(string filePath) =>
         Process.Start(new ProcessStartInfo("explorer.exe") { Arguments = $"/select,\"{filePath}\"" });
 
-    internal IClipboard Clipboard => TopLevel.GetTopLevel(owner)?.Clipboard ?? throw new InvalidOperationException("剪贴板不可用");
+    internal IClipboard Clipboard => TopLevel.GetTopLevel(owner)?.Clipboard ?? throw new InvalidOperationException(Tr("error.clipboard"));
 
     public async Task SetClipboardTextAsync(string text)
     {

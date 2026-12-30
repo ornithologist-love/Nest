@@ -139,13 +139,13 @@ public static class AssetSnapshotComparer
             if (string.IsNullOrWhiteSpace(displayName)) displayName = item.Name;
             var opaque = item.Fields.Where(field => field.OpaqueChanged).ToArray();
             if (opaque.Length > 0)
-                warnings.Add(new(item.Id, opaque[0].Key, $"{displayName} · {opaque.Length} 处未解码字节变化") { IsWarning = true });
+                warnings.Add(new(item.Id, opaque[0].Key, AssetText.Tr("assetcore.opaqueByteChanges", "{0} · {1} 处未解码字节变化", displayName, opaque.Length)) { IsWarning = true });
 
             diagnosticChanges += item.Fields.Count(field => field.Importance == DiffImportance.Diagnostic && IsChange(field.Kind));
             if (item.Importance == DiffImportance.Diagnostic) continue;
             if (item.Kind is ComparisonKind.Added or ComparisonKind.Removed)
             {
-                changes.Add(new(item.Id, "", (item.Kind == ComparisonKind.Added ? "新增 " : "删除 ") + displayName));
+                changes.Add(new(item.Id, "", (item.Kind == ComparisonKind.Added ? AssetText.Tr("assetcore.addedPrefix", "新增 ") : AssetText.Tr("assetcore.deletedPrefix", "删除 ")) + displayName));
                 continue;
             }
 
@@ -160,7 +160,7 @@ public static class AssetSnapshotComparer
                 else other.Add(field);
             }
             if (other.Count > 0)
-                changes.Add(new(item.Id, other[0].Key, $"{displayName} · {other.Count} 项属性变化"));
+                changes.Add(new(item.Id, other[0].Key, AssetText.Tr("assetcore.propertyChanges", "{0} · {1} 项属性变化", displayName, other.Count)));
         }
 
         changes.AddRange(warnings);
@@ -258,7 +258,7 @@ public static class AssetSnapshotComparer
         return fields;
     }
 
-    private static string? Coverage(SnapshotObject? item) => item is null ? null : item.PropertiesReadable ? "可读" : "未解析";
+    private static string? Coverage(SnapshotObject? item) => item is null ? null : item.PropertiesReadable ? AssetText.Tr("assetcore.readable", "可读") : AssetText.Tr("assetcore.unresolved", "未解析");
 
     private static FieldComparison CompareField(string key, SnapshotField? left, SnapshotField? right,
         bool leftReadable, bool rightReadable, string? objectGroup, bool exact, bool objectPresenceChanged = false,
@@ -446,12 +446,12 @@ public static class AssetSnapshotComparer
         {
             var name = field.Key switch
             {
-                "World.Translation (cm)" => "位置",
-                "World.Rotation (X, Y, Z, W)" => "旋转",
-                "World.Scale" => "缩放",
-                "Relative.Location (cm)" => "相对位置",
-                "Relative.Rotation (Pitch, Yaw, Roll °)" => "相对旋转",
-                "Relative.Scale" => "相对缩放",
+                "World.Translation (cm)" => AssetText.Tr("assetcore.location", "位置"),
+                "World.Rotation (X, Y, Z, W)" => AssetText.Tr("assetcore.rotation", "旋转"),
+                "World.Scale" => AssetText.Tr("assetcore.scale", "缩放"),
+                "Relative.Location (cm)" => AssetText.Tr("assetcore.relativeLocation", "相对位置"),
+                "Relative.Rotation (Pitch, Yaw, Roll °)" => AssetText.Tr("assetcore.relativeRotation", "相对旋转"),
+                "Relative.Scale" => AssetText.Tr("assetcore.relativeScale", "相对缩放"),
                 _ => null,
             };
             if (name != null) return $"{name} Δ {field.Delta}";
@@ -470,9 +470,9 @@ public static class AssetSnapshotComparer
             var key = field.Key.StartsWith("Attachment.", StringComparison.Ordinal) ? field.Key["Attachment.".Length..] : field.Key;
             var change = field.Kind switch
             {
-                ComparisonKind.Added => "新增",
-                ComparisonKind.Removed => "删除",
-                _ => "变更",
+                ComparisonKind.Added => AssetText.Tr("assetcore.added", "新增"),
+                ComparisonKind.Removed => AssetText.Tr("assetcore.deleted", "删除"),
+                _ => AssetText.Tr("assetcore.changed", "变更"),
             };
             return $"{key} {change}";
         }

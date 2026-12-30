@@ -1,6 +1,6 @@
 namespace GitDeck.Desktop;
 
-internal sealed partial class ScopeView
+internal sealed partial class ChangeReview
 {
     // Keep the two layers in tree order when switching. Only request a lazy
     // section on an explicit click, and never open a result over a newer selection.
@@ -21,12 +21,12 @@ internal sealed partial class ScopeView
             if (section != alternate) continue;
             if (section.Find(id.Path) == null && section.Load == null)
             {
-                if (section.Shelf) versions.Children.Add(Pad(Label(T("无搁置版", "Not shelved"), Dim, 12), 7, 0));
+                if (section.Shelf) versions.Children.Add(Pad(Label(Tr("review.versions.notShelved"), Dim, 12), 7, 0));
                 continue;
             }
             var caption = section.Load == null ? section.ShortTitle :
-                section.Loading ? T("查询中…", "Loading…") :
-                section.Status != null ? T("重试搁置版", "Retry shelf") : T("查搁置版", "Find shelf");
+                section.Loading ? Tr("review.versions.loading") :
+                section.Status != null ? Tr("review.versions.retryShelf") : Tr("review.versions.findShelf");
             var button = Flat("", async () =>
             {
                 var selection = selectionNumber;
@@ -37,7 +37,7 @@ internal sealed partial class ScopeView
             button.IsEnabled = !section.Loading;
             button.Content = Label(caption, Ink, 12);
             button.Padding = new(7, 2);
-            versions.Children.Add(Tip(button, section.Status ?? T($"查看{section.ShortTitle}版本", $"View {section.ShortTitle} version")));
+            versions.Children.Add(Tip(button, section.Status ?? Tr("review.versions.viewVersion", section.ShortTitle)));
         }
         var bar = Columns("*,Auto", path, versions);
         bar.MinHeight = 27;

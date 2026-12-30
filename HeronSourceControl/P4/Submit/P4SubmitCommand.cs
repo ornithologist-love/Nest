@@ -40,7 +40,7 @@ public sealed class P4SubmitCommand
         string directory, CancellationToken token = default)
     {
         var command = new P4SubmitCommand(workspace, changeNumber, directory);
-        if (!await Launching.WaitAsync(0, token)) throw new InvalidOperationException("P4V 正在打开窗口，请稍候。");
+        if (!await Launching.WaitAsync(0, token)) throw new InvalidOperationException(Tr("submit.p4vOpening"));
         try
         {
             return await Task.Run(() => command.LaunchAsync(token), token);
@@ -104,7 +104,7 @@ public sealed class P4SubmitCommand
             main.ArgumentList.Add("pending");
             using var launcher = Start(main, "workspacewindow", token);
             await launcher.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(8), token);
-            if (launcher.ExitCode != 0) throw new IOException($"P4V 无法打开 Pending (0x{launcher.ExitCode:X8})。");
+            if (launcher.ExitCode != 0) throw new IOException(Tr("submit.p4vPendingFailed", launcher.ExitCode));
         }
         Trace("manual pending");
         return P4SubmitTarget.Pending;
@@ -153,7 +153,7 @@ public sealed class P4SubmitCommand
     Process Start(ProcessStartInfo info, string action, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var process = Process.Start(info) ?? throw new IOException("无法启动 P4V，请检查安装。");
+        var process = Process.Start(info) ?? throw new IOException(Tr("submit.cannotStartP4V"));
         Trace($"{action} pid={process.Id}");
         return process;
     }

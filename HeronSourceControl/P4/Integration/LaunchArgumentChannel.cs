@@ -53,7 +53,7 @@ internal sealed class LaunchArgumentChannel : IDisposable
 
     public static void Forward(SingleInstanceOptions options, string[] args)
     {
-        if (!ValidArguments(args)) throw new ArgumentException("资产对比启动参数无效。", nameof(args));
+        if (!ValidArguments(args)) throw new ArgumentException(Tr("integration.invalidLaunchArgs"), nameof(args));
         var (pipeName, _) = Endpoint(options);
         var frame = Encode(new(Guid.NewGuid(), args));
         using var deadline = new CancellationTokenSource(ForwardTimeout);
@@ -63,7 +63,7 @@ internal sealed class LaunchArgumentChannel : IDisposable
             Thread.Sleep(35);
         }
         while (!deadline.IsCancellationRequested);
-        throw new TimeoutException("无法将启动参数送达已打开的资产对比窗口。");
+        throw new TimeoutException(Tr("integration.cannotForward"));
     }
 
     private static (string PipeName, int SessionId) Endpoint(SingleInstanceOptions options)
@@ -73,7 +73,7 @@ internal sealed class LaunchArgumentChannel : IDisposable
         using var identity = WindowsIdentity.GetCurrent();
         using var process = Process.GetCurrentProcess();
         var sessionId = process.SessionId;
-        var sid = identity.User?.Value ?? throw new InvalidOperationException("无法读取当前 Windows 用户标识。");
+        var sid = identity.User?.Value ?? throw new InvalidOperationException(Tr("integration.noWindowsSid"));
         var scope = FormattableString.Invariant($"{options.MutexName}\n{sid}\n{sessionId}");
         return ("HeronSourceControl-Arguments-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scope))), sessionId);
     }
@@ -90,7 +90,7 @@ internal sealed class LaunchArgumentChannel : IDisposable
             await sender.WriteAsync(frame, timeout.Token).ConfigureAwait(false);
             var response = new byte[1];
             await sender.ReadExactlyAsync(response, timeout.Token).ConfigureAwait(false);
-            if (response[0] == Rejected[0]) throw new InvalidOperationException("已打开的资产对比窗口未能接收本次启动请求。");
+            if (response[0] == Rejected[0]) throw new InvalidOperationException(Tr("integration.launchRejected"));
             return response[0] == Accepted[0];
         }
         catch (IOException) { return false; }
@@ -159,7 +159,7 @@ internal sealed class LaunchArgumentChannel : IDisposable
     private static byte[] Encode(LaunchRequest request)
     {
         var payload = JsonSerializer.SerializeToUtf8Bytes(request, AssetDiffJsonContext.Default.LaunchRequest);
-        if (payload.Length > MaxPayload) throw new ArgumentException("资产对比启动参数过长。");
+        if (payload.Length > MaxPayload) throw new ArgumentException(Tr("integration.argsTooLong"));
         var frame = new byte[HeaderSize + payload.Length];
         BinaryPrimitives.WriteInt32LittleEndian(frame, Protocol);
         BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(4), payload.Length);
@@ -173,12 +173,12 @@ internal sealed class LaunchArgumentChannel : IDisposable
         await stream.ReadExactlyAsync(header, token).ConfigureAwait(false);
         var size = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4));
         if (BinaryPrimitives.ReadInt32LittleEndian(header) != Protocol || size is <= 0 or > MaxPayload)
-            throw new InvalidDataException("资产对比启动请求格式无效。");
+            throw new InvalidDataException(Tr("integration.invalidRequest"));
         var payload = new byte[size];
         await stream.ReadExactlyAsync(payload, token).ConfigureAwait(false);
         var request = JsonSerializer.Deserialize(payload, AssetDiffJsonContext.Default.LaunchRequest);
         if (request == null || request.Id == Guid.Empty || !ValidArguments(request.Arguments))
-            throw new InvalidDataException("资产对比启动参数无效。");
+            throw new InvalidDataException(Tr("integration.invalidLaunchArgs"));
         return request;
     }
 

@@ -89,7 +89,7 @@ internal sealed class ChoicePanel : Decorator
     {
         this.window = window;
         Search = Input(hint, value);
-        var clear = Tool(IconId.Close, T("清空输入", "Clear text"), () =>
+        var clear = Tool(IconId.Close, Tr("dropdown.clearText"), () =>
         {
             Search.Clear();
             Search.Focus();
@@ -153,7 +153,7 @@ internal sealed class ChoicePanel : Decorator
         button.Padding = new(5, 0);
         Tip(button, choice.Text + (choice.Detail == "" ? "" : "    " + choice.Detail));
         if (choice.Expand == null) return button;
-        return Columns("*,28", button, Tool(IconId.ChevronRight, T("进入目录", "Browse folder"), choice.Expand, 13));
+        return Columns("*,28", button, Tool(IconId.ChevronRight, Tr("dropdown.browseFolder"), choice.Expand, 13));
     }
 
     public void Show(IEnumerable<Choice> options, string? message = null)
@@ -163,7 +163,7 @@ internal sealed class ChoicePanel : Decorator
         list.Height = Math.Min(8, rows.Length) * RowHeight;
         list.IsVisible = rows.Length > 0;
         empty.IsVisible = rows.Length == 0;
-        empty.Text = message ?? T("没有匹配项", "No results");
+        empty.Text = message ?? Tr("dropdown.noResults");
         int index = Array.FindIndex(rows, c => c.Current);
         if (index < 0 && rows.Length > 0) index = 0;
         list.SelectedIndex = index;

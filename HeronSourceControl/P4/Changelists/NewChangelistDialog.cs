@@ -28,7 +28,7 @@ internal sealed class NewChangelistDialog : Window
 
     internal NewChangelistDialog(string workspaceLabel, IReadOnlyList<FileChoice> candidates, string initialDescription)
     {
-        Title = "新建 CL";
+        Title = Tr("pending.newCl");
         Width = 620;
         Height = 520;
         MinWidth = 480;
@@ -42,7 +42,7 @@ internal sealed class NewChangelistDialog : Window
             TextWrapping = TextWrapping.Wrap,
             MinHeight = 84,
             MaxHeight = 128,
-            PlaceholderText = "填写 CL 说明，Ctrl+Enter 保存",
+            PlaceholderText = Tr("changelists.descriptionPlaceholder"),
         };
 
         rows.Clear();
@@ -90,9 +90,9 @@ internal sealed class NewChangelistDialog : Window
         ScrollViewer.SetHorizontalScrollBarVisibility(fileList, ScrollBarVisibility.Disabled);
 
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var selectAll = new Button { Content = "全选", MinWidth = 64 };
+        var selectAll = new Button { Content = Tr("common.selectAll"), MinWidth = 88 };
         selectAll.Click += (_, _) => SetAll(selected: true);
-        var selectNone = new Button { Content = "全不选", MinWidth = 72 };
+        var selectNone = new Button { Content = Tr("common.selectNone"), MinWidth = 100 };
         selectNone.Click += (_, _) => SetAll(selected: false);
         var count = new TextBlock
         {
@@ -110,14 +110,14 @@ internal sealed class NewChangelistDialog : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             Spacing = 8,
         };
-        var cancel = new Button { Content = "取消", MinWidth = 80 };
+        var cancel = new Button { Content = Tr("common.cancel"), MinWidth = 80 };
         cancel.Click += (_, _) => Close();
-        var create = new Button { MinWidth = 108 };
+        var create = new Button { MinWidth = 140 };
         void Refresh()
         {
             var total = rows.Count(r => r.Selected);
-            count.Text = $"{total} / {rows.Count} 项";
-            create.Content = total == 0 ? "新建空 CL" : "新建并移动";
+            count.Text = Tr("changelists.selectedCount", total, rows.Count);
+            create.Content = total == 0 ? Tr("changelists.createEmpty") : Tr("changelists.createAndMove");
         }
         Refresh();
         SelectedChanged = Refresh;
@@ -143,8 +143,8 @@ internal sealed class NewChangelistDialog : Window
         fileSection.Children.Add(new TextBlock
         {
             Text = candidates.Count == 0
-                ? "没有可移动的文件，将只新建空 CL。"
-                : $"选择要一起移入新 CL 的文件（来自 {workspaceLabel}）：",
+                ? Tr("changelists.noFilesCreateEmpty")
+                : Tr("changelists.chooseFilesFrom", workspaceLabel),
             FontWeight = FontWeight.SemiBold,
         });
         if (candidates.Count > 0)
@@ -170,7 +170,7 @@ internal sealed class NewChangelistDialog : Window
                     Spacing = 6,
                     Children =
                     {
-                        new TextBlock { Text = "描述", FontWeight = FontWeight.SemiBold },
+                        new TextBlock { Text = Tr("changelists.description"), FontWeight = FontWeight.SemiBold },
                         description,
                     },
                 },

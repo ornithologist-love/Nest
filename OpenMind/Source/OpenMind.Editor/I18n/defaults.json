@@ -1,0 +1,12 @@
+{
+  "defaults.topic": { "zh-Hans": "主题", "en": "Topic" },
+  "defaults.center": { "zh-Hans": "中心主题", "en": "Central topic" },
+  "defaults.note": { "zh-Hans": "备注", "en": "Note" },
+  "defaults.untitledTopic": { "zh-Hans": "未命名主题", "en": "Untitled topic" },
+  "defaults.untitledFile": { "zh-Hans": "未命名脑图.{0}", "en": "Untitled map.{0}" },
+  "defaults.untitledMap": { "zh-Hans": "未命名脑图", "en": "Untitled map" },
+  "defaults.blankMap": { "zh-Hans": "空白脑图", "en": "Blank map" },
+  "defaults.xmindMap": { "zh-Hans": "XMind 脑图", "en": "XMind map" },
+  "defaults.untitledTab": { "zh-Hans": "未命名 {0}", "en": "Untitled {0}" },
+  "defaults.untitled": { "zh-Hans": "未命名", "en": "Untitled" }
+}

@@ -14,7 +14,7 @@ public sealed record SnapshotField(string Key, string Value, SnapshotValueKind K
     internal bool? BooleanValue { get; init; }
 
     internal static SnapshotField Opaque(string key, byte[] bytes) =>
-        new(key, $"{bytes.Length:N0} 字节", SnapshotValueKind.Unavailable)
+        new(key, AssetText.Tr("assetcore.byteCount", "{0:N0} 字节", bytes.Length), SnapshotValueKind.Unavailable)
         {
             OpaqueHash = Convert.ToHexString(SHA256.HashData(bytes)),
         };

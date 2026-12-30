@@ -34,13 +34,13 @@ internal sealed class PendingTreeNode : INotifyPropertyChanged
     internal IReadOnlyList<PendingFileItem> MatchedFiles { get; init; } = [];
     internal int MatchedShelfCount { get; set; }
     internal int Depth { get; set; }
-    public string AccessibleName => IsMore ? Title : string.Join("，",
+    public string AccessibleName => IsMore ? Title : string.Join(Tr("common.comma"),
         new[] { Title, Subtitle, BadgeText, SecondaryBadgeText }.Where(x => !string.IsNullOrWhiteSpace(x)));
     public override string ToString() => AccessibleName;
     public Avalonia.Thickness Indent => new(Depth * 16, 0, 0, 0);
     public bool CanExpand => LoadChildren != null || Kind == PendingNodeKind.Shelf && Changelist is { ShelfFiles: null };
     public bool IsMore => Kind == PendingNodeKind.More;
-    public string ExpandLabel => IsExpanded ? "折叠" : "展开";
+    public string ExpandLabel => IsExpanded ? Tr("pending.collapse") : Tr("pending.expand");
     public string Chevron => IsExpanded ? "\u25BE" : "\u25B8";
 
     public PendingTreeNode(
@@ -63,7 +63,7 @@ internal sealed class PendingTreeNode : INotifyPropertyChanged
         ChangeNumber = changeNumber;
         Title = title;
         Subtitle = subtitle;
-        BadgeText = file?.IsShelved == true ? $"搁置 · {badgeText}" : badgeText;
+        BadgeText = file?.IsShelved == true ? Tr("pending.shelfBadge", badgeText) : badgeText;
         SecondaryBadgeText = secondaryBadgeText;
         FullPath = fullPath;
         Tooltip = tooltip;
@@ -153,7 +153,7 @@ internal sealed class PendingTreeNode : INotifyPropertyChanged
             parent.Changelist = updated;
             parent.MatchedShelfCount = files.Count;
         }
-        BadgeText = files.Count == 0 ? "空" : $"{files.Count} 文件";
+        BadgeText = files.Count == 0 ? Tr("pending.empty") : Tr("pending.fileBadge", files.Count);
         FirstDepotPath = files.FirstOrDefault()?.DepotPath;
         LoadChildren = loadChildren;
         IsExpanded = files.Count > 0;
@@ -182,7 +182,7 @@ internal sealed class PendingTreeNode : INotifyPropertyChanged
         if (limit >= childFactories.Count) return children;
 
         return children.Append(moreRow ??= new PendingTreeNode(PendingNodeKind.More, ChangeNumber,
-            $"再显示 {Math.Min(PageSize, childFactories.Count - limit)} 项（剩余 {childFactories.Count - limit}）",
+            Tr("pending.showMoreItems", Math.Min(PageSize, childFactories.Count - limit), childFactories.Count - limit),
             "", "", "", "", "", null, isExpanded: false) { PageOwner = this });
     }
 
@@ -245,13 +245,13 @@ internal static class PendingPathTreeBuilder
 
             var clTitle = cl.IsDefault ? "default" : $"CL {cl.Number}";
             var clSubtitle = cl.IsDefault
-                ? (visibleFiles.Count == 0 ? "默认待提交列表（空）" : "默认待提交列表")
-                : (string.IsNullOrWhiteSpace(cl.SingleLineDescription) ? "(无描述)" : cl.SingleLineDescription);
-            var clBadge = visibleFiles.Count == 0 ? (cl.HasShelf ? "有搁置" : "空") :
-                cl.HasShelf ? $"{visibleFiles.Count} 文件 · 搁置" : $"{visibleFiles.Count} 文件";
+                ? (visibleFiles.Count == 0 ? Tr("pending.defaultPendingEmpty") : Tr("pending.defaultPendingList"))
+                : (string.IsNullOrWhiteSpace(cl.SingleLineDescription) ? Tr("pending.noDescription") : cl.SingleLineDescription);
+            var clBadge = visibleFiles.Count == 0 ? (cl.HasShelf ? Tr("pending.hasShelf") : Tr("pending.empty")) :
+                cl.HasShelf ? Tr("pending.fileBadgeShelf", visibleFiles.Count) : Tr("pending.fileBadge", visibleFiles.Count);
             var clUserBadge = string.IsNullOrWhiteSpace(cl.User) ? "" : $"@{cl.User}";
             var clTooltip = cl.IsDefault
-                ? $"default · {visibleFiles.Count} 个文件"
+                ? Tr("pending.defaultFileCount", visibleFiles.Count)
                 : $"CL {cl.Number} @{cl.User}\n{cl.Description}";
 
             var expandFolders = visibleFiles.Count <= PendingTreeNode.PageSize;
@@ -289,8 +289,8 @@ internal static class PendingPathTreeBuilder
     {
         var files = FileChildren(opened, expandFolders);
         if (!showShelf) return files;
-        Func<PendingTreeNode> shelf = () => new(PendingNodeKind.Shelf, cl.Number, "搁置的文件", "",
-            shelved == null ? "展开查看" : shelved.Count == 0 ? "空" : $"{shelved.Count} 文件", "", "", $"CL {cl.Number} · Shelved Files",
+        Func<PendingTreeNode> shelf = () => new(PendingNodeKind.Shelf, cl.Number, Tr("pending.shelvedFiles"), "",
+            shelved == null ? Tr("pending.expandToView") : shelved.Count == 0 ? Tr("pending.empty") : Tr("pending.fileBadge", shelved.Count), "", "", $"CL {cl.Number} · Shelved Files",
             P4VIcons.ShelfIcon, changelist: cl, isExpanded: filtering && shelved is { Count: > 0 })
         {
             FirstDepotPath = shelved?.FirstOrDefault()?.DepotPath,
@@ -430,7 +430,7 @@ internal static class PendingPathTreeBuilder
         }
 
         return new PendingTreeNode(PendingNodeKind.Folder, changeNumber, P4ChangelistSource.DisplayPath(label), "", $"{current.TotalFiles}", "",
-            current.FullPath, $"{current.FullPath}（{current.TotalFiles} 个文件）", P4VIcons.DepotFolderIcon, isExpanded: expandFolders || expandThisFolder)
+            current.FullPath, Tr("pending.pathFileCount", current.FullPath, current.TotalFiles), P4VIcons.DepotFolderIcon, isExpanded: expandFolders || expandThisFolder)
         {
             FirstDepotPath = current.FirstDepotPath,
             LoadChildren = () => ChildFactories(changeNumber, current, expandFolders),

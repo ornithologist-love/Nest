@@ -49,7 +49,7 @@ internal sealed class PinnedImageWindow : Window
         maxZoom = Math.Max(zoom, Math.Max(1, Math.Min(4, fit * 1.5)));
         applyWheelZoom = ApplyWheelZoom;
 
-        Title = "HeronSnapshot — 贴图";
+        Title = Tr("pin.title");
         // A borderless overlapped window still has a system minimum size. Tiny pins need real pixel sizing.
         Win32Properties.AddWindowStylesCallback(this, static (style, exStyle) => (style | PopupStyle, exStyle));
         WindowDecorations = WindowDecorations.None;
@@ -64,18 +64,18 @@ internal sealed class PinnedImageWindow : Window
         Cursor = new Cursor(StandardCursorType.SizeAll);
 
         picture = new Image { Source = document.Render(), Stretch = Stretch.Fill };
-        AutomationProperties.SetName(picture, "置顶截图");
+        AutomationProperties.SetName(picture, Tr("pin.automation"));
         RenderOptions.SetBitmapInterpolationMode(picture, BitmapInterpolationMode.HighQuality);
         Content = picture;
 
         var menu = CaptureUi.DarkContextMenu();
-        var copy = CaptureUi.DarkMenuItem("复制图像", icon: CaptureIconKind.Copy);
+        var copy = CaptureUi.DarkMenuItem(Tr("pin.copy"), icon: CaptureIconKind.Copy);
         copy.Click += async (_, _) => await CopyImageAsync();
-        var edit = CaptureUi.DarkMenuItem("继续编辑", icon: CaptureIconKind.Freehand);
+        var edit = CaptureUi.DarkMenuItem(Tr("pin.edit"), icon: CaptureIconKind.Freehand);
         edit.Click += (_, _) => Dispatcher.UIThread.Post(() => EditRequested?.Invoke(this, EventArgs.Empty));
-        var actualSize = CaptureUi.DarkMenuItem("原始大小 (100%)", icon: CaptureIconKind.Screen);
+        var actualSize = CaptureUi.DarkMenuItem(Tr("pin.actualSize"), icon: CaptureIconKind.Screen);
         actualSize.Click += (_, _) => ResetZoom();
-        var close = CaptureUi.DarkMenuItem("关闭贴图", new KeyGesture(Key.Escape), CaptureIconKind.Close);
+        var close = CaptureUi.DarkMenuItem(Tr("pin.close"), new KeyGesture(Key.Escape), CaptureIconKind.Close);
         close.Click += (_, _) => Close();
         menu.Items.Add(copy);
         menu.Items.Add(edit);
@@ -88,7 +88,7 @@ internal sealed class PinnedImageWindow : Window
         int x = Math.Clamp(capture.X, work.X, work.Right - width);
         int y = Math.Clamp(capture.Y, work.Y, work.Bottom - height);
         // Move the still-hidden HWND onto the target DPI first, then set the initial client size.
-        hwnd = TryGetPlatformHandle()?.Handle ?? throw new InvalidOperationException("无法创建贴图窗口。");
+        hwnd = TryGetPlatformHandle()?.Handle ?? throw new InvalidOperationException(Tr("pin.createFailed"));
         Position = new PixelPoint(x, y);
         ResizeImage(width, height);
         PositionChanged += (_, _) => previousPressWasLeft = false;
@@ -102,12 +102,12 @@ internal sealed class PinnedImageWindow : Window
         {
             // Copy the rendered bitmap, including edits, at its original pixel size.
             if (!await Output.CopyAsync(image) && IsVisible)
-                CaptureDialog.Show("剪贴板繁忙，请重试。", "复制图像", this);
+                CaptureDialog.Show(Tr("pin.clipboardBusy"), Tr("pin.copy"), this);
         }
         catch (Exception error)
         {
             CaptureTray.Log(error.ToString());
-            if (IsVisible) CaptureDialog.Show("无法复制图像：" + error.Message, "复制图像", this);
+            if (IsVisible) CaptureDialog.Show(Tr("pin.copyFailed", error.Message), Tr("pin.copy"), this);
         }
         finally { copying = false; }
     }

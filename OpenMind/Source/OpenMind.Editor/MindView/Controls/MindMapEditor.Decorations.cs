@@ -21,13 +21,13 @@ public partial class MindMapEditor
         Orientation = Orientation.Horizontal,
         Spacing = 4, IsVisible = false
     };
-    private readonly Button _boundaryAction = QuietButton("添加外框");
-    private readonly Button _deleteSelection = QuietButton("删除");
-    private readonly Button _cutSelection = QuietButton("剪切");
+    private readonly Button _boundaryAction = QuietButton(Tr("topic.addBoundary"));
+    private readonly Button _deleteSelection = QuietButton(Tr("edit.delete"));
+    private readonly Button _cutSelection = QuietButton(Tr("edit.cut"));
 
     private void BuildSelectionActions()
     {
-        var copy = QuietButton("复制");
+        var copy = QuietButton(Tr("edit.copy"));
         _selectionActions.Children.Add(_cutSelection);
         _selectionActions.Children.Add(copy);
         _selectionActions.Children.Add(_boundaryAction);
@@ -163,7 +163,7 @@ public partial class MindMapEditor
         button.PointerEntered += (_, _) => UpdateToggle(node, button);
         button.PointerExited += (_, _) => UpdateToggle(node, button);
         UpdateToggle(node, button);
-        var label = collapsed ? $"展开分支（{node.Children.Count(c => !c.Layout.Floating)} 个子主题）" : "折叠分支";
+        var label = collapsed ? Tr("topic.expandBranchCount", node.Children.Count(c => !c.Layout.Floating)) : Tr("topic.collapseBranch");
         ToolTip.SetTip(button, label);
         global::Avalonia.Automation.AutomationProperties.SetName(button, label);
         button.Click += (_, e) =>
@@ -271,9 +271,9 @@ public partial class MindMapEditor
             var comment = comments.GetValueOrDefault(id);
             controls.Header.IsHitTestVisible = !Commands.IsPreview;
             controls.Header.Cursor = Commands.IsPreview ? Cursor.Default : new Cursor(StandardCursorType.Ibeam);
-            controls.Label.Text = comment ?? (Commands.IsPreview ? null : "添加注释…");
+            controls.Label.Text = comment ?? (Commands.IsPreview ? null : Tr("topic.addComment"));
             controls.Label.Foreground = comment == null ? GetSecondaryTextBrush() : GetPrimaryTextBrush();
-            ToolTip.SetTip(controls.Header, comment ?? (Commands.IsPreview ? null : "双击编辑外框注释"));
+            ToolTip.SetTip(controls.Header, comment ?? (Commands.IsPreview ? null : Tr("topic.editBoundaryComment")));
             if (_boundaryEdit is { } edit && edit.Id == id) PlaceRectangle(edit.Input, headerBounds);
         }
         UpdateBoundaryAction();
@@ -290,7 +290,7 @@ public partial class MindMapEditor
             FontSize = 13, Padding = new Thickness(6, 0), MinWidth = 0, MinHeight = 0,
             VerticalContentAlignment = VerticalAlignment.Center, ZIndex = 4
         };
-        global::Avalonia.Automation.AutomationProperties.SetName(input, "外框注释");
+        global::Avalonia.Automation.AutomationProperties.SetName(input, Tr("topic.boundaryComment"));
         _boundaryEdit = (id, input, Commands);
         input.LostFocus += (_, _) =>
         {

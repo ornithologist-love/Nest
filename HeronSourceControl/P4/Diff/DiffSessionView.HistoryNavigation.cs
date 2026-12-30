@@ -14,7 +14,7 @@ public sealed partial class DiffSessionView
     private void OnHistoryExtra(object? sender, RoutedEventArgs e)
     {
         HistoryExtraActions.IsVisible = !HistoryExtraActions.IsVisible;
-        HistoryExtraToggle.Content = HistoryExtraActions.IsVisible ? "收起 ▴" : "更多 ▾";
+        HistoryExtraToggle.Content = HistoryExtraActions.IsVisible ? Tr("diff.collapseMore") : Tr("common.more");
     }
 
     private void AlignHistoryPair()
@@ -74,8 +74,8 @@ public sealed partial class DiffSessionView
         var wasCurrent = HistoryRows.IsEnabled;
         UpdateHistoryControls();
         if (!HistoryAddressCurrent)
-            HistoryStatus.Text = "地址已改动。按 Enter 查询，按 Esc 回到原文件。";
-        else if (!wasCurrent) HistoryStatus.Text = $"正在查看 {P4ChangelistSource.DisplayPath(historyPath)}";
+            HistoryStatus.Text = Tr("diff.addressChanged");
+        else if (!wasCurrent) HistoryStatus.Text = Tr("diff.viewingPath", P4ChangelistSource.DisplayPath(historyPath));
     }
 
     private sealed record RevisionJump(int Number, bool Fetch);
@@ -84,21 +84,21 @@ public sealed partial class DiffSessionView
     {
         if (disposed || historyRequest != null || !HistoryAddressCurrent || historyPath is not { } path ||
             TopLevel.GetTopLevel(this) is not Window owner) return;
-        var number = new TextBox { Name = "HistoryRevisionInput", PlaceholderText = "输入版本号，如 12 或 #12" };
-        var cancel = P4FileReview.Button("取消");
-        var locate = P4FileReview.Button("定位版本", primary: true);
-        var get = P4FileReview.Button("获取到本地…");
+        var number = new TextBox { Name = "HistoryRevisionInput", PlaceholderText = Tr("diff.revisionPlaceholder") };
+        var cancel = P4FileReview.Button(Tr("common.cancel"));
+        var locate = P4FileReview.Button(Tr("diff.locateRevision"), primary: true);
+        var get = P4FileReview.Button(Tr("diff.getToLocal"));
         get.IsVisible = GetRevision != null;
         locate.IsEnabled = get.IsEnabled = false;
-        var head = historyHead is int latest ? $"最新 #{latest}" : "未读取最新版";
-        var have = historyHave is int synced ? $"已同步 #{synced}" : "未查到已同步版本";
+        var head = historyHead is int latest ? Tr("diff.latestNumber", latest) : Tr("diff.headUnread");
+        var have = historyHave is int synced ? Tr("diff.syncedNumber", synced) : Tr("diff.haveUnread");
         var body = new StackPanel { Margin = new(18), Spacing = 10, Children =
         {
             new TextBlock { Text = P4ChangelistSource.DisplayPath(path), TextTrimming = Avalonia.Media.TextTrimming.PrefixCharacterEllipsis },
-            P4FileReview.Note($"{have}  ·  {head}。按 Enter 只定位，不修改文件。"),
+            P4FileReview.Note(Tr("diff.locateOnlyHint", have, head)),
             number, P4FileReview.Line(cancel, get, locate)
         } };
-        var dialog = P4FileReview.Dialog("指定文件版本", body, 520, 255);
+        var dialog = P4FileReview.Dialog(Tr("diff.specifyFileRevision"), body, 520, 255);
         dialog.Opened += (_, _) => Dispatcher.UIThread.Post(() => { if (dialog.IsVisible) number.Focus(); }, DispatcherPriority.Loaded);
         void Confirm(bool fetch)
         {
@@ -123,7 +123,7 @@ public sealed partial class DiffSessionView
                 SelectedRevisions() is not [var row] || row.Version != version) return;
             if (row.IsAbsent || row.IsPurged)
             {
-                HistoryStatus.Text = $"#{choice.Number} 已删除或清理，没有可获取的文件内容。";
+                HistoryStatus.Text = Tr("diff.revisionGone", choice.Number);
                 return;
             }
             await FetchHistoryWithProtectionAsync(version);
@@ -137,7 +137,7 @@ public sealed partial class DiffSessionView
         if (GetLatest == null || disposed || historyRequest != null || !HistoryAddressCurrent ||
             HistoryRows.SelectedItem is not P4HistoryRevision row || row.Version.DepotPath != historyPath) return;
         string? result;
-        using var request = BeginHistoryRequest("正在检查此文件的最新版本…");
+        using var request = BeginHistoryRequest(Tr("diff.checkingHead"));
         try { result = await GetLatest(row.Version); }
         catch (Exception error)
         {

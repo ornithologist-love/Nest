@@ -9,7 +9,7 @@ internal sealed partial class WorkspaceView
     {
         var (root, change) = file;
         string Index(string path) => root.Repo.FileAtRevision("", path)
-            ?? throw new IOException(T("暂存区已变动，请刷新后重试。", "The index changed. Refresh and try again."));
+            ?? throw new IOException(Tr("diff.staging.theIndexChangedRefreshAnd"));
         if (side == Side.Index)
         {
             var before = change.Staged == ChangeKind.Added || root.State.Branch.Oid == null ? "" :
@@ -41,12 +41,12 @@ internal sealed partial class WorkspaceView
             return;
         }
         bool undo = side == Side.Index;
-        var index = T("暂存区", "Index");
+        var index = Tr("diff.staging.index");
         var id = undo ? "index" : "worktree";
         var kind = undo ? file.Change.Staged : file.Change.Unstaged;
         var title = undo ? "HEAD  " + ShortId(file.Root.State.Branch.Oid) : index;
-        var right = undo ? index : T("工作区", "Working Tree");
-        string label = Path.GetFileName(file.Path) + (undo ? T(" · 已暂存", " · Staged") : T(" · 更改", " · Changes"));
+        var right = undo ? index : Tr("diff.staging.workingTree");
+        string label = Path.GetFileName(file.Path) + (undo ? Tr("diff.staging.staged") : Tr("diff.staging.changes"));
         await LoadComparison(file.Root, id, file.Path, label, () => StagingTexts(file, side), (before, after) =>
         {
             var fullPath = file.Root.Resolve(file.Path);
@@ -64,11 +64,11 @@ internal sealed partial class WorkspaceView
         if (Busy || committing || !staging) return;
         bool worktree = side == Side.Worktree;
         if (worktree && IsDirty(file.Key))
-            throw new InvalidOperationException(T("请先保存要暂存的文件。", "Save this editor before staging."));
+            throw new InvalidOperationException(Tr("diff.staging.saveThisEditorBeforeStaging"));
         await ChangeIndex(StageTitle(side), [file], (root, _) => Task.Run(() =>
         {
             if (StagingTexts(file, side) != (before, after))
-                throw new IOException(T("文件已变化，请重新打开差异。", "The file changed. Reopen the diff."));
+                throw new IOException(Tr("diff.staging.theFileChangedReopenThe"));
             root.Repo.UpdateIndexText(file.Path, worktree ? before : after, content, worktree);
         }));
     }
@@ -91,7 +91,7 @@ internal sealed partial class DiffView
             foreach (var pane in new[] { old, next, unified })
                 pane.Editor.TextArea.SelectionChanged += (_, _) => { if (!disposed) UpdateFragment(); };
         }
-        tools.Children.Add(Btn(stage.Undo ? T("− 取消暂存文件", "− Unstage File") : T("+ 暂存文件", "+ Stage File"), stage.File));
+        tools.Children.Add(Btn(stage.Undo ? Tr("diff.staging.unstageFile") : Tr("diff.staging.stageFile"), stage.File));
     }
 
     void UpdateFragment()
@@ -101,8 +101,8 @@ internal sealed partial class DiffView
         fragment.IsEnabled = !Dirty && !recalculating;
         bool range = Focused.Editor.SelectionLength > 0;
         fragment.Content = stage.Undo
-            ? range ? T("− 取消暂存所选行", "− Unstage Selected Lines") : T("− 取消暂存当前块", "− Unstage Block")
-            : range ? T("+ 暂存所选行", "+ Stage Selected Lines") : T("+ 暂存当前块", "+ Stage Block");
+            ? range ? Tr("diff.staging.unstageSelectedLines") : Tr("diff.staging.unstageBlock")
+            : range ? Tr("diff.staging.stageSelectedLines") : Tr("diff.staging.stageBlock");
     }
 
     async Task StageFragment()

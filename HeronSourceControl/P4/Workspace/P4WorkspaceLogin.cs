@@ -49,7 +49,7 @@ public sealed partial class P4ChangelistSource
         if (problem != P4LoginProblem.None) return problem;
         var rows = ReadTagged(result.Output);
         if (result.ExitCode != 0 || !rows.Any(row => string.Equals(Value(row, "User"), connection.User, StringComparison.Ordinal)))
-            throw new IOException("未能核对当前 P4 账号的登录状态，请检查连接或在 P4V 中确认。");
+            throw new IOException(Tr("workspace.cannotCheckLogin"));
         return P4LoginProblem.None;
     }
 
@@ -57,11 +57,11 @@ public sealed partial class P4ChangelistSource
         CancellationToken token)
     {
         if (password.Length == 0 || password.Contains('\r') || password.Contains('\n'))
-            throw new ArgumentException("请输入单行 P4 密码，或通过 P4V 登录。");
+            throw new ArgumentException(Tr("workspace.passwordSingleLine"));
         // No password on the command line, in settings, or in error output. P4V handles interactive SSO.
         var result = await RunAsync(root, ["login"], TimeSpan.FromSeconds(30), token, password + "\n", connection,
             reportAuthentication: false).ConfigureAwait(false);
         if (result.ExitCode != 0 || await InspectWorkspaceLoginAsync(root, connection, token).ConfigureAwait(false) != P4LoginProblem.None)
-            throw new IOException("P4 登录未成功。请核对密码，或在 P4V 中使用单点登录。");
+            throw new IOException(Tr("workspace.loginFailed"));
     }
 }

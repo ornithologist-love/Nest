@@ -22,7 +22,7 @@ public interface IMindMapEditorController
     internal void PastePicture(MindMapNode node, PictureAsset picture)
     {
         if (SelectedNodes.Count == 1 && SelectedNodes.Contains(node))
-            StyleSelection(style => style.WithPicture(picture), "粘贴图片");
+            StyleSelection(style => style.WithPicture(picture), Tr("history.pasteImage"));
     }
     void ToggleCollapse(MindMapNode node);
     MindMapNode AddFloating(double x, double y);

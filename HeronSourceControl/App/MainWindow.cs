@@ -67,7 +67,7 @@ internal sealed partial class MainWindow : ShellWindow
         e.Cancel = true;
         if (opening || tabs.Any(t => t.Busy) || clients.Any(c => c.Reverting))
         {
-            await Forms.Alert(this, AppInfo.ProductName, T("正在执行操作，请完成后再关闭。", "An operation is still running."));
+            await Forms.Alert(this, AppInfo.ProductName, Tr("window.anOperationIsStillRunning"));
             return;
         }
         foreach (var tab in tabs.ToArray())
@@ -119,13 +119,13 @@ internal sealed partial class MainWindow : ShellWindow
 
     IEnumerable<Control> ProjectMenu()
     {
-        yield return Item(T("我的变更", "My changes"), ShowHome, true, "Ctrl+1");
-        yield return Item(T("打开 Git 仓库…", "Open Git repository…"), OpenPicker, true, "Ctrl+O");
-        yield return Item(T("添加 P4 工作区…", "Add P4 workspace…"), () => PickClient(addSource));
+        yield return Item(Tr("p4.review.myChanges"), ShowHome, true, "Ctrl+1");
+        yield return Item(Tr("window.openGitRepository"), OpenPicker, true, "Ctrl+O");
+        yield return Item(Tr("window.addP4Workspace"), () => PickClient(addSource));
         yield return Item(Tr("welcome.new"), InitRepo);
         yield return Item(Tr("welcome.clone"), Clone);
-        yield return Item(T("P4 变更列表和文件历史", "P4 changelists and file history"), () => ShowPerforce([]), true, "Ctrl+D2");
-        yield return Item(T("查看或对比文件…", "View or compare files…"), PickComparison, true, "Ctrl+Shift+O");
+        yield return Item(Tr("window.p4ChangelistsAndFileHistory"), () => ShowPerforce([]), true, "Ctrl+D2");
+        yield return Item(Tr("window.viewOrCompareFiles"), PickComparison, true, "Ctrl+Shift+O");
         if (RecentProjects.Paths.Count == 0) yield break;
         yield return new Separator();
         foreach (var path in RecentProjects.Paths.Take(12))
@@ -169,7 +169,7 @@ internal sealed partial class MainWindow : ShellWindow
                 else foreach (var child in Walk(item.Items.OfType<Control>())) yield return child;
             }
         }
-        var choice = await Forms.Pick(this, T("搜索操作", "Find action"), Walk(MainMenu()),
+        var choice = await Forms.Pick(this, Tr("window.findAction"), Walk(MainMenu()),
             x => x.Header + "   " + x.InputGesture);
         if (choice != null) choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
@@ -246,9 +246,9 @@ internal sealed partial class MainWindow : ShellWindow
             button.Padding = new(14, 4);
             return button;
         }
-        var p4 = ActionButton(IconId.Module, T("添加 P4 工作区", "Add P4 workspace"), () => Task.CompletedTask);
+        var p4 = ActionButton(IconId.Module, Tr("window.addP4Workspace2"), () => Task.CompletedTask);
         p4.Click += (_, _) => PickClient(p4);
-        var actions = Line(10, ActionButton(IconId.Folder, T("打开 Git 仓库", "Open Git repository"), OpenPicker, true),
+        var actions = Line(10, ActionButton(IconId.Folder, Tr("window.openGitRepository2"), OpenPicker, true),
             p4, ActionButton(IconId.Branch, Tr("welcome.clone"), Clone));
         var warning = Wrap("", Yellow);
         warning.IsVisible = false;
@@ -266,7 +266,7 @@ internal sealed partial class MainWindow : ShellWindow
         var brand = Line(12, logo, Label(AppInfo.ProductName, Ink, 26, true));
         if (!hasRecent)
         {
-            var hint = Label(T("将仓库文件夹拖到窗口，或按 Ctrl+O 打开", "Drop a repository here or press Ctrl+O to open one"), Dim);
+            var hint = Label(Tr("window.dropARepositoryHereOr"), Dim);
             actions.HorizontalAlignment = brand.HorizontalAlignment = hint.HorizontalAlignment = H.Center;
             var start = Card(Pad(Stack(22, brand, actions, hint, warning), 48, 42));
             start.HorizontalAlignment = H.Center;
@@ -305,7 +305,7 @@ internal sealed partial class MainWindow : ShellWindow
     async Task Clone()
     {
         var url = Input("URL");
-        var destination = Input(T("本地目录", "Directory"));
+        var destination = Input(Tr("window.directory"));
         string auto = "";
         url.TextChanged += (_, _) =>
         {
@@ -315,12 +315,12 @@ internal sealed partial class MainWindow : ShellWindow
             destination.Text = auto;
         };
         if (!await Forms.Show(this, Tr("clone.title"), Stack(10, Forms.Field("URL", url),
-            Forms.Field(T("目录", "Directory"), Forms.PathField(destination))), Tr("clone.confirm"), 580,
+            Forms.Field(Tr("window.directory2"), Forms.PathField(destination))), Tr("clone.confirm"), 580,
             focus: url, validate: () =>
             {
                 var dir = Empty(destination.Text);
-                if (dir == null || Empty(url.Text) == null) return T("请填写地址和目录", "Enter the URL and directory");
-                if (!Path.IsPathFullyQualified(dir)) return T("请输入绝对路径", "Use an absolute path");
+                if (dir == null || Empty(url.Text) == null) return Tr("window.enterTheUrlAndDirectory");
+                if (!Path.IsPathFullyQualified(dir)) return Tr("window.useAnAbsolutePath");
                 return File.Exists(dir) || Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()
                     ? Tr("clone.error.exists") : null;
             })) return;
@@ -335,7 +335,7 @@ internal sealed partial class MainWindow : ShellWindow
         try
         {
             if (closing) return;
-            activity.Text = T("正在打开仓库…", "Opening repository…");
+            activity.Text = Tr("window.openingRepository");
             var root = await Task.Run(() => new Root(create?.Invoke() ?? Repository.Open(Path.GetFullPath(path))));
             var existing = FindRoot(root.Folder);
             if (existing != null)

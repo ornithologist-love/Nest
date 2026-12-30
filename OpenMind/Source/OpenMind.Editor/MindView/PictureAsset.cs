@@ -20,9 +20,9 @@ internal sealed class PictureAsset
     public static PictureAsset For(TopicStyle style)
     {
         if (style.Asset is { } asset && asset.Preview == style.Picture) return asset;
-        var preview = style.Picture ?? throw new InvalidDataException("节点缺少图片。");
+        var preview = style.Picture ?? throw new InvalidDataException(Tr("error.missingPicture"));
         var bytes = Convert.FromBase64String(preview);
-        if (!TopicStyle.IsPicture(bytes)) throw new InvalidDataException("节点图片无效。");
+        if (!TopicStyle.IsPicture(bytes)) throw new InvalidDataException(Tr("error.invalidPicture"));
         return new PictureAsset(bytes, "png", preview);
     }
 }

@@ -6,8 +6,8 @@ internal sealed partial class WorkspaceView
     static string SourceID(string folder) => "git:" +
         (OperatingSystem.IsWindows() ? folder.ToUpperInvariant() : folder);
 
-    static ChangeProvider GitProvider => new("Git", IconId.Branch, T("仓库操作", "Repository"),
-        T("打开 Git 仓库", "Open Git repository"));
+    static ChangeProvider GitProvider => new("Git", IconId.Branch, Tr("git.changes.repository"),
+        Tr("window.openGitRepository2"));
 
     internal ChangeSource GitSource(Root root)
     {
@@ -41,11 +41,11 @@ internal sealed partial class WorkspaceView
         }
         else Add(ChangeLayer.Local, Side.Changelist, f => f.Change.Conflict == null);
 
-        var scope = new ChangeScope(id, T("本地变更", "Local changes"), "", root.Name + " · " + root.Branch, [.. sections]);
+        var scope = new ChangeScope(id, Tr("git.changes.localChanges"), "", root.Name + " · " + root.Branch, [.. sections]);
         return new(id.Source, root.Name, GitProvider, root.Branch, root.Folder, [scope], () => Refresh(false),
             () => host.ShowRepository(root),
             () => root == Primary ? host.CloseProject(this) : ManageRoots(),
-            root.HasStatus ? null : T("正在读取变更…", "Reading changes…"),
+            root.HasStatus ? null : Tr("review.workingCopies.readingChanges"),
             ParentID: root.Superproject is { } parent ? SourceID(parent) : null);
     }
 
@@ -53,8 +53,8 @@ internal sealed partial class WorkspaceView
     {
         var root = file.Root;
         var path = file.Path;
-        string left = side == Side.Worktree ? T("暂存区", "Index") : "HEAD  " + ShortId(root.State.Branch.Oid);
-        string right = side == Side.Index ? T("暂存区", "Index") : T("工作区", "Working tree");
+        string left = side == Side.Worktree ? Tr("diff.staging.index") : "HEAD  " + ShortId(root.State.Branch.Oid);
+        string right = side == Side.Index ? Tr("diff.staging.index") : Tr("p4.changes.workingTree");
         var local = side == Side.Index ? null : root.Resolve(path);
         if (file.Change.IsSubmodule)
         {

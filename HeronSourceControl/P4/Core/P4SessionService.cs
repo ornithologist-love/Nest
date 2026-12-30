@@ -30,7 +30,7 @@ internal static class P4SessionInterpreter
     public static P4TrustStatus InterpretTrust(bool commandSucceeded, P4FailureKind kind, string text)
     {
         if (text.Contains("Only SSL connections require trust", StringComparison.OrdinalIgnoreCase))
-            return new(true, false, P4FailureKind.None, "非 SSL 连接无需信任确认");
+            return new(true, false, P4FailureKind.None, P4Text.Tr("transport.session.nonSsl", "非 SSL 连接无需信任确认"));
         return commandSucceeded
             ? new(true, true, P4FailureKind.None, FirstLine(text))
             : new(false, true, kind, FirstLine(text));
@@ -62,14 +62,14 @@ public sealed class P4SessionService(IP4Transport? transport = null, TimeSpan? t
     {
         try { return await ProbeAsync(token => _transport.InspectTicket(context ?? P4CallContext.ForEnvironment(), token), cancellationToken).ConfigureAwait(false); }
         catch (Exception ex) when (ex is TimeoutException or P4Exception) { return new(false, "", "", P4FailureKind.Unknown, ex.Message); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, "", "", P4FailureKind.Unknown, "P4 会话预检失败：" + ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, "", "", P4FailureKind.Unknown, P4Text.Tr("transport.session.precheckFailed", "P4 会话预检失败：{0}", ex.Message)); }
     }
 
     public async Task<P4TrustStatus> InspectTrustAsync(CancellationToken cancellationToken = default)
     {
         try { return await ProbeAsync(token => _transport.InspectTrust(context ?? P4CallContext.ForEnvironment(), token), cancellationToken).ConfigureAwait(false); }
         catch (Exception ex) when (ex is TimeoutException or P4Exception) { return new(false, false, P4FailureKind.Unknown, ex.Message); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, false, P4FailureKind.Unknown, "P4 会话预检失败：" + ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, false, P4FailureKind.Unknown, P4Text.Tr("transport.session.precheckFailed", "P4 会话预检失败：{0}", ex.Message)); }
     }
 
     private async Task<T> ProbeAsync<T>(Func<CancellationToken, Task<T>> probe, CancellationToken cancellationToken)
@@ -81,7 +81,7 @@ public sealed class P4SessionService(IP4Transport? transport = null, TimeSpan? t
             return await probe(request.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { throw new TimeoutException($"P4 会话预检超时（超过 {_timeout.TotalSeconds:0} 秒）"); }
+        catch (OperationCanceledException) { throw new TimeoutException(P4Text.Tr("transport.session.precheckTimeout", "P4 会话预检超时（超过 {0:0} 秒）", _timeout.TotalSeconds)); }
     }
 
     /// <summary>会话不可用且原因确定时的拦截提示；返回空串表示可以继续（未知探测结果不阻塞）。</summary>
@@ -96,18 +96,18 @@ public sealed class P4SessionService(IP4Transport? transport = null, TimeSpan? t
     }
 
     public static string Describe(P4SessionSnapshot snapshot) =>
-        $"{DescribeTicket(snapshot.Ticket)}；{DescribeTrust(snapshot.Trust)}";
+        P4Text.Tr("transport.session.summaryJoin", "{0}；{1}", DescribeTicket(snapshot.Ticket), DescribeTrust(snapshot.Trust));
 
     private static string DescribeTicket(P4TicketStatus ticket)
     {
-        if (!ticket.LoggedIn) return $"未登录（{P4Failure.Describe(ticket.Failure)}）";
-        if (string.IsNullOrWhiteSpace(ticket.User)) return "已登录";
+        if (!ticket.LoggedIn) return P4Text.Tr("transport.session.notLoggedIn", "未登录（{0}）", P4Failure.Describe(ticket.Failure));
+        if (string.IsNullOrWhiteSpace(ticket.User)) return P4Text.Tr("transport.session.loggedIn", "已登录");
         return string.IsNullOrWhiteSpace(ticket.Lifetime)
-            ? $"已登录（{ticket.User}）"
-            : $"已登录（{ticket.User}，票据 {ticket.Lifetime}）";
+            ? P4Text.Tr("transport.session.loggedInUser", "已登录（{0}）", ticket.User)
+            : P4Text.Tr("transport.session.loggedInTicket", "已登录（{0}，票据 {1}）", ticket.User, ticket.Lifetime);
     }
 
     private static string DescribeTrust(P4TrustStatus trust) => trust.Trusted
-        ? trust.SslCheckRequired ? "信任正常" : "非 SSL 连接无需信任确认"
-        : $"信任异常（{P4Failure.Describe(trust.Failure)}）";
+        ? trust.SslCheckRequired ? P4Text.Tr("transport.session.trustOk", "信任正常") : P4Text.Tr("transport.session.nonSsl", "非 SSL 连接无需信任确认")
+        : P4Text.Tr("transport.session.trustBad", "信任异常（{0}）", P4Failure.Describe(trust.Failure));
 }

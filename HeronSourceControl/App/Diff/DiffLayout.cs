@@ -154,7 +154,7 @@ internal sealed partial class DiffView
         foldButton.IsVisible = folds.Length != 0;
         bool folded = Folded;
         foldButton.Content = Line(5, Icons.Create(folded ? IconId.ExpandAll : IconId.CollapseAll, 14),
-            Label(folded ? T("展开全部", "Expand all") : T("折叠未改动", "Fold unchanged"), Ink, 12));
+            Label(folded ? Tr("tree.expandAll2") : Tr("diff.foldUnchanged"), Ink, 12));
     }
 
     void ApplyFolds()

@@ -219,7 +219,7 @@ internal sealed class TextDiffPane : Heron.ClientControls.Text.TextCanvas
                     // Rules above and below keep a folded region from reading as one more line of source.
                     context.FillRectangle(separator, new Rect(0, top, view.Bounds.Width, 1));
                     context.FillRectangle(separator, new Rect(0, top + visible.Height - 1, view.Bounds.Width, 1));
-                    var label = new FormattedText($"⋯ {row.HiddenLines} 行未修改", CultureInfo.InvariantCulture,
+                    var label = new FormattedText(Tr("diff.hiddenUnchanged", row.HiddenLines), CultureInfo.InvariantCulture,
                         Avalonia.Media.FlowDirection.LeftToRight, LabelTypeface, 11, secondary);
                     context.DrawText(label, new Point(owner.GutterWidth + 8, top + (visible.Height - label.Height) / 2));
                     continue;

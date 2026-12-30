@@ -81,8 +81,7 @@ internal static class MediaFoundation
     internal static void Check(int hr, string operation)
     {
         if (hr < 0)
-            throw new COMException($"{operation} failed (0x{hr:X8}). " +
-                (Marshal.GetExceptionForHR(hr)?.Message ?? "Windows media error."), hr);
+            throw new COMException(Tr("errors.mediaFailed", operation, hr, Marshal.GetExceptionForHR(hr)?.Message ?? Tr("errors.windowsMedia")), hr);
     }
 
     internal static void Release(ref IntPtr pointer)
@@ -164,30 +163,30 @@ internal sealed class MediaFoundationWriter : IDisposable
         IntPtr inputType = IntPtr.Zero;
         try
         {
-            MediaFoundation.Check(MediaFoundation.MFCreateAttributes(out attributes, 2), "Create writer attributes");
+            MediaFoundation.Check(MediaFoundation.MFCreateAttributes(out attributes, 2), Tr("media.writerAttrs"));
             MediaFoundation.SetUInt32(attributes, MediaFoundation.HardwareTransforms, 1);
             // Capture is paced by the monotonic clock, so the sink need not pace it again.
             MediaFoundation.SetUInt32(attributes, MediaFoundation.DisableThrottling, 1);
             MediaFoundation.Check(MediaFoundation.MFCreateSinkWriterFromURL(path, IntPtr.Zero, attributes, out _writer),
-                "Create MP4 sink writer");
+                Tr("media.sinkWriter"));
 
-            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out outputType), "Create output media type");
+            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out outputType), Tr("media.createOutputType"));
             SetVideoFormat(outputType, MediaFoundation.H264, width, height, fps);
             var bitrate = (uint)Math.Clamp((long)width * height * fps / 4, 2_000_000, 40_000_000);
             MediaFoundation.SetUInt32(outputType, MediaFoundation.AverageBitrate, bitrate);
             MediaFoundation.SetUInt32(outputType, MediaFoundation.VideoProfile, 100); // H.264 High profile.
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.AddStreamMethod>(_writer, 3)
-                (_writer, outputType, out _streamIndex), "Add H.264 video stream");
+                (_writer, outputType, out _streamIndex), Tr("media.addH264"));
 
-            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out inputType), "Create input media type");
+            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out inputType), Tr("media.createInputType"));
             SetVideoFormat(inputType, MediaFoundation.Rgb32, width, height, fps);
             // MF stride is positive for top-down images. Explicitly declare it rather
             // than depending on a codec's default interpretation of RGB32 buffers.
             MediaFoundation.SetUInt32(inputType, MediaFoundation.DefaultStride, checked((uint)width * 4));
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SetInputMethod>(_writer, 4)
-                (_writer, _streamIndex, inputType, IntPtr.Zero), "Configure RGB32 video input");
+                (_writer, _streamIndex, inputType, IntPtr.Zero), Tr("media.rgbInput"));
             if (includeAudio) _audioStreamIndex = AddAudioStream();
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(_writer, 5)(_writer), "Begin MP4 recording");
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(_writer, 5)(_writer), Tr("media.beginMp4"));
             _begun = true;
         }
         catch
@@ -208,16 +207,16 @@ internal sealed class MediaFoundationWriter : IDisposable
         nint input = 0, output = 0;
         try
         {
-            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out output), "Create AAC media type");
+            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out output), Tr("media.createAacType"));
             SetAudioFormat(output, Aac, 20000); // 160 kb/s AAC-LC stereo.
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.AddStreamMethod>(_writer, 3)
-                (_writer, output, out uint stream), "Add AAC audio stream");
+                (_writer, output, out uint stream), Tr("media.addAac"));
 
-            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out input), "Create PCM media type");
+            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out input), Tr("media.createPcmType"));
             SetAudioFormat(input, Pcm, WasapiCapture.SampleRate * WasapiCapture.BytesPerFrame);
             MediaFoundation.SetUInt32(input, AudioBlockAlignment, WasapiCapture.BytesPerFrame);
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SetInputMethod>(_writer, 4)
-                (_writer, stream, input, 0), "Configure PCM audio input");
+                (_writer, stream, input, 0), Tr("media.pcmInput"));
             return stream;
         }
         finally
@@ -250,9 +249,9 @@ internal sealed class MediaFoundationWriter : IDisposable
     internal void WriteFrame(Bitmap bitmap, long sampleTime, long duration)
     {
         if (!_begun || _finalized)
-            throw new InvalidOperationException("The MP4 writer is not accepting frames.");
+            throw new InvalidOperationException(Tr("errors.writerFrames"));
         if (bitmap.Width != _width || bitmap.Height != _height)
-            throw new ArgumentException("The captured frame does not match the recording dimensions.", nameof(bitmap));
+            throw new ArgumentException(Tr("errors.frameSizeMismatch"), nameof(bitmap));
 
         IntPtr buffer = IntPtr.Zero;
         BitmapData? pixels = null;
@@ -260,16 +259,16 @@ internal sealed class MediaFoundationWriter : IDisposable
         try
         {
             var length = checked((uint)(_width * _height * 4));
-            MediaFoundation.Check(MediaFoundation.MFCreateMemoryBuffer(length, out buffer), "Allocate video frame");
+            MediaFoundation.Check(MediaFoundation.MFCreateMemoryBuffer(length, out buffer), Tr("media.allocVideo"));
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.LockBufferMethod>(buffer, 3)
-                (buffer, out var destination, out _, out _), "Lock video frame");
+                (buffer, out var destination, out _, out _), Tr("media.lockVideo"));
             locked = true;
             pixels = bitmap.LockBits(new Rectangle(0, 0, _width, _height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
             MediaFoundation.Check(MediaFoundation.MFCopyImage(destination, _width * 4,
-                pixels.Scan0, pixels.Stride, (uint)_width * 4, (uint)_height), "Copy captured pixels");
+                pixels.Scan0, pixels.Stride, (uint)_width * 4, (uint)_height), Tr("media.copyPixels"));
             bitmap.UnlockBits(pixels);
             pixels = null;
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(buffer, 4)(buffer), "Unlock video frame");
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(buffer, 4)(buffer), Tr("media.unlockVideo"));
             locked = false;
             WriteSample(_streamIndex, buffer, length, sampleTime, duration);
         }
@@ -286,7 +285,7 @@ internal sealed class MediaFoundationWriter : IDisposable
     internal unsafe void WriteAudio(ReadOnlySpan<short> samples, long firstFrame, int frames)
     {
         if (_audioStreamIndex is not uint stream || !_begun || _finalized)
-            throw new InvalidOperationException("The MP4 writer is not accepting audio samples.");
+            throw new InvalidOperationException(Tr("errors.writerAudio"));
 
         nint buffer = 0;
         bool locked = false;
@@ -294,12 +293,12 @@ internal sealed class MediaFoundationWriter : IDisposable
         {
             var bytes = MemoryMarshal.AsBytes(samples);
             uint length = checked((uint)bytes.Length);
-            MediaFoundation.Check(MediaFoundation.MFCreateMemoryBuffer(length, out buffer), "Allocate audio samples");
+            MediaFoundation.Check(MediaFoundation.MFCreateMemoryBuffer(length, out buffer), Tr("media.allocAudio"));
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.LockBufferMethod>(buffer, 3)
-                (buffer, out nint destination, out _, out _), "Lock audio samples");
+                (buffer, out nint destination, out _, out _), Tr("media.lockAudio"));
             locked = true;
             bytes.CopyTo(new Span<byte>((void*)destination, bytes.Length));
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(buffer, 4)(buffer), "Unlock audio samples");
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SimpleMethod>(buffer, 4)(buffer), Tr("media.unlockAudio"));
             locked = false;
             long timestamp = AudioTime(firstFrame);
             WriteSample(stream, buffer, length, timestamp, AudioTime(firstFrame + frames) - timestamp);
@@ -318,13 +317,13 @@ internal sealed class MediaFoundationWriter : IDisposable
         nint sample = 0;
         try
         {
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.UInt32Method>(buffer, 6)(buffer, length), "Set sample length");
-            MediaFoundation.Check(MediaFoundation.MFCreateSample(out sample), "Create media sample");
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.PointerMethod>(sample, 42)(sample, buffer), "Attach sample buffer");
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.Int64Method>(sample, 36)(sample, timestamp), "Set sample timestamp");
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.Int64Method>(sample, 38)(sample, duration), "Set sample duration");
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.UInt32Method>(buffer, 6)(buffer, length), Tr("media.sampleLength"));
+            MediaFoundation.Check(MediaFoundation.MFCreateSample(out sample), Tr("media.createSample"));
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.PointerMethod>(sample, 42)(sample, buffer), Tr("media.attachBuffer"));
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.Int64Method>(sample, 36)(sample, timestamp), Tr("media.sampleTimestamp"));
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.Int64Method>(sample, 38)(sample, duration), Tr("media.sampleDuration"));
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.WriteSampleMethod>(_writer, 6)
-                (_writer, stream, sample), "Encode media sample");
+                (_writer, stream, sample), Tr("media.encodeSample"));
         }
         finally { MediaFoundation.Release(ref sample); }
     }

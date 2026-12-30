@@ -70,7 +70,7 @@ public static class MindMapLayoutMetrics
         };
     }
 
-    public static Size EstimateNodeSize(MindMapNode node, int level, string placeholder = "Topic")
+    public static Size EstimateNodeSize(MindMapNode node, int level, string? placeholder = null)
     {
         var metrics = GetSizeMetrics(level);
         var style = node.Layout.Style;
@@ -78,7 +78,7 @@ public static class MindMapLayoutMetrics
             metrics = metrics with { FontSize = style.Visual.FontSize.Value };
         if (style.Shape is TopicShape.Diamond or TopicShape.Hexagon)
             metrics = metrics with { Padding = new Thickness(Math.Max(20, metrics.FontSize * 1.4), Math.Max(8, metrics.FontSize * .65)) };
-        var text = string.IsNullOrWhiteSpace(node.Title) ? placeholder : node.Title.Trim();
+        var text = string.IsNullOrWhiteSpace(node.Title) ? placeholder ?? Tr("defaults.topic") : node.Title.Trim();
         var paddingWidth = metrics.Padding.Left + metrics.Padding.Right;
         var paddingHeight = metrics.Padding.Top + metrics.Padding.Bottom;
         var minContentWidth = Math.Max(12, metrics.MinWidth - paddingWidth);

@@ -1,0 +1,7 @@
+{
+  "settings.language": { "zh-Hans": "语言", "en": "Language" },
+  "settings.followSystem": { "zh-Hans": "跟随系统", "en": "Follow system" },
+  "settings.zhHans": { "zh-Hans": "简体中文", "en": "简体中文" },
+  "settings.english": { "zh-Hans": "English", "en": "English" },
+  "settings.restart": { "zh-Hans": "语言将在重启后生效", "en": "Language takes effect after restart" }
+}

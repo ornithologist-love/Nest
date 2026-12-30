@@ -6,10 +6,13 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Heron.ClientControls.csproj" Private="false" />
+    <HeronText Include="I18n/*.json" />
     <Compile Include="$(HeronSourceRoot)/Source/ClientFramework/PluginSupport/PluginApplication.cs" Link="PluginApplication.cs" />
     <Compile Include="$(HeronSourceRoot)/Source/ClientFramework/PluginSupport/PluginActionPage.cs" Link="PluginActionPage.cs" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../App/Assets/navigation.png" Link="navigation.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../App/Assets/HeronSourceControl.png" Link="icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

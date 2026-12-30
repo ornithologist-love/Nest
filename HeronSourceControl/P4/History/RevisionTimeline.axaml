@@ -1,34 +1,34 @@
-<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:HeronUAssetDiff"
         x:Class="HeronUAssetDiff.RevisionTimeline"
         x:CompileBindings="True"
         Width="980" Height="680" MinWidth="590" MinHeight="410"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Title="版本时间轴">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Title="{i:Localized history.timelineTitle, Catalog={x:Static l10n:P4L10n.Catalog}}">
   <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="9">
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
       <TextBlock VerticalAlignment="Center" x:Name="FileName" FontWeight="SemiBold" FontSize="16" TextTrimming="PrefixCharacterEllipsis" />
       <Button x:Name="PinPicture" Grid.Column="1" IsVisible="False" Classes="contentButton buttonSecondary buttonSmall"
-              Click="OnPinPicture" ToolTip.Tip="Ctrl+Shift+D 固定或取消固定一版。翻页或放大后，按 Ctrl+D 与选中版对比。" />
-      <Button x:Name="ComparePictures" Grid.Column="2" Click="OnComparePictures" Content="对比两版" IsVisible="False"
-                Classes="contentButton buttonPrimary buttonSmall" ToolTip.Tip="Ctrl+D 比较选中的两版，不改动工作区。" />
+              Click="OnPinPicture" ToolTip.Tip="{i:Localized history.pinTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <Button x:Name="ComparePictures" Grid.Column="2" Click="OnComparePictures" Content="{i:Localized history.compareTwo, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False"
+                Classes="contentButton buttonPrimary buttonSmall" ToolTip.Tip="{i:Localized history.compareTwoTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
     </Grid>
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-      <ToggleButton x:Name="SheetMode" Grid.Column="1" Content="按图找版本" IsVisible="False"
-                    ToolTip.Tip="每页只读取六个版本。双击缩略图可查看大图。" Click="OnSheetMode" />
+      <ToggleButton x:Name="SheetMode" Grid.Column="1" Content="{i:Localized history.findByImage, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False"
+                    ToolTip.Tip="{i:Localized history.sheetTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSheetMode" />
       <Grid x:Name="PageNavigation" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" IsVisible="False">
-        <Button x:Name="NewerPage" Content="较新版本" Click="OnPage" Classes="contentButton buttonQuiet buttonSmall" />
+        <Button x:Name="NewerPage" Content="{i:Localized history.newerRevisions, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnPage" Classes="contentButton buttonQuiet buttonSmall" />
         <TextBlock x:Name="PageNumbers" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" />
-        <Button x:Name="OlderPage" Content="较早版本" Grid.Column="2" Click="OnPage" Classes="contentButton buttonQuiet buttonSmall" />
+        <Button x:Name="OlderPage" Content="{i:Localized history.olderRevisions, Catalog={x:Static l10n:P4L10n.Catalog}}" Grid.Column="2" Click="OnPage" Classes="contentButton buttonQuiet buttonSmall" />
       </Grid>
       <Grid x:Name="TimelineNavigation" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-      <Button x:Name="Previous" Content="上一版" Classes="contentButton buttonQuiet buttonSmall" Click="OnStep"
-              ToolTip.Tip="Ctrl+← 只读查看上一版" />
+      <Button x:Name="Previous" Content="{i:Localized history.previousRevision, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall" Click="OnStep"
+              ToolTip.Tip="{i:Localized history.previousTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       <Slider x:Name="Revisions" Grid.Column="1" Minimum="1" Maximum="2" TickFrequency="1" IsSnapToTickEnabled="True"
-              SmallChange="1" LargeChange="1" VerticalAlignment="Center" AutomationProperties.Name="版本时间轴" />
+              SmallChange="1" LargeChange="1" VerticalAlignment="Center" AutomationProperties.Name="{i:Localized history.timelineTitle, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       <TextBlock x:Name="VersionLabel" Grid.Column="2" MinWidth="68" VerticalAlignment="Center" />
-      <Button x:Name="Next" Grid.Column="3" Content="下一版" Classes="contentButton buttonQuiet buttonSmall" Click="OnStep"
-              ToolTip.Tip="Ctrl+→ 只读查看下一版" />
+      <Button x:Name="Next" Grid.Column="3" Content="{i:Localized history.nextRevision, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall" Click="OnStep"
+              ToolTip.Tip="{i:Localized history.nextTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </Grid>
     </Grid>
     <TextBlock x:Name="Caption" Grid.Row="2" TextWrapping="Wrap" MaxLines="3" ToolTip.Tip="{Binding #Caption.Text}" />
@@ -38,8 +38,8 @@
         <Image x:Name="Picture" Stretch="Uniform" IsVisible="False" />
         <ListBox x:Name="PictureTiles" SelectionMode="Multiple" Focusable="True" IsVisible="False" Background="Transparent" BorderThickness="0"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                 AutomationProperties.Name="图片历史缩略图" SelectionChanged="OnPictureSelected"
-                 AutomationProperties.HelpText="方向键选择，回车放大，Ctrl 选两版后按 Ctrl+D 对比，PageUp 和 PageDown 翻页">
+                 AutomationProperties.Name="{i:Localized history.pictureTiles, Catalog={x:Static l10n:P4L10n.Catalog}}" SelectionChanged="OnPictureSelected"
+                 AutomationProperties.HelpText="{i:Localized history.pictureHelpText, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <ListBox.Styles>
             <Style Selector="ListBoxItem">
               <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -51,9 +51,9 @@
           <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" Rows="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
         </ListBox>
         <Grid x:Name="TextContent" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="6">
-          <TextBox x:Name="Find" PlaceholderText="查找行内容、提交人或 CL 编号 (Ctrl+F)" TextChanged="OnSearch" />
+          <TextBox x:Name="Find" PlaceholderText="{i:Localized history.findPlaceholder, Catalog={x:Static l10n:P4L10n.Catalog}}" TextChanged="OnSearch" />
           <ListBox x:Name="Lines" Grid.Row="1" SelectionChanged="OnSelect" ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                   AutomationProperties.Name="逐行作者">
+                   AutomationProperties.Name="{i:Localized history.lineAuthors, Catalog={x:Static l10n:P4L10n.Catalog}}">
             <ListBox.Styles>
               <Style Selector="ListBoxItem"><Setter Property="Padding" Value="6,2" /><Setter Property="MinHeight" Value="24" /></Style>
             </ListBox.Styles>
@@ -71,9 +71,9 @@
         </Grid>
         <StackPanel Spacing="10" MaxWidth="530" HorizontalAlignment="Center" VerticalAlignment="Center">
           <TextBlock x:Name="Status" TextWrapping="Wrap" TextAlignment="Center" />
-          <Button x:Name="ReadFullThumbnail" Content="读取完整包看图" IsVisible="False" HorizontalAlignment="Center"
+          <Button x:Name="ReadFullThumbnail" Content="{i:Localized history.readFullPackage, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" HorizontalAlignment="Center"
                   Classes="contentButton buttonSecondary buttonSmall" Click="OnReadFullThumbnail"
-                  ToolTip.Tip="仅下载当前版本到临时目录。切换版本或关闭可取消，不写入工作区。" />
+                  ToolTip.Tip="{i:Localized history.readFullTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </StackPanel>
       </Grid>
     </Border>
@@ -81,17 +81,17 @@
       <TextBlock x:Name="Detail" Grid.ColumnSpan="2" Classes="textMeta" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                  ToolTip.Tip="{Binding #Detail.Text}" />
       <WrapPanel x:Name="SingleActions" Grid.Row="1" HorizontalAlignment="Right" ItemSpacing="6" LineSpacing="4">
-        <Button x:Name="InspectAsset" Content="查看属性" Classes="contentButton buttonSecondary buttonSmall"
-                Click="OnInspectAsset" ToolTip.Tip="Ctrl+Enter 读取此版完整 UE 资产，只读查看属性。" />
-        <Button x:Name="CopyRevision" Content="另存…" Classes="contentButton buttonSecondary buttonSmall"
-                Click="OnSaveCopy" ToolTip.Tip="Ctrl+S 把此版另存到工作区之外，不改动本地稿。" />
-        <Button x:Name="LocateRevision" Content="定位到历史" Classes="contentButton buttonQuiet buttonSmall"
-                Click="OnLocate" ToolTip.Tip="在文件历史中选中此版，不改变本地文件。" />
-        <Button x:Name="ViewCL" Content="查看整单" Classes="contentButton buttonSecondary buttonSmall" Click="OnChange" />
-        <Button x:Name="Fetch" Content="获取此版本到本地…" Classes="contentButton buttonSecondary buttonSmall"
-                Click="OnFetch" ToolTip.Tip="Ctrl+Alt+G 获取当前预览版本到本地，确认前可核对范围。" />
+        <Button x:Name="InspectAsset" Content="{i:Localized history.viewProperties, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall"
+                Click="OnInspectAsset" ToolTip.Tip="{i:Localized history.viewPropertiesTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <Button x:Name="CopyRevision" Content="{i:Localized history.saveAs, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall"
+                Click="OnSaveCopy" ToolTip.Tip="{i:Localized history.saveAsTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <Button x:Name="LocateRevision" Content="{i:Localized history.locateInHistory, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall"
+                Click="OnLocate" ToolTip.Tip="{i:Localized history.locateTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <Button x:Name="ViewCL" Content="{i:Localized common.viewChangelist, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall" Click="OnChange" />
+        <Button x:Name="Fetch" Content="{i:Localized common.getThisRevision, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall"
+                Click="OnFetch" ToolTip.Tip="{i:Localized history.fetchTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </WrapPanel>
-      <Button Grid.Row="1" Grid.Column="1" VerticalAlignment="Bottom" Content="关闭" Classes="contentButton buttonQuiet buttonSmall" Click="OnClose" />
+      <Button Grid.Row="1" Grid.Column="1" VerticalAlignment="Bottom" Content="{i:Localized common.close, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall" Click="OnClose" />
     </Grid>
   </Grid>
 </Window>

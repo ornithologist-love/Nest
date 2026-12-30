@@ -20,7 +20,7 @@ internal sealed partial class WorkspaceView
         {
             void Add(string title, string path, bool module, bool active, Func<Task> go)
             {
-                var button = Tip(Flat("", go), (module ? T("子模块", "Submodule") : T("仓库", "Repository")) + "   " + path);
+                var button = Tip(Flat("", go), (module ? Tr("tree.submodule") : Tr("workspace.repository")) + "   " + path);
                 var name = Label(title, active ? Ink : Dim, 13, active);
                 name.MaxWidth = 132;
                 button.Content = Line(5, Icons.Create(module ? IconId.Module : IconId.Folder, 15, active ? Jade : Dim), name);
@@ -41,8 +41,8 @@ internal sealed partial class WorkspaceView
         }
         nav.Children.Add(branch);
         var state = Target.State.Branch;
-        if (state.Behind != 0) nav.Children.Add(Tip(Label($"↓{state.Behind}", Jade, 12), T("待拉取", "Incoming")));
-        if (state.Ahead != 0) nav.Children.Add(Tip(Label($"↑{state.Ahead}", Green, 12), T("待推送", "Outgoing")));
+        if (state.Behind != 0) nav.Children.Add(Tip(Label($"↓{state.Behind}", Jade, 12), Tr("repo.incoming")));
+        if (state.Ahead != 0) nav.Children.Add(Tip(Label($"↑{state.Ahead}", Green, 12), Tr("repo.outgoing")));
         nav.Children.Add(SeparatorLine());
         Button ActionButton(IconId icon, string name, Func<Task> go)
         {
@@ -50,13 +50,13 @@ internal sealed partial class WorkspaceView
             b.Content = Line(6, Icons.Create(icon, 15, Dim), Label(name, Ink, 12));
             return b;
         }
-        nav.Children.Add(ActionButton(IconId.Fetch, T("抓取", "Fetch"), FetchCurrent));
-        nav.Children.Add(ActionButton(IconId.Update, T("拉取", "Pull"), UpdateCurrent));
-        nav.Children.Add(ActionButton(IconId.Push, T("推送", "Push"), PushCurrent));
-        var other = Line(3, ActionButton(IconId.History, T("历史", "History"), Sync(ShowLog)),
-            ActionButton(IconId.Module, T("子模块", "Submodules"), Submodules),
-            ActionButton(IconId.OpenWindow, T("工作树", "Worktrees"), Sync(() => Bottom("worktrees"))),
-            ActionButton(IconId.Tray, T("贮藏", "Stash"), Sync(() => OpenStash(false))),
+        nav.Children.Add(ActionButton(IconId.Fetch, Tr("repo.fetch"), FetchCurrent));
+        nav.Children.Add(ActionButton(IconId.Update, Tr("repo.pull"), UpdateCurrent));
+        nav.Children.Add(ActionButton(IconId.Push, Tr("push.push"), PushCurrent));
+        var other = Line(3, ActionButton(IconId.History, Tr("ai.tool.log"), Sync(ShowLog)),
+            ActionButton(IconId.Module, Tr("submodules.title"), Submodules),
+            ActionButton(IconId.OpenWindow, Tr("git.tab.worktrees"), Sync(() => Bottom("worktrees"))),
+            ActionButton(IconId.Tray, Tr("stash.stash"), Sync(() => OpenStash(false))),
             SeparatorLine(), Tool(IconId.Refresh, Tr("git.action.refresh") + "   F5", () => Refresh()));
         var toolbar = Columns("*,Auto", Scroll(nav, true), other);
         toolbar.SizeChanged += (_, _) =>
@@ -115,7 +115,7 @@ internal sealed partial class WorkspaceView
             }
             if (!Directory.Exists(Path.Combine(folder, ".git")) && !File.Exists(Path.Combine(folder, ".git")))
             {
-                Notice(T("子模块尚未初始化。", "Submodule is not initialized."), true);
+                Notice(Tr("repo.submoduleIsNotInitialized"), true);
                 return;
             }
             await AddRoot(folder);
@@ -128,11 +128,11 @@ internal sealed partial class WorkspaceView
     {
         var root = file.Root;
         string id = side == Side.Worktree ? "worktree" : side == Side.Index ? "index" : "local";
-        string title = Path.GetFileName(file.Path) + (side == Side.Index ? T(" · 已暂存", " · Staged") : T(" · 子模块", " · Submodule"));
+        string title = Path.GetFileName(file.Path) + (side == Side.Index ? Tr("diff.staging.staged") : Tr("repo.submodule"));
         return LoadComparison(root, id, file.Path, title, () => ModuleVersions(file, side),
             (before, after) => ModuleComparison(root, file.Path, before, after,
-            side == Side.Worktree ? T("暂存区", "Index") : "HEAD",
-            side == Side.Index ? T("暂存区", "Index") : T("工作区", "Working Tree")), module: true);
+            side == Side.Worktree ? Tr("diff.staging.index") : "HEAD",
+            side == Side.Index ? Tr("diff.staging.index") : Tr("diff.staging.workingTree")), module: true);
     }
 
     static (string, string) ModuleVersions(Entry file, Side side)
@@ -149,17 +149,16 @@ internal sealed partial class WorkspaceView
     Control ModuleComparison(Root root, string path, string before, string after, string leftTitle, string rightTitle,
         Func<Task>? show = null)
     {
-        var open = Btn(T("打开子模块", "Open Submodule"), show ?? (() => OpenModule(root, path)), true);
+        var open = Btn(Tr("repo.openSubmodule"), show ?? (() => OpenModule(root, path)), true);
         var heading = Columns("*,Auto", Line(9, Icons.Create(IconId.Module, 20, Jade), Label(path, Ink, 15, true)), open);
         Control Revision(string label, string hash, IBrush tone)
         {
             var id = new SelectableTextBlock { Text = Empty(hash) ?? "—", Foreground = tone, VerticalAlignment = V.Center, FontSize = 13 };
             return Pad(Columns("102,*", Label(label, Dim, 12), id), 12, 11, SectionFill);
         }
-        var body = Stack(10, heading, Label(T("子模块指针", "Submodule commit"), Dim, 12),
+        var body = Stack(10, heading, Label(Tr("repo.submoduleCommit"), Dim, 12),
             Revision(leftTitle, before, Red), Revision(rightTitle, after, Green));
-        if (before == after) body.Children.Add(Wrap(T("指向同一提交，打开子模块查看内部更改。",
-            "Both entries point to the same commit. Open the submodule to view local changes."), Dim));
+        if (before == after) body.Children.Add(Wrap(Tr("repo.bothEntriesPointToThe"), Dim));
         return Scroll(Pad(body, 18, 18));
     }
 }

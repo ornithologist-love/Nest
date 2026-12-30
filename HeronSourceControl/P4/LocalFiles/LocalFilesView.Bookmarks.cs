@@ -37,7 +37,7 @@ public sealed partial class LocalFilesView
                 });
                 return item;
             }
-            var edit = new MenuItem { Header = "编辑或移除书签" };
+            var edit = new MenuItem { Header = Tr("files.bookmark.editOrRemove") };
             foreach (var mark in CurrentBookmarks(ws).OrderBy(b => b.Slot == 0 ? 10 : b.Slot).ThenBy(b => b.Label))
             {
                 var item = Item(mark.Label, () => JumpToBookmark(ws, mark));
@@ -50,11 +50,11 @@ public sealed partial class LocalFilesView
             void Add(string path, string target)
             {
                 var old = FindBookmark(ws, path);
-                menu.Items.Add(Item(old == null ? $"为{target}添加书签…" : $"编辑{target}书签…",
+                menu.Items.Add(Item(old == null ? Tr("files.bookmark.addFor", target) : Tr("files.bookmark.editFor", target),
                     () => EditBookmark(ws, Relative(ws, path), old)));
             }
-            if (Selected() is [var one]) Add(one.Path, one.IsFolder ? "所选文件夹" : "所选文件");
-            Add(folder, "当前目录");
+            if (Selected() is [var one]) Add(one.Path, one.IsFolder ? Tr("files.bookmark.selectedFolder") : Tr("files.bookmark.selectedFile"));
+            Add(folder, Tr("files.bookmark.currentFolder"));
             if (edit.Items.Count != 0) menu.Items.Add(edit);
         };
     }
@@ -65,7 +65,7 @@ public sealed partial class LocalFilesView
     {
         if (workspace is not { } ws) return;
         var found = FindBookmark(ws, path);
-        menu.Add(found == null ? "添加书签…" : "编辑书签…", () => EditBookmark(ws, Relative(ws, path), found));
+        menu.Add(found == null ? Tr("files.bookmark.add") : Tr("files.bookmark.edit"), () => EditBookmark(ws, Relative(ws, path), found));
     }
 
     bool BookmarkShortcut(KeyEventArgs e)
@@ -100,31 +100,31 @@ public sealed partial class LocalFilesView
         var shortcut = new ComboBox
         {
             Name = "BookmarkKey", MinWidth = 148,
-            ItemsSource = slots.Select(i => i == 0 ? "无快捷键" : $"Ctrl+Shift+{i}").ToArray(),
+            ItemsSource = slots.Select(i => i == 0 ? Tr("files.bookmark.noShortcut") : $"Ctrl+Shift+{i}").ToArray(),
             SelectedIndex = old != null ? Array.IndexOf(slots, old.Slot) : Math.Min(1, slots.Length - 1)
         };
-        var save = Button("保存书签", true);
-        var remove = Button("移除书签");
+        var save = Button(Tr("files.bookmark.save"), true);
+        var remove = Button(Tr("files.bookmark.remove"));
         remove.IsVisible = old != null;
-        var cancel = Button("取消");
+        var cancel = Button(Tr("common.cancel"));
         var buttons = Line(remove, cancel, save);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         var warning = Note("");
         var fields = new StackPanel { Spacing = 10, Children =
         {
-            Note($"当前工作区   {ws.Name}"), Note(relative), Line(name, shortcut), warning,
+            Note(Tr("files.bookmark.workspace", ws.Name)), Note(relative), Line(name, shortcut), warning,
         } };
         var panel = new Grid { RowDefinitions = new("*,Auto"), Margin = new Thickness(18) };
         panel.Children.Add(new ScrollViewer { Content = fields });
         Grid.SetRow(buttons, 1);
         panel.Children.Add(buttons);
-        var dialog = Dialog(old == null ? "添加书签" : "编辑书签", panel, 552, 246);
+        var dialog = Dialog(old == null ? Tr("files.bookmark.addTitle") : Tr("files.bookmark.editTitle"), panel, 552, 246);
         void Validate()
         {
             var text = name.Text?.Trim() ?? "";
             var duplicate = others.Any(b => string.Equals(text, b.Label, StringComparison.OrdinalIgnoreCase));
             save.IsEnabled = text.Length > 0 && !duplicate && shortcut.SelectedIndex >= 0;
-            warning.Text = duplicate ? "当前工作区已有同名书签，请换个名字。" : "书签保存在本机。移除书签不会删除文件。";
+            warning.Text = duplicate ? Tr("files.bookmark.duplicate") : Tr("files.bookmark.localHint");
         }
         name.TextChanged += (_, _) => Validate();
         shortcut.SelectionChanged += (_, _) => Validate();
@@ -144,6 +144,6 @@ public sealed partial class LocalFilesView
                 ws.Name, relative, name.Text!.Trim(), slots[shortcut.SelectedIndex]));
         Bookmarks = next.ToArray();
         BookmarksChanged?.Invoke();
-        SetMessage(action == "save" ? $"已保存书签 · {name.Text!.Trim()}" : "已移除书签，文件未改变。");
+        SetMessage(action == "save" ? Tr("files.bookmark.saved", name.Text!.Trim()) : Tr("files.bookmark.removed"));
     }
 }

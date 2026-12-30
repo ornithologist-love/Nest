@@ -235,7 +235,7 @@ public static partial class MindMapDocumentCodec
             node.Note = string.Join(
                 Environment.NewLine,
                 row.Select((value, index) =>
-                    $"{(index < headers.Count ? headers[index] : string.Format(System.Globalization.CultureInfo.CurrentCulture, "列 {0}", index + 1))}: {value}"));
+                    $"{(index < headers.Count ? headers[index] : string.Format(System.Globalization.CultureInfo.CurrentCulture, Tr("import.column"), index + 1))}: {value}"));
             root.Children.Add(node);
         }
 

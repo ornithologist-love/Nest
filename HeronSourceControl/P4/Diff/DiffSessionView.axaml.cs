@@ -16,7 +16,7 @@ namespace HeronUAssetDiff;
 public sealed partial class DiffSessionView : UserControl, IDisposable
 {
     private static readonly StringComparer Identity = StringComparer.OrdinalIgnoreCase;
-    private static readonly AssetSnapshot MissingVersion = new("无此版本", [], []) { Attachments = new([]) };
+    private static readonly AssetSnapshot MissingVersion = new(Tr("diff.noSuchRevision"), [], []) { Attachments = new([]) };
     private readonly Dictionary<string, TreeViewItem> businessItems = new(Identity);
     private readonly Dictionary<string, TreeViewItem> diagnosticItems = new(Identity);
     private readonly ISet<(string Object, string Branch)> collapsed = new HashSet<(string, string)>();
@@ -70,7 +70,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
     private bool ShowUnifiedValues => unifiedLayout && !singleRevisionColumn;
     private double DefaultAttributeWidth => selected?.Kind == NavigationKind.Overview ? 250
         : sidePeekLayout ? 160 : singleRevisionColumn ? 250 : 220;
-    public string SessionTitle { get; private set; } = "新建比较";
+    public string SessionTitle { get; private set; } = Tr("diff.newCompare");
     internal event Action? NavigationStateChanged;
     internal bool IsTextComparison => textMode;
     internal IReadOnlyList<NavigationNode> BusinessNavigationRoots => businessRoots;
@@ -157,7 +157,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
             rightVersion = new(rightDisplay, after == null);
             titleOverride = title;
             UpdateSessionTitle();
-            return ShowHistoryImagesAsync(before, after, leftDisplay ?? "无此版本", rightDisplay ?? "无此版本",
+            return ShowHistoryImagesAsync(before, after, leftDisplay ?? Tr("diff.noSuchRevision"), rightDisplay ?? Tr("diff.noSuchRevision"),
                 cancellationToken, initial: true);
         }
         return CompareInputsAsync(opened: new(leftDisplay, rightDisplay, title, compareMissingSide, isText, inspect, workingRight),
@@ -358,14 +358,14 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
 
     private async void OnOpenLeft(object? sender, RoutedEventArgs e)
     {
-        if (busy || await PickFileAsync("打开左侧文件") is not { } path) return;
+        if (busy || await PickFileAsync(Tr("diff.openLeftFile")) is not { } path) return;
         LeftPathInput.Text = path;
         await CompareInputsAsync();
     }
 
     private async void OnOpenRight(object? sender, RoutedEventArgs e)
     {
-        if (busy || await PickFileAsync("打开右侧文件") is not { } path) return;
+        if (busy || await PickFileAsync(Tr("diff.openRightFile")) is not { } path) return;
         RightPathInput.Text = path;
         await CompareInputsAsync();
     }
@@ -376,7 +376,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
-            FileTypeFilter = [FilePickerFileTypes.All, new FilePickerFileType("Unreal 资产") { Patterns = ["*.uasset", "*.umap"] }],
+            FileTypeFilter = [FilePickerFileTypes.All, new FilePickerFileType(Tr("common.unrealAsset")) { Patterns = ["*.uasset", "*.umap"] }],
         });
         return files.FirstOrDefault()?.TryGetLocalPath();
     }
@@ -422,7 +422,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         var rightValid = TryReadPath(RightPathInput, RightPathError, out var after);
         if (!leftValid || !rightValid)
         {
-            Status.Text = "请修正文件路径后再比较。";
+            Status.Text = Tr("diff.fixPaths");
             (leftValid ? RightPathInput : LeftPathInput).Focus();
             return;
         }
@@ -473,11 +473,11 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
             {
                 var candidate = Path.GetFullPath(text);
                 if (File.Exists(candidate)) path = candidate;
-                else error = "找不到此文件，请检查路径。";
+                else error = Tr("diff.fileNotFound");
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
             {
-                error = "文件路径格式不正确。";
+                error = Tr("diff.badPath");
             }
         }
 
@@ -577,7 +577,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         if (newPair) collapsed.Clear();
         busy = true;
         RenderSummary(OverviewReport.Build(left, right, null, loading: true));
-        Status.Text = "正在读取资产并比较…";
+        Status.Text = Tr("diff.readingAssets");
         UpdateControls();
 
         try
@@ -605,14 +605,14 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
             visualPreview = AssetVisualSummary.Build(left, right, result, leftVersion?.Missing == true, rightVersion?.Missing == true);
             RenderVisualPreview();
             UpdateComparisonColumns();
-            issues = SideIssues("左侧", left).Concat(SideIssues("右侧", right)).ToArray();
+            issues = SideIssues(Tr("diff.left"), left).Concat(SideIssues(Tr("diff.right"), right)).ToArray();
             var summary = computed.Summary;
             UpdateSessionTitle(summary);
             RenderSummary(summary);
-            if (inspectingRevision) Headline.Text = $"查看版本：{leftVersion?.Display}";
-            Status.Text = inspectingRevision && result != null ? $"{result.Objects.Count} 个对象（单版本）"
-                : result == null ? (issues.Count == 0 ? "请选择左右资产" : "有资产读取问题")
-                : $"{result.Objects.Count} 个对象 · {result.ExternalReferences.Count(change => DiffPresentation.Changed(change.Kind))} 项外部引用变化";
+            if (inspectingRevision) Headline.Text = Tr("diff.viewingRevision", leftVersion?.Display);
+            Status.Text = inspectingRevision && result != null ? Tr("diff.objectCountSingle", result.Objects.Count)
+                : result == null ? (issues.Count == 0 ? Tr("diff.pickLeftRightAssets") : Tr("diff.assetReadIssues"))
+                : Tr("diff.objectRefChanges", result.Objects.Count, result.ExternalReferences.Count(change => DiffPresentation.Changed(change.Kind)));
             if (newPair) overviewRowKey = null;
             RefreshNavigation(newPair);
             if (reopenGraph) ShowGraph();
@@ -625,10 +625,10 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
             result = null;
             compactRoots = [];
             issues = [ex.GetBaseException().Message];
-            Status.Text = "比较失败，可到引擎诊断查看详情。";
+            Status.Text = Tr("diff.compareFailed");
             RenderSummary(OverviewReport.Build(left, right, null) with
             {
-                Headline = "暂时无法比较这两份资产。",
+                Headline = Tr("diff.cannotCompareAssets"),
                 State = OverviewState.Incomplete,
                 CanOpenDiagnostics = true,
             });
@@ -672,14 +672,14 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
             return;
         }
 
-        var selection = new MenuItem { Header = "复制选中文字" };
-        var name = new MenuItem { Header = "复制文件名" };
-        var file = new MenuItem { Header = "复制路径" };
+        var selection = new MenuItem { Header = Tr("diff.copySelection") };
+        var name = new MenuItem { Header = Tr("common.copyFileName") };
+        var file = new MenuItem { Header = Tr("diff.copyPath") };
         var menu = new ContextMenu { Items = { selection, name, file } };
         menu.Opening += (_, _) => selection.IsVisible = !string.IsNullOrEmpty(label.SelectedText);
-        selection.Click += async (_, _) => await CopyAsync(label.SelectedText, "已复制选中文字");
-        name.Click += async (_, _) => await CopyAsync(Path.GetFileName(path), "已复制文件名");
-        file.Click += async (_, _) => await CopyAsync(path, "已复制路径");
+        selection.Click += async (_, _) => await CopyAsync(label.SelectedText, Tr("diff.copiedSelection"));
+        name.Click += async (_, _) => await CopyAsync(Path.GetFileName(path), Tr("diff.copiedFileName"));
+        file.Click += async (_, _) => await CopyAsync(path, Tr("diff.copiedPath"));
         label.ContextMenu = menu;
     }
     private void SetFileCaption(TextBlock caption, string? path, SessionVersion? version)
@@ -708,8 +708,8 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
     {
         var fileTitle = textMode ? TextFileName(rightPath, rightVersion) ?? TextFileName(leftPath, leftVersion)
             : Path.GetFileName(rightPath ?? leftPath);
-        var next = titleOverride ?? (leftPath == null && rightPath == null ? "新建比较"
-            : report?.Title ?? fileTitle ?? "资产对比");
+        var next = titleOverride ?? (leftPath == null && rightPath == null ? Tr("diff.newCompare")
+            : report?.Title ?? fileTitle ?? Tr("diff.assetCompare"));
         if (SessionTitle == next) return;
         SessionTitle = next;
     }
@@ -792,7 +792,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
                 ? DiffInteraction.RevisionPair(leftVersion?.Display, rightVersion?.Display) : report.Context.Revision;
         if (revision != null) AssetBadges.Children.Add(CreateBadge(revision));
         if (report.Context.Map is { } map)
-            AssetBadges.Children.Add(CreateBadge($"地图 {map}", report.Context.MapTooltip));
+            AssetBadges.Children.Add(CreateBadge(Tr("diff.mapBadge", map), report.Context.MapTooltip));
         Headline.Text = report.Headline;
         OpenDiagnostics.IsVisible = report.CanOpenDiagnostics;
         SummaryEntries.Children.Clear();
@@ -804,9 +804,9 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         if (total > 4)
         {
             if (singleRevisionColumn)
-                AddSummaryAction($"另有 {total - 3} 项变化", "定位下一处差异", () => Reveal(rows[3].Target));
+                AddSummaryAction(Tr("diff.moreChanges", total - 3), Tr("diff.revealNext"), () => Reveal(rows[3].Target));
             else
-                AddSummaryAction($"查看全部 {total} 项", "改动总览", () => ShowOverview(clearSearch: true));
+                AddSummaryAction(Tr("diff.viewAll", total), Tr("diff.overview"), () => ShowOverview(clearSearch: true));
         }
 
         void AddSummaryAction(string label, string tip, Action action)
@@ -1006,15 +1006,15 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
 
         var sidebar = new Button
         {
-            Content = "对象导航",
+            Content = Tr("diff.objectNav"),
             Classes = { "contentButton", "buttonQuiet", "buttonSmall" },
         };
-        ToolTip.SetTip(sidebar, "展开对象导航（Ctrl+B）");
+        ToolTip.SetTip(sidebar, Tr("diff.expandNavTip"));
         sidebar.Click += OnToggleNavigation;
         CompactNavigationBar.Children.Add(sidebar);
 
         var diagChanges = result?.Summary.DiagnosticChanges ?? 0;
-        var diagLabel = diagChanges > 0 ? $"引擎诊断 · {diagChanges}" : "引擎诊断";
+        var diagLabel = diagChanges > 0 ? Tr("diff.diagnosticsCount", diagChanges) : Tr("common.engineDiagnostics");
         var diagBtn = new Button
         {
             Content = diagLabel,
@@ -1038,15 +1038,15 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         ComparisonTable.Columns[1].IsVisible = !ShowUnifiedValues && !singleAdded;
         ComparisonTable.Columns[2].IsVisible = !ShowUnifiedValues && !singleRemoved && !inspectingRevision;
         ComparisonTable.Columns[3].IsVisible = ShowUnifiedValues;
-        ComparisonTable.Columns[1].Header = inspectingRevision ? "版本内容" : singleRemoved ? "已删除资产值" : "左侧值";
-        ComparisonTable.Columns[2].Header = singleAdded ? "新增资产值" : "右侧值";
-        AutomationProperties.SetName(ComparisonTable, ShowUnifiedValues ? "单列属性对照" : "左右属性对照");
+        ComparisonTable.Columns[1].Header = inspectingRevision ? Tr("diff.revisionContent") : singleRemoved ? Tr("diff.deletedAssetValue") : Tr("diff.leftValue");
+        ComparisonTable.Columns[2].Header = singleAdded ? Tr("diff.addedAssetValue") : Tr("diff.rightValue");
+        AutomationProperties.SetName(ComparisonTable, ShowUnifiedValues ? Tr("diff.unifiedCompare") : Tr("diff.propertyCompare"));
 
         if (fixedRevisions)
         {
             LeftPathPane.IsVisible = !singleAdded;
             RightPathPane.IsVisible = !singleRemoved && !inspectingRevision;
-            RevisionHeader.Text = inspectingRevision ? "单版本查看" : singleAdded ? "新增资产" : singleRemoved ? "已删除资产" : "比较版本";
+            RevisionHeader.Text = inspectingRevision ? Tr("diff.singleRevision") : singleAdded ? Tr("diff.addedAsset") : singleRemoved ? Tr("diff.deletedAsset") : Tr("diff.compareRevisions");
         }
         SyncRevisionHeaderWidths();
     }
@@ -1143,7 +1143,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         }
         ThumbnailHost.IsVisible = ThumbnailHost.Children.Count > 0;
 
-        VisualSectionTitle.Text = visualPreview.SectionTitle ?? "资产速览";
+        VisualSectionTitle.Text = visualPreview.SectionTitle ?? Tr("diff.assetPreview");
         VisualSectionTitle.IsVisible = visualPreview.Facts.Count > 0;
         foreach (var fact in visualPreview.Facts)
         {
@@ -1260,8 +1260,8 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
 
         var diagChanges = result?.Summary.DiagnosticChanges ?? 0;
         ToolTip.SetTip(DiagnosticsExpander, issues.Count > 0
-            ? $"{diagChanges} 项差异 · {issues.Count} 项问题"
-            : diagChanges > 0 ? $"{diagChanges} 项差异" : null);
+            ? Tr("diff.diffAndIssueCount", diagChanges, issues.Count)
+            : diagChanges > 0 ? Tr("diff.diffCount", diagChanges) : null);
         var searchMayOpenDiagnostics = !CompactAvailable && Query.Length > 0 && businessRoots.Count == 0;
         if (DiagnosticsExpander.IsExpanded)
             EnsureDiagnosticTree();
@@ -1323,7 +1323,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         if (node.Source != null)
             ToolTip.SetTip(item, $"{node.Source.Name}\n{node.Source.ClassPath}");
         else if (node.Kind == NavigationKind.Group)
-            ToolTip.SetTip(item, $"虚拟聚合 · {node.Children.Count} 个同类对象");
+            ToolTip.SetTip(item, Tr("diff.virtualGroup", node.Children.Count));
         item.ItemsSource = node.Children.Select(child => CreateTreeItem(child, cache)).ToArray();
         cache.Add(node.Id, item);
         return item;
@@ -1413,12 +1413,12 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         if (compactNavigation && nodeChanged) RebuildCompactNavButtons();
         if (externalNavigation && nodeChanged) NavigationStateChanged?.Invoke();
         VisualPreviewCard.IsVisible = visualPreview?.HasAny == true && node?.Diagnostic != true;
-        DetailsTitle.Text = node?.Name ?? "左右对照";
-        ObjectClass.Text = overview ? "双击一行查看详情" : node?.Source?.ClassPath;
+        DetailsTitle.Text = node?.Name ?? Tr("diff.sideBySide");
+        ObjectClass.Text = overview ? Tr("diff.doubleClickDetails") : node?.Source?.ClassPath;
         BackToOverview.IsVisible = !overview && !singleRevisionColumn && overviewRows.Count > 0;
         HideNoise.IsVisible = node?.Kind == NavigationKind.Group;
         rowKey = ResolveRowKey(node, rowKey);
-        ComparisonTable.Columns[0].Header = node?.AttachmentView == null ? "属性 / 来源" : "挂接层级";
+        ComparisonTable.Columns[0].Header = node?.AttachmentView == null ? Tr("diff.propertySource") : Tr("diff.attachments");
         var rows = DetailRows(node, rowKey, OnlyChanges, Query, collapsed);
         if (scopeChanged) UpdateNavigationScope();
         ComparisonTable.ItemsSource = rows;
@@ -1426,10 +1426,10 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         EmptyDetails.IsVisible = rows.Count == 0;
         EmptyDetails.Text = node?.Kind switch
         {
-            NavigationKind.Attachments => Query.Length == 0 ? "挂接层级一致。" : "没有匹配的挂接层级。",
-            _ when result == null => "粘贴或打开左右文件，然后比较。",
-            _ when inspectingRevision => Query.Length > 0 ? "没有匹配的字段。" : "该节点没有可显示的属性。",
-            _ => "没有可显示的字段差异，可以调整搜索条件或取消仅显示差异。",
+            NavigationKind.Attachments => Query.Length == 0 ? Tr("diff.attachmentsSame") : Tr("diff.noMatchingAttachments"),
+            _ when result == null => Tr("diff.pasteOrOpen"),
+            _ when inspectingRevision => Query.Length > 0 ? Tr("diff.noMatchingFields") : Tr("diff.noProperties"),
+            _ => Tr("diff.noFieldDiffs"),
         };
         if (rowKey == null || rows.FirstOrDefault(row => row.Key == rowKey) is not { } target) return;
         SelectDetailRow(target);
@@ -1570,8 +1570,8 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         var index = CurrentDifferenceIndex();
         DifferenceBadge.IsVisible = !textMode && !busy && differenceOrder.Count > 0;
         DifferencePosition.Text = index < 0
-            ? $"共 {differenceOrder.Count} 处差异"
-            : $"差异 {index + 1} / {differenceOrder.Count}";
+            ? Tr("diff.totalDiffs", differenceOrder.Count)
+            : Tr("diff.diffIndex", index + 1, differenceOrder.Count);
     }
 
     internal bool HandleShortcut(KeyEventArgs e)
@@ -1606,22 +1606,22 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
 
     private async void OnCopyInfo(object? sender, RoutedEventArgs e)
     {
-        var leftSource = leftVersion?.Missing == true ? "无此版本" : leftVersion?.Display ?? leftPath;
-        var rightSource = rightVersion?.Missing == true ? "无此版本" : rightVersion?.Display ?? rightPath;
+        var leftSource = leftVersion?.Missing == true ? Tr("diff.noSuchRevision") : leftVersion?.Display ?? leftPath;
+        var rightSource = rightVersion?.Missing == true ? Tr("diff.noSuchRevision") : rightVersion?.Display ?? rightPath;
         if (textMode)
         {
-            await CopyAsync($"# {SessionTitle}\n\n- 左侧：{leftSource}\n- 右侧：{rightSource}\n- {TextSummary()}", "已复制对比信息");
+            await CopyAsync(Tr("diff.copyMarkdown", SessionTitle, leftSource, rightSource, TextSummary()), Tr("diff.copiedCompareInfo"));
             return;
         }
-        await CopyAsync(DiffInteraction.Markdown(left, right, leftSource, rightSource, result), "已复制对比信息");
+        await CopyAsync(DiffInteraction.Markdown(left, right, leftSource, rightSource, result), Tr("diff.copiedCompareInfo"));
     }
 
     private async void OnCopyField(object? sender, RoutedEventArgs e) =>
-        await CopyAsync((ComparisonTable.SelectedItem as ComparisonRow)?.Path, "已复制字段路径");
+        await CopyAsync((ComparisonTable.SelectedItem as ComparisonRow)?.Path, Tr("diff.copiedFieldPath"));
     private async void OnCopyLeftValue(object? sender, RoutedEventArgs e) =>
-        await CopyAsync((ComparisonTable.SelectedItem as ComparisonRow)?.Left.CopyText, "已复制左侧原值");
+        await CopyAsync((ComparisonTable.SelectedItem as ComparisonRow)?.Left.CopyText, Tr("diff.copiedLeftRaw"));
     private async void OnCopyRightValue(object? sender, RoutedEventArgs e) =>
-        await CopyAsync((ComparisonTable.SelectedItem as ComparisonRow)?.Right.CopyText, "已复制右侧原值");
+        await CopyAsync((ComparisonTable.SelectedItem as ComparisonRow)?.Right.CopyText, Tr("diff.copiedRightRaw"));
 
     private async Task CopyAsync(string? value, string status)
     {
@@ -1633,7 +1633,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.ExternalException)
         {
-            Status.Text = "剪贴板暂时不可用。";
+            Status.Text = Tr("diff.clipboardUnavailable");
         }
     }
 

@@ -41,7 +41,7 @@ public static class AssetInspector
         var seen = new HashSet<int>();
         while (index != 0)
         {
-            if (!seen.Add(index)) throw new IOException("对象 Outer 引用循环。");
+            if (!seen.Add(index)) throw new IOException(AssetText.Tr("assetcore.outerCycle", "对象 Outer 引用循环。"));
             if (index < 0)
             {
                 var item = asset.Imports[-index - 1];

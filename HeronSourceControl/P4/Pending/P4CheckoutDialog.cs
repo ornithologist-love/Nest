@@ -22,12 +22,12 @@ internal static class P4CheckoutDialog
         var path = new TextBlock { Text = P4ChangelistSource.DisplayPath(depot), TextTrimming = TextTrimming.PrefixCharacterEllipsis };
         path.Classes.Add("textMeta");
         ToolTip.SetTip(path, depot);
-        var hint = Note("正在查看签出情况…");
+        var hint = Note(Tr("pending.checkingCheckouts"));
         var entries = new StackPanel { Spacing = 9 };
-        var cancel = Button("关闭");
-        var copy = Button("复制签出信息");
-        var refresh = Button("刷新");
-        var checkout = Button("签出到我的工作区…", true);
+        var cancel = Button(Tr("common.close"));
+        var copy = Button(Tr("pending.copyCheckoutInfo"));
+        var refresh = Button(Tr("common.refresh"));
+        var checkout = Button(Tr("pending.checkoutToWorkspace"), true);
         checkout.IsVisible = allowCheckout;
         checkout.IsEnabled = false;
         var actions = Line(copy, refresh, cancel, checkout);
@@ -43,34 +43,34 @@ internal static class P4CheckoutDialog
         Add(hint, 2);
         Add(new ScrollViewer { Content = entries }, 3);
         Add(actions, 4);
-        var dialog = Dialog("签出人和锁", area, 686, 390);
+        var dialog = Dialog(Tr("pending.checkoutsAndLocks"), area, 686, 390);
         var text = "";
         var token = lifetime.Token;
         async Task LoadAsync()
         {
             refresh.IsEnabled = copy.IsEnabled = checkout.IsEnabled = false;
             entries.Children.Clear();
-            hint.Text = "正在查看签出情况…";
+            hint.Text = Tr("pending.checkingCheckouts");
             try
             {
                 var checkouts = await P4ChangelistSource.ReadCheckoutsAsync(root, connection, depot, token);
                 if (token.IsCancellationRequested) return;
-                hint.Text = checkouts.Length == 0 ? "当前没有人签出此文件。" :
-                    checkouts.Any(f => f.Exclusive && !f.Here) ? "其他工作区独占了这个文件。等对方提交或还原，再刷新查看。" :
-                    checkouts.Any(f => f.SubmitLock && !f.Here) ? "其他工作区锁定了提交。普通文件仍可签出，提交前需等对方释放锁。" :
-                    checkouts.Any(f => f.Exclusive) ? "当前工作区独占签出，其他人暂时不能签出。" :
-                    $"{checkouts.Length} 个工作区已签出。多人同时修改时，提交前可能需要合并。";
+                hint.Text = checkouts.Length == 0 ? Tr("pending.nobodyHasCheckout") :
+                    checkouts.Any(f => f.Exclusive && !f.Here) ? Tr("pending.exclusiveElsewhere") :
+                    checkouts.Any(f => f.SubmitLock && !f.Here) ? Tr("pending.submitLockElsewhere") :
+                    checkouts.Any(f => f.Exclusive) ? Tr("pending.exclusiveHere") :
+                    Tr("pending.workspacesCheckedOut", checkouts.Length);
                 var lines = new List<string>();
                 foreach (var item in checkouts)
                 {
                     var change = item.Change == "default" ? item.Change : $"CL {item.Change}";
-                    var status = item.Exclusive ? "独占签出" : item.SubmitLock ? "锁定提交" : "普通签出";
+                    var status = item.Exclusive ? Tr("common.exclusiveCheckout") : item.SubmitLock ? Tr("common.lock") : Tr("pending.ordinaryCheckout");
                     var action = item.Action switch
                     {
-                        "edit" => "编辑", "add" => "新增", "delete" => "删除", "move/add" => "新名",
-                        "move/delete" => "原名", "integrate" => "合入", _ => item.Action,
+                        "edit" => Tr("common.edited"), "add" => Tr("common.added"), "delete" => Tr("common.deleted"), "move/add" => Tr("common.newName"),
+                        "move/delete" => Tr("common.oldName"), "integrate" => Tr("common.integrated"), _ => item.Action,
                     };
-                    var who = $"{item.User}  ·  {item.Client}" + (item.Here ? "  ·  当前工作区" : "");
+                    var who = $"{item.User}  ·  {item.Client}" + (item.Here ? Tr("pending.currentWorkspaceSuffix") : "");
                     var info = $"{status}   ·   {action}   ·   {change}" + (item.Revision.Length == 0 ? "" : $"   ·   #{item.Revision}");
                     var person = Note(who);
                     person.FontWeight = FontWeight.SemiBold;

@@ -88,7 +88,7 @@ internal static class SnapshotExportReader
                 AddMap(enumeration.Enum.Names?.Select(item => KeyValuePair.Create(item.Item1, item.Item2)), "Enum.Values", Value);
                 break;
             case DataTableExport table when table.Table?.Data != null:
-                if (table.Table.Data.Count == 0) Value("DataTable.Rows", "空");
+                if (table.Table.Data.Count == 0) Value("DataTable.Rows", AssetText.Tr("assetcore.empty", "空"));
                 foreach (var row in table.Table.Data)
                     SnapshotPropertyReader.Add(asset, row, NamedKey("DataTable.Rows", row.Name), add);
                 break;
@@ -130,7 +130,7 @@ internal static class SnapshotExportReader
         }
         foreach (var path in paths.Order(StringComparer.OrdinalIgnoreCase))
             add(new(NamedKey(key, path.ToUpperInvariant()), path, SnapshotValueKind.ObjectPath));
-        if (unresolved) add(new(key, "存在未解析的依赖索引", SnapshotValueKind.Unavailable));
+        if (unresolved) add(new(key, AssetText.Tr("assetcore.unresolvedDependency", "存在未解析的依赖索引"), SnapshotValueKind.Unavailable));
     }
 
     private static void AddInterfaces(UAsset asset, IEnumerable<SerializedInterfaceReference>? interfaces,
@@ -141,7 +141,7 @@ internal static class SnapshotExportReader
         {
             if (Resolve(asset, implemented.Class) is not { Length: > 0 } path)
             {
-                add(new("Class.Interfaces", "存在未解析的接口类型", SnapshotValueKind.Unavailable));
+                add(new("Class.Interfaces", AssetText.Tr("assetcore.unresolvedInterface", "存在未解析的接口类型"), SnapshotValueKind.Unavailable));
                 continue;
             }
             var key = NamedKey("Class.Interfaces", path.ToUpperInvariant());
@@ -159,7 +159,7 @@ internal static class SnapshotExportReader
         {
             if (Resolve(asset, entry.Import) is not { Length: > 0 } path)
             {
-                add(new("Metadata.Objects", "存在未解析的对象元数据引用", SnapshotValueKind.Unavailable));
+                add(new("Metadata.Objects", AssetText.Tr("assetcore.unresolvedMetadata", "存在未解析的对象元数据引用"), SnapshotValueKind.Unavailable));
                 continue;
             }
             AddMap(entry.MetaData, NamedKey("Metadata.Objects", path.ToUpperInvariant()), value);
@@ -185,7 +185,7 @@ internal static class SnapshotExportReader
             any = true;
             value(NamedKey(key, name), item);
         }
-        if (!any) value(key, "空");
+        if (!any) value(key, AssetText.Tr("assetcore.empty", "空"));
     }
 
     private static string NamedKey(string prefix, object? name)

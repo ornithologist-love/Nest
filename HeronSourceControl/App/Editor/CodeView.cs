@@ -149,8 +149,8 @@ internal sealed partial class CodeView : Grid, IDisposable
         double x = MeasureLine(Editor.Document.GetText(line).Replace("\t", "    "), Editor.FontFamily, Editor.FontSize, Ink).WidthIncludingTrailingWhitespace + 28 - Editor.HorizontalOffset;
         if (x > overlay.Bounds.Width - 52) return;
         inline.IsVisible = true;
-        var author = UserEmail != null && UserEmail.Equals(c.AuthorEmail, StringComparison.OrdinalIgnoreCase) ? T("你", "You") : c.AuthorName;
-        inline.Text = c.IsUncommitted ? T("尚未提交", "Not committed") : $"{author}   ·   {LogDates.Short(c.AuthorTime)}   ·   {c.Summary}";
+        var author = UserEmail != null && UserEmail.Equals(c.AuthorEmail, StringComparison.OrdinalIgnoreCase) ? Tr("blame.inline.you") : c.AuthorName;
+        inline.Text = c.IsUncommitted ? Tr("editor.notCommitted") : $"{author}   ·   {LogDates.Short(c.AuthorTime)}   ·   {c.Summary}";
         inline.MaxWidth = Math.Max(0, overlay.Bounds.Width - x - 16);
         ToolTip.SetTip(inline, $"{ShortId(c.Hash)}   {c.AuthorName}   <{c.AuthorEmail}>\n{c.Summary}");
         Canvas.SetLeft(inline, x);

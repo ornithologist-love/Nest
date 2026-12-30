@@ -21,7 +21,7 @@ public static partial class MindMapDocumentCodec
         PackageTopic Capture(MindMapNode node)
         {
             var layout = document == null ? node.Layout : TopicReference.AtDocument(node.Layout, document, saving: true);
-            if (!layout.IsValid) throw new InvalidDataException("节点样式无效，无法保存脑图。");
+            if (!layout.IsValid) throw new InvalidDataException(Tr("error.invalidStyle"));
             if (layout.Style.Picture != null)
             {
                 var asset = PictureAsset.For(layout.Style);
@@ -61,7 +61,7 @@ public static partial class MindMapDocumentCodec
     {
         using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
         var content = JsonSerializer.SerializeToUtf8Bytes(document, PackageOptions);
-        if (content.Length > MaxContentBytes) throw new InvalidDataException("脑图正文过大，无法保存。");
+        if (content.Length > MaxContentBytes) throw new InvalidDataException(Tr("error.bodyTooLarge"));
         using (var json = archive.CreateEntry(ContentEntry, CompressionLevel.Optimal).Open())
             json.Write(content);
         var budget = MaxImageBytes;
@@ -70,7 +70,7 @@ public static partial class MindMapDocumentCodec
             var bytes = image.Bytes.Span;
 
             budget -= bytes.Length;
-            if (budget < 0) throw new InvalidDataException("脑图图片总大小超过 256 MB。");
+            if (budget < 0) throw new InvalidDataException(Tr("error.imagesTooLarge"));
             using var entry = archive.CreateEntry(path, CompressionLevel.NoCompression).Open();
             entry.Write(bytes);
         }
@@ -87,7 +87,7 @@ public static partial class MindMapDocumentCodec
         MindMapNode Restore(PackageTopic topic)
         {
             if (topic?.Title is null || !topic.Layout.IsValid)
-                throw new InvalidDataException("脑图节点数据损坏。");
+                throw new InvalidDataException(Tr("error.nodeCorrupt"));
             var layout = documentPath == null ? topic.Layout : TopicReference.AtDocument(topic.Layout, documentPath, saving: false);
             if (layout.Style.Picture is { } path)
             {
@@ -96,11 +96,11 @@ public static partial class MindMapDocumentCodec
                     // 只访问包内图片，不解压到磁盘，也不解析外部路径。
                     var legacy = System.Text.RegularExpressions.Regex.IsMatch(path, @"\Aimages/[1-9][0-9]{0,9}\.png\z");
                     if (!legacy && !System.Text.RegularExpressions.Regex.IsMatch(path, @"\Aresources/[0-9a-f]{64}\.(png|jpg|webp|gif|bmp)\z"))
-                        throw new InvalidDataException("脑图中的图片路径无效。");
+                        throw new InvalidDataException(Tr("error.imagePath"));
                     var bytes = ReadPackageEntry(archive, path, Math.Min(PictureAsset.Limit, budget));
                     budget -= bytes.Length;
                     image = Controls.TopicPictures.Import(bytes);
-                    if (!legacy && image.Path != path) throw new InvalidDataException("图片内容与资源名称不一致。");
+                    if (!legacy && image.Path != path) throw new InvalidDataException(Tr("error.imageMismatch"));
                     images.Add(path, image);
                 }
                 layout = layout with { Style = layout.Style.WithPicture(image) };
@@ -129,25 +129,25 @@ public static partial class MindMapDocumentCodec
         try
         {
             var document = JsonSerializer.Deserialize<PackageDocument>(content, PackageOptions);
-            if (document?.Root?.Title is null) throw new InvalidDataException("脑图缺少中心主题。");
-            if (document.Version != PackageVersion) throw new InvalidDataException("不支持此脑图文件版本。");
+            if (document?.Root?.Title is null) throw new InvalidDataException(Tr("error.missingCenter"));
+            if (document.Version != PackageVersion) throw new InvalidDataException(Tr("error.unsupportedVersion"));
             return document;
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException("脑图正文损坏，无法打开。", ex);
+            throw new InvalidDataException(Tr("error.bodyCorrupt"), ex);
         }
     }
 
     private static byte[] ReadPackageEntry(ZipArchive archive, string name, int limit)
     {
-        var entry = archive.GetEntry(name) ?? throw new InvalidDataException($"脑图缺少文件（{name}）。");
+        var entry = archive.GetEntry(name) ?? throw new InvalidDataException(Tr("error.missingEntry", name));
         if (entry.Length <= 0 || entry.Length > limit)
-            throw new InvalidDataException($"脑图文件大小异常（{name}）。");
+            throw new InvalidDataException(Tr("error.entrySize", name));
         var bytes = new byte[(int)entry.Length];
         using var stream = entry.Open();
         stream.ReadExactly(bytes);
-        if (stream.ReadByte() != -1) throw new InvalidDataException($"脑图文件长度不符（{name}）。");
+        if (stream.ReadByte() != -1) throw new InvalidDataException(Tr("error.entryLength", name));
         return bytes;
     }
 }

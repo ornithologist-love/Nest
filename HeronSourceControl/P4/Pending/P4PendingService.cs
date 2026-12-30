@@ -18,8 +18,8 @@ public sealed record PendingFileItem(
     internal bool Unresolved { get; init; }
     internal bool Behind { get; init; }
 
-    internal string ActionLabel => Action + (Unresolved ? " · 待解决" : Behind ? " · 需拉新" : "") +
-        (OurLock == true ? " · 我已锁定" : OtherLock.Length > 0 ? " · 他人锁定" : "");
+    internal string ActionLabel => Action + (Unresolved ? Tr("pending.unresolvedSuffix") : Behind ? Tr("pending.needsSyncSuffix") : "") +
+        (OurLock == true ? Tr("pending.lockedByMeSuffix") : OtherLock.Length > 0 ? Tr("pending.lockedByOtherSuffix") : "");
 
     public string FileName
     {

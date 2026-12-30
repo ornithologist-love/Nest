@@ -9,7 +9,7 @@ internal sealed partial class WorkspaceView
         var file = root.Resolve(path);
         if (!File.Exists(file)) return "";
         var info = new FileInfo(file);
-        if (info.Length > 32 * 1024 * 1024) throw new IOException(T("文件过大，无法显示文本差异。", "Too large for a text comparison."));
+        if (info.Length > 32 * 1024 * 1024) throw new IOException(Tr("diff.tooLargeForAText"));
         var bytes = File.ReadAllBytes(file);
         if (bytes.Contains((byte)0)) throw new IOException(Tr("diff.binary"));
         return new UTF8Encoding(false, true).GetString(bytes);
@@ -34,7 +34,7 @@ internal sealed partial class WorkspaceView
         if (partials.Get(f.Key) is { } selection && (selection.Base != before || selection.Text != after))
         {
             if (!await Forms.Confirm(host, Tr("commit.partial.stale"), Tr("commit.partial.stale.message", f.Path),
-                T("清除旧选择", "Clear stale selection"))) return;
+                Tr("diff.clearStaleSelection"))) return;
             partials.Remove([f.Key]);
             included.Remove(f.Key);
             RenderChanges();
@@ -70,7 +70,7 @@ internal sealed partial class WorkspaceView
         }
         else
         {
-            doc = new(root, id, title, Pad(Label(T("正在读取差异…", "Loading changes…"), Dim), 14, 12))
+            doc = new(root, id, title, Pad(Label(Tr("diff.loadingChanges"), Dim), 14, 12))
                 { RevisionHash = revision, Module = module, IconPath = path };
             Put(doc);
         }
@@ -118,7 +118,7 @@ internal sealed partial class WorkspaceView
 
     async Task JumpFromDiff(Root root, string path, string text, int line)
     {
-        if (!File.Exists(root.Resolve(path))) { Notice(T("文件已从工作区删除。", "The file was deleted from the working tree.")); return; }
+        if (!File.Exists(root.Resolve(path))) { Notice(Tr("diff.theFileWasDeletedFrom")); return; }
         string current = FindDoc(root, root.Resolve(path))?.Code?.Text ?? await Task.Run(() => WorkText(root, path));
         if (text != current)
             line = DiffView.MapLine(await Task.Run(() => CoreApi.LineChanges(text, current)), line, true);
@@ -208,11 +208,11 @@ internal sealed partial class DiffView : Grid, IDisposable
         old.Editor.TextArea.TextView.VisualLinesChanged += (_, _) => connector.InvalidateVisual();
         next.Editor.TextArea.TextView.VisualLinesChanged += (_, _) => connector.InvalidateVisual();
         split = Columns("*,32,*", old, connector, next);
-        autoButton = LayoutButton(T("自动", "Auto"), null);
-        singleButton = LayoutButton(T("单栏", "Unified"), true);
-        doubleButton = LayoutButton(T("双栏", "Split"), false);
+        autoButton = LayoutButton(Tr("diff.auto"), null);
+        singleButton = LayoutButton(Tr("diff.unified"), true);
+        doubleButton = LayoutButton(Tr("diff.split"), false);
         foldButton = Flat("", ToggleContext);
-        Tip(foldButton, T("折叠未改动内容，保留上下各三行", "Fold unchanged lines with three lines of context"));
+        Tip(foldButton, Tr("diff.foldUnchangedLinesWithThree"));
         singleHeading = Line(20, Label("−  " + before, Dim, 12), Label("+  " + after, Dim, 12));
         singleHeading.IsVisible = false;
         var titles = Columns("*,*", Label(before, Dim, 12), Label(after, Dim, 12));
@@ -229,7 +229,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         };
         FitLayout();
         spaces = Combo(new[] { Tr("diff.whitespace.compare"), Tr("diff.whitespace.trim"), Tr("diff.whitespace.ignore") });
-        chunk = Check(T("包含当前块", "Include block"));
+        chunk = Check(Tr("diff.includeBlock"));
         chunk.Click += (_, _) => ToggleBlock(index);
         Tip(chunk, Tr("diff.include.tooltip"));
         var tools = Line(5, Tool(IconId.ArrowUp, Tr("diff.previous"), () => Move(-1)),
@@ -239,7 +239,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         TextBlock? copyLabel = null;
         if (copyPath != null)
         {
-            var hint = T("复制路径和 Diff", "Copy path and diff");
+            var hint = Tr("diff.copyPathAndDiff");
             copyLabel = Label(hint, Ink, 12);
             var copy = CopyButton(hint, async () =>
             {
@@ -253,7 +253,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         }
         if (restoreBlock)
         {
-            restoreCurrent = Tool(IconId.Rollback, T("还原当前差异块", "Revert current change"),
+            restoreCurrent = Tool(IconId.Rollback, Tr("diff.revertCurrentChange"),
                 () => RestoreBlockAsync(index));
             fileTools.Children.Add(restoreCurrent);
         }
@@ -599,7 +599,7 @@ internal sealed partial class DiffView : Grid, IDisposable
                 }
             };
             if (view.changed != null) Tip(this, Tr("diff.include.tooltip"));
-            else if (view.restoreBlock) Tip(this, T("还原这一段到左侧版本", "Revert this change to the left revision"));
+            else if (view.restoreBlock) Tip(this, Tr("diff.revertThisChangeToThe"));
         }
         public override void Render(DrawingContext ctx)
         {

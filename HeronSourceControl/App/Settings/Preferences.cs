@@ -3,7 +3,7 @@ namespace GitDeck.Desktop;
 internal sealed partial class MainWindow
 {
     public static bool StagingEnabled => Settings.GetBool("git.staging", true);
-    public static string StagingLabel => T("启用 Git 暂存区", "Enable Git staging area");
+    public static string StagingLabel => Tr("settings.enableGitStagingArea");
 
     public void SetStaging(bool enabled)
     {
@@ -28,13 +28,13 @@ internal sealed partial class MainWindow
         var themes = new[] { "dark", "light", "system" };
         var language = Combo(new[] { Tr("settings.language.system"), "简体中文", "English" },
             LanguageSetting == ChineseSimplified ? 1 : LanguageSetting == English ? 2 : 0);
-        var theme = Combo(new[] { T("墨玉 · 深色", "Dark jade"), T("暖玉 · 浅色", "Light jade"), T("跟随系统", "System") },
+        var theme = Combo(new[] { Tr("settings.darkJade"), Tr("settings.lightJade"), Tr("menu.system") },
             Math.Max(0, Array.IndexOf(themes, Settings.GetString("theme") ?? "dark")));
-        var family = Combo(new[] { T("默认 · Google Sans / Noto Sans SC", "Default · Google Sans / Noto Sans SC") }.Concat(FontCatalog.Families),
+        var family = Combo(new[] { Tr("settings.defaultGoogleSansNotoSans") }.Concat(FontCatalog.Families),
             Array.IndexOf(FontCatalog.Families, Settings.GetString("ui.font")) + 1);
         var size = Combo(Enumerable.Range(10, 9), (int)Settings.GetDouble("ui.size", 13) - 10);
-        var bottom = Check(T("在底部工具窗口显示 Git 日志", "Show the Git log in the bottom tool window"), Settings.GetBool("log.bottom"));
-        var watch = Check(T("自动刷新工作区", "Watch for file changes"), Settings.GetBool("watch", true));
+        var bottom = Check(Tr("settings.showTheGitLogIn"), Settings.GetBool("log.bottom"));
+        var watch = Check(Tr("settings.watchForFileChanges"), Settings.GetBool("watch", true));
         var sync = Check(Tr("workspace.sync"), Settings.GetBool("sync", false));
         var general = Stack(12, Forms.Field(Tr("settings.theme"), theme),
             Forms.Field(Tr("settings.language"), language), Wrap(Tr("settings.language.hint"), Dim),
@@ -62,8 +62,7 @@ internal sealed partial class MainWindow
             Pad(preview, 14, 16, Base), inline, mini, overview);
 
         var staging = Check(StagingLabel, StagingEnabled);
-        var stagingHint = Wrap(T("使用 + 暂存、− 取消暂存。提交时只包含已暂存的内容。关闭后用复选框选择提交内容。",
-            "Use + to stage and − to unstage. Only staged changes are committed. Turn off to select changes with checkboxes."), Dim);
+        var stagingHint = Wrap(Tr("settings.useToStageAndTo"), Dim);
         var gitPath = Input(Tr("settings.git.autoDetect"), GitSettings.ExecutablePath);
         var gitStatus = Wrap("", Jade);
         var test = Btn(Tr("settings.git.test"), async () =>
@@ -73,13 +72,13 @@ internal sealed partial class MainWindow
             var git = await Task.Run(() => path == null ? CoreApi.GitInfo() : CoreApi.GitInfoAt(path));
             gitStatus.Text = git.Version + "   ·   " + git.Path;
         });
-        var detect = Btn(T("查找 Git", "Detect Git"), async () =>
+        var detect = Btn(Tr("settings.detectGit"), async () =>
         {
             var found = await Task.Run(CoreApi.GitCandidates);
             if (Active is { } owner && await Forms.Pick(owner, "Git", found, g => g.Path + "    " + g.Version) is { } g)
                 gitPath.Text = g.Path;
         });
-        var method = Combo(new[] { "Merge", "Rebase" }, GitSettings.UpdateMethod == UpdateMethod.Merge ? 0 : 1);
+        var method = Combo(new[] { Tr("ops.merge.name"), Tr("ops.rebase.name") }, GitSettings.UpdateMethod == UpdateMethod.Merge ? 0 : 1);
         var show = Check(Tr("settings.git.showUpdateDialog"), GitSettings.ShowUpdateDialog);
         var git = Stack(14, Stack(4, staging, stagingHint), Forms.Field(Tr("settings.git.path"), Forms.PathField(gitPath, false)), Line(7, detect, test),
             gitStatus, Wrap(Tr("settings.git.path.hint"), Dim), Forms.Field(Tr("settings.git.updateMethod"), method), show);
@@ -99,10 +98,10 @@ internal sealed partial class MainWindow
         list.SelectedIndex = initial;
         string? Validate()
         {
-            if (Empty(gitPath.Text) is { } path && !File.Exists(path)) return T("请选择有效的 Git 可执行文件。", "Select a valid Git executable.");
+            if (Empty(gitPath.Text) is { } path && !File.Exists(path)) return Tr("settings.selectAValidGitExecutable");
             return ai.Validate();
         }
-        if (!await Forms.Show(this, Tr("settings.title"), Columns("165,*", list, area), T("保存", "Save"), 816, 675, Validate)) return;
+        if (!await Forms.Show(this, Tr("settings.title"), Columns("165,*", list, area), Tr("remotes.save"), 816, 675, Validate)) return;
         if (Empty(gitPath.Text) is { } executable) await Task.Run(() => CoreApi.GitInfoAt(executable));
         ai.Save();
         SetStaging(staging.IsChecked == true);

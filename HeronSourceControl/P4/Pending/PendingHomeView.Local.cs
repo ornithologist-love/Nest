@@ -79,7 +79,7 @@ public sealed partial class PendingHomeView
         {
             CancelSync.IsVisible = status != null && !LocalFiles.IsVisible;
             if (CancelSync.IsVisible) SummaryText.Text = status;
-            else if (status == null && !LocalFiles.IsVisible) SummaryText.Text = "正在刷新工作区…";
+            else if (status == null && !LocalFiles.IsVisible) SummaryText.Text = Tr("pending.refreshingWorkspace");
         };
         LocalFiles.ApplyRevertedEdits = ApplyRevertedEdits;
         LocalFiles.Edited = () => !disposed && SelectedWorkspace is { } ws ? RefreshAfterEditAsync(ws) : Task.CompletedTask;
@@ -171,7 +171,7 @@ public sealed partial class PendingHomeView
             UpdateMode();
             await LocalFiles.LocateAsync(path);
             if (!disposed && ws == SelectedWorkspace && entry.Outcome == P4SyncOutcome.Protected)
-                LocalFiles.SetMessage("请核对受保护的本地稿，再选择离线改动、签出或查看差异；不会自动覆盖。");
+                LocalFiles.SetMessage(Tr("pending.reviewProtectedLocal"));
         }
         catch (OperationCanceledException) when (disposed) { }
         catch (Exception error)
@@ -208,6 +208,8 @@ public sealed partial class PendingHomeView
         UpdateSubmitButton();
     }
 
+    internal bool Embedded { get; set; }
+
     private void UpdateMode()
     {
         if (page != Page.Pending && onlySubmittedPaths != null)
@@ -216,6 +218,8 @@ public sealed partial class PendingHomeView
             UpdateSubmitLinks();
             RebuildTree(retain: false);
         }
+        SetFoldersVisible(page != Page.Pending || preferences.FoldersVisible);
+        WorkspaceToolbar.IsVisible = WorkspaceStatus.IsVisible = !Embedded || page != Page.Pending;
         LocalFiles.IsVisible = localMode && SelectedWorkspace != null;
         Submitted.IsVisible = page == Page.Submitted && SelectedWorkspace != null;
         FilesMode.Classes.Set("active", localMode);
@@ -274,7 +278,7 @@ public sealed partial class PendingHomeView
         var owner = currentSnapshot?.Changelists.FirstOrDefault(cl => cl.Files.Any(f => f.DepotPath == depot));
         if (owner == null)
         {
-            SummaryText.Text = $"当前工作区已没有这份签出 · {P4ChangelistSource.DisplayPath(depot)}";
+            SummaryText.Text = Tr("pending.checkoutGone", P4ChangelistSource.DisplayPath(depot));
             return;
         }
         PendingTreeNode? Root() => roots.FirstOrDefault(n => n.ChangeNumber == owner.Number);
@@ -293,7 +297,7 @@ public sealed partial class PendingHomeView
         RefreshVisibleRows(target);
         if (target == null)
         {
-            SummaryText.Text = $"文件位于 {owner.DisplayNumber}，请展开查看。";
+            SummaryText.Text = Tr("pending.fileInChange", owner.DisplayNumber);
             return;
         }
         P4ListMenu.FocusSelection(PendingTree);
@@ -335,10 +339,10 @@ public sealed partial class PendingHomeView
             else _ = ShowLocalFileAsync(depot, false);
         }
 
-        menu.Add("定位到本地文件", () => Navigate(false));
+        menu.Add(Tr("pending.locateLocalFile"), () => Navigate(false));
         if (includePending && currentSnapshot?.Changelists.Any(c => c.Files.Any(f => f.DepotPath == depot)) == true)
-            menu.Add("定位到待提交单", () => Navigate(true));
-        menu.Add("在资源管理器中显示", () =>
+            menu.Add(Tr("common.locatePending"), () => Navigate(true));
+        menu.Add(Tr("common.showInExplorer"), () =>
         {
             if (ws == SelectedWorkspace) _ = ShowLocalFileAsync(depot, true);
         }, Key.S, P4ListMenu.CtrlShift);
@@ -354,12 +358,12 @@ public sealed partial class PendingHomeView
         {
             var path = await pendingService.ResolveLocalPathAsync(ws, depotPath, lifetime.Token);
             if (disposed || page != originalPage || ws != SelectedWorkspace || openingSubmit || LocalFiles.Busy) return;
-            if (string.IsNullOrEmpty(path)) throw new IOException("所选文件不在这个工作区的映射内。");
+            if (string.IsNullOrEmpty(path)) throw new IOException(Tr("common.notMapped"));
             path = P4ChangelistSource.WorkspacePath(ws, path);
             if (explorer)
             {
                 if (!File.Exists(path) && !Directory.Exists(Path.GetDirectoryName(path)))
-                    throw new IOException("本地尚无该文件或目录，请先同步。");
+                    throw new IOException(Tr("pending.localMissingSync"));
                 var args = File.Exists(path) ? $"/select,\"{path}\"" : $"\"{Path.GetDirectoryName(path)}\"";
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
                 return;
@@ -403,11 +407,11 @@ public sealed partial class PendingHomeView
             ShelvePendingButton.IsEnabled = ready && CanShelvePending();
             UnshelvePendingButton.IsEnabled = ready && CanUnshelvePending();
         }
-        if (!PendingSubmit.IsEnabled) PendingSubmit.Content = "打开提交页…";
+        if (!PendingSubmit.IsEnabled) PendingSubmit.Content = Tr("common.openSubmit");
         else if (nodes is [{ IsChangelist: true, Changelist: { } change } single])
             PendingSubmit.Content = single.MatchedFiles.Count == change.Files.Count
-                ? $"提交 {single.Title}…" : $"提交筛选项 ({single.MatchedFiles.Count})…";
-        else PendingSubmit.Content = "提交所选…";
+                ? Tr("pending.submitTitle", single.Title) : Tr("pending.submitFiltered", single.MatchedFiles.Count);
+        else PendingSubmit.Content = Tr("common.submitSelected");
     }
 
     private void OnPendingSubmit(object? sender, RoutedEventArgs e)
@@ -446,7 +450,7 @@ public sealed partial class PendingHomeView
         var files = SelectedPendingFiles();
         if (files.Length == 0) return;
         ClosePreview();
-        SummaryText.Text = "正在检查还原范围…";
+        SummaryText.Text = Tr("common.checkingRevert");
         var result = await LocalFiles.RevertAsync(unchangedOnly, files);
         if (!disposed && result != null) SummaryText.Text = result;
     }

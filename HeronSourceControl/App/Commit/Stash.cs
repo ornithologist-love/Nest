@@ -37,7 +37,7 @@ internal sealed partial class WorkspaceView
         if (choices.Count == 0) { Notice(Tr("commit.partial.nothing")); return; }
         var name = Input(Tr("shelf.dialog.message"), Empty(message.Text)?.Split('\n')[0] ?? Tr("shelf.defaultName"));
         if (!await Forms.Show(host, Tr("shelf.dialog.titleSelected", choices.Count),
-            Stack(8, name, Wrap(T("搁置后，选中的修改将从工作区移除。", "Shelving removes the checked changes from the working tree."), Yellow),
+            Stack(8, name, Wrap(Tr("stash.shelvingRemovesTheCheckedChanges"), Yellow),
                 Stack(3, [.. choices.Values])), Tr("shelf.dialog.confirm"), 580, focus: name)) return;
         string text = name.Text ?? "";
         await Run(Tr("ops.progress.shelve"), async () =>
@@ -51,8 +51,8 @@ internal sealed partial class WorkspaceView
     }
     Control StashPanel()
     {
-        var shelf = Flat(T("搁置", "Shelf"), () => OpenStash(true));
-        var stash = Flat(T("贮藏", "Stash"), () => OpenStash(false));
+        var shelf = Flat(Tr("commit.tab.shelf"), () => OpenStash(true));
+        var stash = Flat(Tr("stash.stash"), () => OpenStash(false));
         (shelfMode ? shelf : stash).Background = Hover;
         var add = Tool(IconId.Plus, Tr(shelfMode ? "shelf.menu.shelve" : "stash.menu.stash"),
             () => shelfMode ? Shelve([]) : Stash());
@@ -68,7 +68,7 @@ internal sealed partial class WorkspaceView
         void Verify(StashEntry s)
         {
             if (!root.Repo.Stashes().Any(v => v.Index == s.Index && v.Hash == s.Hash))
-                throw new InvalidOperationException(T("贮藏已改变，请刷新。", "Stash list changed. Refresh first."));
+                throw new InvalidOperationException(Tr("stash.stashListChangedRefreshFirst"));
         }
         async Task Apply(StashEntry s, bool pop, bool index)
         {

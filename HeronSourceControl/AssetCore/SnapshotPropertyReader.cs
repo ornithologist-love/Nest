@@ -32,7 +32,7 @@ internal static class SnapshotPropertyReader
     {
         if (depth >= MaxDepth)
         {
-            add(new(key, "属性嵌套超过解析上限", SnapshotValueKind.Unavailable));
+            add(new(key, AssetText.Tr("assetcore.nestingLimit", "属性嵌套超过解析上限"), SnapshotValueKind.Unavailable));
             return;
         }
 
@@ -144,7 +144,7 @@ internal static class SnapshotPropertyReader
                 if (property.RawValue is byte[] bytes)
                     Walk(asset, bytes, key, add, depth + 1);
                 else
-                    add(new(key, "未解码的属性", SnapshotValueKind.Unavailable));
+                    add(new(key, AssetText.Tr("assetcore.undecodedProperty", "未解码的属性"), SnapshotValueKind.Unavailable));
                 return;
             case BytePropertyData number:
                 Walk(asset, number.ByteType == BytePropertyType.FName ? (object?)number.EnumValue : number.Value, key, add, depth + 1);
@@ -273,7 +273,7 @@ internal static class SnapshotPropertyReader
         {
             if (group.Key == null || group.Count() > 1)
             {
-                add(new(Named(key, group.Key ?? "?"), "无法唯一确定键", SnapshotValueKind.Unavailable));
+                add(new(Named(key, group.Key ?? "?"), AssetText.Tr("assetcore.ambiguousKey", "无法唯一确定键"), SnapshotValueKind.Unavailable));
                 continue;
             }
             Walk(asset, group.Single().Value, Named(key, group.Key), add, depth + 1);
@@ -295,7 +295,7 @@ internal static class SnapshotPropertyReader
         {
             count++;
             if (group.Key == null || group.Count() > 1)
-                add(new(Named(key, group.Key ?? "?"), "无法唯一确定元素", SnapshotValueKind.Unavailable));
+                add(new(Named(key, group.Key ?? "?"), AssetText.Tr("assetcore.ambiguousElement", "无法唯一确定元素"), SnapshotValueKind.Unavailable));
             else
                 Walk(asset, group.Single().Item, Named(key, group.Key), add, depth + 1);
         }
@@ -319,14 +319,14 @@ internal static class SnapshotPropertyReader
         var type = value.GetType();
         if (!IsPayload(type))
         {
-            add(new(key, $"未覆盖类型 {type.Name}", SnapshotValueKind.Unavailable));
+            add(new(key, AssetText.Tr("assetcore.unsupportedType", "未覆盖类型 {0}", type.Name), SnapshotValueKind.Unavailable));
             return;
         }
 
         var members = PayloadMembers.GetOrAdd(type, GetPayloadMembers);
         if (members.Length == 0)
         {
-            add(new(key, $"未覆盖类型 {type.Name}", SnapshotValueKind.Unavailable));
+            add(new(key, AssetText.Tr("assetcore.unsupportedType", "未覆盖类型 {0}", type.Name), SnapshotValueKind.Unavailable));
             return;
         }
         foreach (var member in members)

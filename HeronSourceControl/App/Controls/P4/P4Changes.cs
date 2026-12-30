@@ -4,7 +4,8 @@ namespace GitDeck.Desktop;
 
 // Only associated clients participate. An initial opened-files result can be
 // displayed before shelf summaries arrive. "describe -S" is lazy per CL.
-internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : IDisposable
+internal sealed class P4Changes(Window host, P4WorkspaceRecord workspace, Action<ChangeSource> publish,
+    Func<IEnumerable<string>> dirtyPaths, Action? manage = null, Func<P4Changes, Task>? remove = null) : IDisposable
 {
     readonly P4PendingService service = new();
     readonly P4ChangelistSource source = new();
@@ -21,12 +22,23 @@ internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : 
     string? submitMessage;
     public bool Reverting { get; private set; }
     string? error;
-    static ChangeProvider Provider => new("P4", IconId.Shelve, T("工作区操作", "Workspace"),
-        T("管理 P4 工作区", "Manage P4 workspace"), MultipleScopes: true);
+    static ChangeProvider Provider => new("P4", IconId.Shelve, Tr("p4.changes.workspace"),
+        Tr("p4.changes.manageP4Workspace"), MultipleScopes: true);
     public P4WorkspaceRecord Workspace => workspace;
     public string ID { get; } = Key(workspace);
     public static string Key(P4WorkspaceRecord w) => $"p4:{w.P4Port}\n{Empty(w.P4User) ?? w.Owner}\n{w.Name}";
     string DirectoryPath => Directory.Exists(workspace.Root) ? workspace.Root : Directory.GetCurrentDirectory();
+
+    internal void UseSnapshot(PendingSnapshot pending)
+    {
+        if (snapshot != null && snapshot.LoadedAt >= pending.LoadedAt) return;
+        snapshot = pending;
+        lastRead = Environment.TickCount64;
+        revision++;
+        scopes.Clear();
+        error = pending.ShelfWarning;
+        Publish();
+    }
 
     public Task Refresh() => RequestRefresh(false);
 
@@ -122,10 +134,10 @@ internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : 
         if (changed is { } number) scopes.Remove(number);
         ChangeScope Current(PendingChangelistItem item) => scopes.TryGetValue(item.Number, out var cached)
             ? cached : scopes[item.Number] = Scope(item);
-        host.ReviewChanged(new ChangeSource(ID, workspace.Name, Provider, workspace.Stream, workspace.Root,
+        publish(new ChangeSource(ID, workspace.Name, Provider, workspace.Stream, workspace.Root,
             snapshot?.Changelists.Select(Current).ToArray() ?? [], Refresh,
-            () => host.OpenP4Tools(workspace), () => host.RemoveClient(this),
-            error ?? (refreshing ? T("正在刷新…", "Refreshing…") : null), error != null) { P4Workspace = workspace, P4SubmitMessage = submitMessage });
+            manage, remove == null ? null : () => remove(this),
+            error ?? (refreshing ? Tr("p4.changes.refreshing") : null), error != null) { P4Workspace = workspace, P4SubmitMessage = submitMessage });
     }
 
     ChangeScope Scope(PendingChangelistItem cl)
@@ -160,17 +172,17 @@ internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : 
     {
         var id = new ScopeID(ID, cl.Number);
         if (selection.Any(f => f.ID.Scope != id || f.ID.Version != ChangeLayer.Opened))
-            throw new InvalidOperationException(T("请选择当前 CL 的已打开文件。", "Select opened files in this changelist."));
+            throw new InvalidOperationException(Tr("p4.changes.selectOpenedFilesInThis"));
         var paths = selection.Select(f => f.ID.Path).ToHashSet(StringComparer.Ordinal);
         var files = cl.Files.Where(f => paths.Contains(f.DepotPath)).ToArray();
-        if (files.Length != paths.Count) throw new IOException(T("文件列表已变化，请刷新。", "Files changed. Refresh and retry."));
+        if (files.Length != paths.Count) throw new IOException(Tr("p4.changes.filesChangedRefreshAndRetry"));
         return P4ChangelistSource.PendingSelectionAsync(workspace, files, token);
     }
 
     async Task<string?> OpenSubmit(PendingChangelistItem cl, ReviewFile[] selection)
     {
         if (lifetime.IsCancellationRequested || selection.Length == 0) return null;
-        if (Reverting || openingSubmit) return T("工作区正忙，请稍后再试。", "Workspace busy. Try again shortly.");
+        if (Reverting || openingSubmit) return Tr("p4.changes.workspaceBusyTryAgainShortly");
         openingSubmit = true;
         var refresh = false;
         try
@@ -178,15 +190,15 @@ internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : 
             var token = lifetime.Token;
             var files = await OpenedFiles(cl, selection, token);
             var review = await P4SubmitReview.ChooseAsync(host, workspace, service, source, files, true,
-                () => host.DirtyPaths, () => refresh = true, token);
+                dirtyPaths, () => refresh = true, token);
             if (review == null) return refresh
-                ? T("已取消提交。已确认的拉新和冲突处理仍然保留。", "Submit cancelled. Confirmed updates and conflict resolutions were kept.")
+                ? Tr("p4.changes.submitCancelledConfirmedUpdatesAnd")
                 : null;
             refresh = true;
             submitMessage = null;
             submitCheck = null;
             returningFromSubmit = false;
-            return await review.ApplyAsync(workspace, service, AppInfo.DataDirectory, host.DirtyPaths, token, check =>
+            return await review.ApplyAsync(workspace, service, AppInfo.DataDirectory, dirtyPaths(), token, check =>
             {
                 submitCheck = check;
                 returningFromSubmit = true;
@@ -210,10 +222,10 @@ internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : 
             var files = await OpenedFiles(cl, selection, token);
             files = unchangedOnly ? files.Where(f => f.Action == "edit").ToArray() :
                 await P4ChangelistSource.IncludeMovedFilesAsync(workspace, files, token);
-            if (files.Length == 0) throw new InvalidOperationException(T("没有可还原的编辑。", "No edits to revert."));
+            if (files.Length == 0) throw new InvalidOperationException(Tr("p4.changes.noEditsToRevert"));
             var review = await P4FileReview.ChooseRevertAsync(host, workspace, files, unchangedOnly, source, token);
             if (review == null) return;
-            P4FileReview.EnsureSaved(review.Files.Select(f => f.Path), host.DirtyPaths);
+            P4FileReview.EnsureSaved(review.Files.Select(f => f.Path), dirtyPaths());
             refresh = true;
             if (review.KeepEdits)
                 await P4ChangelistSource.UndoMoveAsync(workspace, review.Files, token);
@@ -248,7 +260,7 @@ internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : 
         // can await the same request, even if the source responds synchronously.
         await Task.Yield();
         if (generation != revision || lifetime.IsCancellationRequested || snapshot == null) return;
-        shelfStatus[number] = T("正在读取搁置文件…", "Reading shelved files…");
+        shelfStatus[number] = Tr("p4.changes.readingShelvedFiles");
         Publish(number);
         try
         {
@@ -277,9 +289,9 @@ internal sealed class P4Changes(MainWindow host, P4WorkspaceRecord workspace) : 
     {
         var asset = P4ChangelistSource.CreatePreviewAsset(file, DirectoryPath, P4PendingService.ToConnection(workspace));
         var files = await source.StageAsync(asset, token);
-        string left = asset.Left == null ? T("空", "Empty") : "#" + asset.Left.Revision;
-        string right = asset.UsesLocalRight ? T("工作区", "Working tree") :
-            file.IsRemoved ? T("已删除", "Deleted") : $"Shelf {file.ChangeNumber}";
+        string left = asset.Left == null ? Tr("diff.title.empty") : "#" + asset.Left.Revision;
+        string right = asset.UsesLocalRight ? Tr("p4.changes.workingTree") :
+            file.IsRemoved ? Tr("conflicts.status.deleted") : Tr("p4.changes.shelf", file.ChangeNumber);
         var local = asset.UsesLocalRight ? files.RightPath : null;
         if (asset.IsText)
         {

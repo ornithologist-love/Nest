@@ -12,10 +12,21 @@ internal sealed class FileTreeTools
 
     internal FileTreeTools(Action toggleLayout, Action<bool> setExpanded)
     {
-        layout = Tool(IconId.List, "", toggleLayout);
-        fold = Tool(IconId.CollapseAll, "", () => setExpanded(hasCollapsed == true));
+        layout = TreeButton(toggleLayout);
+        fold = TreeButton(() => setExpanded(hasCollapsed == true));
         Panel = Line(1, layout, fold);
         Update(true, false, false);
+    }
+
+    static Button TreeButton(Action action)
+    {
+        var button = Btn("", action);
+        button.Classes.Remove("buttonSecondary");
+        button.Classes.Add("buttonQuiet");
+        button.MinWidth = 0;
+        button.Width = 30;
+        button.Padding = new(0);
+        return button;
     }
 
     internal void Update(bool tree, bool collapsed, bool canFold)
@@ -24,13 +35,13 @@ internal sealed class FileTreeTools
         {
             treeMode = tree;
             SetButton(layout, tree ? IconId.List : IconId.Tree,
-                tree ? T("切换到列表", "View as list") : T("切换到目录树", "View as tree"));
+                tree ? Tr("tree.viewAsList") : Tr("tree.viewAsTree"));
         }
         if (hasCollapsed != collapsed)
         {
             hasCollapsed = collapsed;
             SetButton(fold, collapsed ? IconId.ExpandAll : IconId.CollapseAll,
-                collapsed ? T("展开全部", "Expand all") : T("折叠全部", "Collapse all"));
+                collapsed ? Tr("tree.expandAll2") : Tr("tree.collapseAll2"));
         }
         fold.IsEnabled = canFold;
     }

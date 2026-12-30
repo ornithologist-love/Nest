@@ -9,6 +9,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <Version>0.3.13</Version>
+    <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../../../Ksf/Heron</HeronSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Source/SessionArchive/Heron.SessionArchive.csproj" />
@@ -16,8 +17,10 @@
     <Reference Include="Heron.ClientFramework.Abstractions" HintPath="$(KsfPluginSdkDir)/Heron.ClientFramework.Abstractions.dll" Private="false" />
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="Avalonia" Version="12.1.3" PrivateAssets="all" ExcludeAssets="runtime" />
+    <HeronText Include="I18n/*.json" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../Assets/navigation.png" Link="navigation.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../Assets/SessionArchive.png" Link="icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

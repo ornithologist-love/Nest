@@ -11,7 +11,7 @@ public sealed partial class DiffSessionView
     {
         if (disposed || historyRequest != null || GetRevision == null ||
             (historyPath != null && (!HistoryAddressCurrent || version.DepotPath != historyPath))) return;
-        using var request = BeginHistoryRequest("正在检查本地文件…");
+        using var request = BeginHistoryRequest(Tr("diff.checkingLocal"));
         try
         {
             var message = await GetHistoryRevisionAsync(version, request.Token);
@@ -28,10 +28,10 @@ public sealed partial class DiffSessionView
         var view = new DiffSessionView();
         view.LockRevisionInputs();
         view.ConfigureHistory(source, ws.Root, ws.ToConnection());
-        var back = P4FileReview.Button("关闭");
+        var back = P4FileReview.Button(Tr("common.close"));
         var body = new Grid { RowDefinitions = new("*,Auto"), Children = { view, back } };
         Grid.SetRow(back, 1);
-        var dialog = P4FileReview.Dialog("旧版与本地稿 · 只读", body, 1000, 690);
+        var dialog = P4FileReview.Dialog(Tr("common.oldVsLocalReadOnly"), body, 1000, 690);
         async Task CompareDraftAsync()
         {
             await view.LoadFileHistoryAsync(row.Version.DepotPath, HistoryStart.Local, row.Version);
@@ -53,11 +53,11 @@ public sealed partial class DiffSessionView
     {
         if (historyConnection is not { } connection || historyWorkspace is not { } root ||
             TopLevel.GetTopLevel(this) is not Window owner || historyRequest != null || disposed) return;
-        using var request = BeginHistoryRequest("正在准备另存历史版本…");
+        using var request = BeginHistoryRequest(Tr("diff.preparingSave"));
         try
         {
             var message = await LocalFilesView.SaveHistoryCopyAsync(owner, root, connection, version, request.Token);
-            if (!disposed) HistoryStatus.Text = message ?? "已取消另存。";
+            if (!disposed) HistoryStatus.Text = message ?? Tr("common.saveCancelled");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error) { if (!disposed) HistoryStatus.Text = error.GetBaseException().Message; }
@@ -69,7 +69,7 @@ public sealed partial class DiffSessionView
         if (bytes == null) return null;
         var value = DecodeText(bytes, perforceText: true, out var encoding);
         if (value == null || value.Any(c => char.IsControl(c) && c is not ('\t' or '\r' or '\n' or '\f' or '\u0085')))
-            throw new InvalidDataException("文件不是受支持的文本格式。");
+            throw new InvalidDataException(Tr("diff.unsupportedText"));
         return new(value, encoding);
     }
 
@@ -85,7 +85,7 @@ public sealed partial class DiffSessionView
             !P4ChangelistSource.CanDiffSubmitted(a) || !P4ChangelistSource.CanDiffSubmitted(b)) return null;
         var first = Math.Min(a.Version.Revision, b.Version.Revision);
         var last = Math.Max(a.Version.Revision, b.Version.Revision);
-        return $"对比 #{first} → #{last}";
+        return Tr("common.diffRange", first, last);
     }
 
     private string? displayedHistoryFilter;
@@ -107,11 +107,11 @@ public sealed partial class DiffSessionView
         P4ListMenu.RestoreSelection<P4HistoryRevision>(HistoryRows, row => keep.Contains(row.Version));
         if (HistoryRows.SelectedIndex < 0 && visible.Length > 0) HistoryRows.SelectedIndex = 0;
         if (HistoryRows.SelectedItem is { } current) HistoryRows.ScrollIntoView(current);
-        var notice = historyRows.Count == 0 ? "没有可见的提交版本。" :
+        var notice = historyRows.Count == 0 ? Tr("diff.noVisibleRevisions") :
             historyRows[^1].Version.Revision <= historyCursor
-                ? $"已单独定位 #{historyRows[^1].Version.Revision}，点「加载更早版本」补齐中间记录。" : null;
+                ? Tr("diff.locatedIsolated", historyRows[^1].Version.Revision) : null;
         HistoryStatus.Text = refreshResult == null
-            ? notice ?? $"显示 {visible.Length} / {historyRows.Count} 个版本。双击预览，拖到另一版或按住 Ctrl 选两版后按 Ctrl+D 对比。"
+            ? notice ?? Tr("diff.historyVisible", visible.Length, historyRows.Count)
             : notice == null ? refreshResult : $"{refreshResult} {notice}";
     }
 
@@ -132,7 +132,7 @@ public sealed partial class DiffSessionView
             SetSelectedHistorySide(HistoryLeft);
             HistoryRight.SelectedItem = choices.First(c => c.Head && c.Depot == historyPath);
         }
-        HistoryStatus.Text = "选择要比较的版本，再点「比较左右」。";
+        HistoryStatus.Text = Tr("diff.pickThenCompare");
         var target = withLocal ? HistoryLeft : HistoryRight;
         Dispatcher.UIThread.Post(() =>
         {
@@ -192,7 +192,7 @@ public sealed partial class DiffSessionView
         if (HistoryRows.IsKeyboardFocusWithin && e.KeyModifiers == KeyModifiers.Control && e.Key == Key.D &&
             HistoryRows.SelectedItems?.Count > 2)
         {
-            HistoryStatus.Text = "Ctrl+D 只对比一版或两版。若只比较最早和最新的选中版，请点「仅对比首尾」。";
+            HistoryStatus.Text = Tr("diff.ctrlDHint");
             return true;
         }
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.G && JumpHistory.IsEnabled && e.Source is not TextBox)
@@ -240,11 +240,11 @@ public sealed partial class DiffSessionView
     {
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
         var input = new NumericUpDown { Minimum = range.First, Maximum = range.Last, Value = range.First, Increment = 1, FormatString = "0" };
-        var jump = P4FileReview.Button("跳转", primary: true);
-        var back = P4FileReview.Button("取消");
+        var jump = P4FileReview.Button(Tr("diff.jump"), primary: true);
+        var back = P4FileReview.Button(Tr("common.cancel"));
         var panel = new StackPanel { Margin = new(18), Spacing = 10, Children =
-            { P4FileReview.Note($"输入 {label} 范围内的版本号"), input, P4FileReview.Line(back, jump) } };
-        var dialog = P4FileReview.Dialog("跳到被撤销的版本", panel, 520, 220);
+            { P4FileReview.Note(Tr("diff.enterRevisionInRange", label)), input, P4FileReview.Line(back, jump) } };
+        var dialog = P4FileReview.Dialog(Tr("diff.jumpUndone"), panel, 520, 220);
         jump.Click += (_, _) =>
         {
             if (input.Value is decimal value && value == decimal.Truncate(value) && value >= range.First && value <= range.Last)
@@ -259,21 +259,21 @@ public sealed partial class DiffSessionView
         foreach (var target in row.UndoneBy)
         {
             var label = target.DepotPath == path ? $"#{target.Revision}" : P4ChangelistSource.DisplayPath(target.Spec);
-            menu.Add($"跳到撤销版 {label}", () => _ = JumpToHistoryVersionAsync(target));
+            menu.Add(Tr("diff.jumpUndoneLabel", label), () => _ = JumpToHistoryVersionAsync(target));
         }
         foreach (var range in row.Undid)
         {
             if (range.Last - range.First >= 8)
             {
                 var label = range.Label(path);
-                menu.Add($"跳到被撤销的版本 {label}…", () => _ = ChooseUndoneVersionAsync(range, label));
+                menu.Add(Tr("diff.jumpUndoneEllipsis", label), () => _ = ChooseUndoneVersionAsync(range, label));
                 continue;
             }
             foreach (var revision in Enumerable.Range(range.First, range.Last - range.First + 1))
             {
                 var target = new P4AssetRevision(range.DepotPath, revision);
                 var label = target.DepotPath == path ? $"#{revision}" : P4ChangelistSource.DisplayPath(target.Spec);
-                menu.Add($"跳到被撤销的 {label}", () => _ = JumpToHistoryVersionAsync(target));
+                menu.Add(Tr("diff.jumpUndoneShort", label), () => _ = JumpToHistoryVersionAsync(target));
             }
         }
     }
@@ -284,84 +284,84 @@ public sealed partial class DiffSessionView
         var rows = SelectedRevisions();
         if (rows is [var row])
         {
-            menu.Add("只读预览", () => OnInspectHistory(null, new()), Key.Enter, KeyModifiers.None, InspectHistory.IsEnabled);
-            menu.Add("与前一版对比", () => OnCompareToPrevious(null, new()), Key.D, enabled: CompareToPrevious.IsEnabled);
-            menu.Add("与下一版对比", () => OnCompareToNext(null, new()), enabled: CompareToNext.IsEnabled);
-            menu.Add("与本地文件对比", () => OnCompareToLocal(null, new()), enabled: CompareToLocal.IsEnabled);
-            menu.Add("与已同步版对比", () => OnCompareToHave(null, new()), enabled: CompareToHave.IsEnabled);
-            menu.Add("与最新版对比", () => OnCompareToHead(null, new()), enabled: CompareToHead.IsEnabled);
-            menu.Add("选择版本对比…", () => ChooseComparison(false), Key.D, P4ListMenu.CtrlShift, !row.IsPurged);
-            menu.Submenu("设置比较版本", pair =>
+            menu.Add(Tr("diff.readOnlyPreview"), () => OnInspectHistory(null, new()), Key.Enter, KeyModifiers.None, InspectHistory.IsEnabled);
+            menu.Add(Tr("common.diffWithPrevious"), () => OnCompareToPrevious(null, new()), Key.D, enabled: CompareToPrevious.IsEnabled);
+            menu.Add(Tr("diff.diffWithNext"), () => OnCompareToNext(null, new()), enabled: CompareToNext.IsEnabled);
+            menu.Add(Tr("common.diffWithLocal"), () => OnCompareToLocal(null, new()), enabled: CompareToLocal.IsEnabled);
+            menu.Add(Tr("common.diffWithHave"), () => OnCompareToHave(null, new()), enabled: CompareToHave.IsEnabled);
+            menu.Add(Tr("common.diffWithHead"), () => OnCompareToHead(null, new()), enabled: CompareToHead.IsEnabled);
+            menu.Add(Tr("common.chooseRevision"), () => ChooseComparison(false), Key.D, P4ListMenu.CtrlShift, !row.IsPurged);
+            menu.Submenu(Tr("diff.setCompareRevisions"), pair =>
             {
-                pair.Add("设为左侧", () => SetSelectedHistorySide(HistoryLeft), enabled: !row.IsPurged);
-                pair.Add("设为右侧", () => SetSelectedHistorySide(HistoryRight), enabled: !row.IsPurged);
+                pair.Add(Tr("diff.setAsLeft"), () => SetSelectedHistorySide(HistoryLeft), enabled: !row.IsPurged);
+                pair.Add(Tr("diff.setAsRight"), () => SetSelectedHistorySide(HistoryRight), enabled: !row.IsPurged);
             });
             menu.Group();
             if (GetRevision != null)
-                menu.Add($"获取 #{row.Version.Revision} 到本地…", () => _ = FetchHistoryWithProtectionAsync(row.Version),
+                menu.Add(Tr("common.getRevisionNumber", row.Version.Revision), () => _ = FetchHistoryWithProtectionAsync(row.Version),
                     Key.G, KeyModifiers.Control | KeyModifiers.Alt, GetSelectedRevision.IsEnabled);
             if (historyConnection != null && historyWorkspace != null)
-                menu.Add($"另存 #{row.Version.Revision} 到工作区外…", () => _ = SaveSelectedHistoryCopyAsync(row.Version),
+                menu.Add(Tr("common.saveOutside", row.Version.Revision), () => _ = SaveSelectedHistoryCopyAsync(row.Version),
                     Key.S, enabled: !row.IsAbsent && !row.IsPurged);
         }
         else if (rows.Length == 2)
-            menu.Add($"对比 #{rows[0].Version.Revision} → #{rows[1].Version.Revision}",
+            menu.Add(Tr("common.diffRange", rows[0].Version.Revision, rows[1].Version.Revision),
                 () => OnCompareToPrevious(null, new()), Key.D, enabled: CompareToPrevious.IsEnabled);
         else if (rows.Length > 2)
-            menu.Add($"仅对比首尾 #{rows[0].Version.Revision} → #{rows[^1].Version.Revision}",
+            menu.Add(Tr("diff.diffEnds", rows[0].Version.Revision, rows[^1].Version.Revision),
                 () => OnCompareHistoryEnds(null, new()), enabled: CompareHistoryEnds.IsEnabled);
 
-        menu.Add("指定版本…", () => OnJumpHistory(null, new()), Key.G, enabled: JumpHistory.IsEnabled);
+        menu.Add(Tr("diff.specifyRevision"), () => OnJumpHistory(null, new()), Key.G, enabled: JumpHistory.IsEnabled);
         if (GetLatest != null && rows.Length > 0)
-            menu.Add("拉新到最新…", () => OnHistoryLatest(null, new()), Key.G, P4ListMenu.CtrlShift, GetLatestHistory.IsEnabled);
+            menu.Add(Tr("common.syncToHead"), () => OnHistoryLatest(null, new()), Key.G, P4ListMenu.CtrlShift, GetLatestHistory.IsEnabled);
 
         if (rows is [var one])
         {
             menu.Group();
             if (ViewSubmission != null)
-                menu.Add($"查看提交 CL {one.Change}", () => ViewSubmission(one.Change, one.Version.DepotPath));
+                menu.Add(Tr("common.viewSubmittedChange", one.Change), () => ViewSubmission(one.Change, one.Version.DepotPath));
             if (P4ChangelistSource.HasPictureHistory(path))
-                menu.Add("按图找版本…", () => _ = ShowTimelineAsync(pictures: true), enabled: ShowTimeline.IsEnabled);
+                menu.Add(Tr("common.findByImage"), () => _ = ShowTimelineAsync(pictures: true), enabled: ShowTimeline.IsEnabled);
             menu.Add(P4ListMenu.TimelineLabel(path), () => _ = ShowTimelineAsync(), Key.T, P4ListMenu.CtrlShift, ShowTimeline.IsEnabled);
-            menu.Add("查看改名前历史", () =>
+            menu.Add(Tr("common.historyBeforeRename"), () =>
             {
                 if (one.MovedFrom != null) OnFollowRename(null, new());
                 else _ = ReadHistoryPathAsync(previousName: true);
             }, Key.R, P4ListMenu.CtrlShift);
             if (one.CanFollowNewName)
-                menu.Add("查看改名后历史", () =>
+                menu.Add(Tr("diff.historyAfterRename"), () =>
                 {
                     if (SelectedRevisions() is [var selected] && selected.Version == one.Version) OnFollowNewName(null, new());
                 });
             if (UndoRevision != null || one.UndoneBy.Count > 0 || one.Undid.Count > 0)
-                menu.Submenu("撤销与更正", undo =>
+                menu.Submenu(Tr("common.undoAndFix"), undo =>
                 {
                     if (UndoRevision != null)
                     {
-                        undo.Add($"撤销 #{one.Version.Revision}…", () => OnUndoSelected(UndoSelected, new()), enabled: UndoSelected.IsEnabled);
-                        undo.Add($"用 #{one.Version.Revision} 生成更正…", () => OnUndoSelected(RestoreSelected, new()), enabled: RestoreSelected.IsEnabled);
+                        undo.Add(Tr("diff.undoRevision", one.Version.Revision), () => OnUndoSelected(UndoSelected, new()), enabled: UndoSelected.IsEnabled);
+                        undo.Add(Tr("diff.fixWithRevision", one.Version.Revision), () => OnUndoSelected(RestoreSelected, new()), enabled: RestoreSelected.IsEnabled);
                         undo.Group();
                     }
                     AddUndoLinks(undo, one, path);
                 });
             if (AddFileLocations != null || historyWorkspace != null && historyConnection != null)
-                menu.Submenu("文件位置与签出", locations =>
+                menu.Submenu(Tr("common.locationAndCheckout"), locations =>
                 {
                     if (historyWorkspace is { } root && historyConnection is { } connection)
-                        locations.Add("查看签出人和锁…", () => _ = P4CheckoutDialog.ShowAsync(this, root, connection, path));
+                        locations.Add(Tr("common.viewLocks"), () => _ = P4CheckoutDialog.ShowAsync(this, root, connection, path));
                     AddFileLocations?.Invoke(locations, path);
                 });
         }
         menu.Group();
         void Copy(string text) => _ = P4ListMenu.CopyAsync(this, text, message => HistoryStatus.Text = message);
         if (rows.Length > 0)
-            menu.Submenu("复制", copy =>
+            menu.Submenu(Tr("common.copy"), copy =>
             {
-                copy.Add("复制 CL 编号", () => Copy(string.Join(", ", rows.Select(r => r.Change).Distinct())), Key.C);
-                copy.Add("复制提交说明", () => Copy(string.Join(Environment.NewLine, rows.Select(r => r.Description))));
-                copy.Add("复制 Depot 路径", () => Copy(path), Key.C, P4ListMenu.CtrlShift);
-                copy.Add("复制带版本的路径", () => Copy(string.Join(Environment.NewLine, rows.Select(r => r.Version.Spec))));
+                copy.Add(Tr("common.copyChangeNumber"), () => Copy(string.Join(", ", rows.Select(r => r.Change).Distinct())), Key.C);
+                copy.Add(Tr("common.copyDescription"), () => Copy(string.Join(Environment.NewLine, rows.Select(r => r.Description))));
+                copy.Add(Tr("common.copyDepotPath"), () => Copy(path), Key.C, P4ListMenu.CtrlShift);
+                copy.Add(Tr("common.copyRevisionPath"), () => Copy(string.Join(Environment.NewLine, rows.Select(r => r.Version.Spec))));
             });
-        menu.Add("刷新历史", RefreshHistory, Key.F5, KeyModifiers.None);
+        menu.Add(Tr("diff.refreshHistory"), RefreshHistory, Key.F5, KeyModifiers.None);
     }
 }

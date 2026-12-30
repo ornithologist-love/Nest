@@ -17,7 +17,7 @@ public static partial class XmindDocumentParser
             return XDocument.Load(reader);
         }
         static XElement? Child(XElement e, string name) => e.Elements().FirstOrDefault(c => c.Name.LocalName == name);
-        var content = Load(archive.GetEntry("content.xml") ?? throw new InvalidDataException("XMind 缺少正文。"));
+        var content = Load(archive.GetEntry("content.xml") ?? throw new InvalidDataException(Tr("xmind.missingBody")));
         var styles = new Dictionary<string, JsonObject>();
         var theme = new JsonObject();
         if (archive.GetEntry("styles.xml") is { } entry)
@@ -42,7 +42,7 @@ public static partial class XmindDocumentParser
         JsonNode? Style(XElement e) => styles.GetValueOrDefault((string?)e.Attribute("style-id") ?? "")?.DeepClone();
         JsonObject Topic(XElement e, int depth)
         {
-            if (depth > 150) throw new InvalidDataException("XMind 层级过深。");
+            if (depth > 150) throw new InvalidDataException(Tr("xmind.tooDeep"));
             var result = new JsonObject
             {
                 ["title"] = Child(e, "title")?.Value ?? "",
@@ -69,8 +69,8 @@ public static partial class XmindDocumentParser
             return result;
         }
         var sheet = content.Descendants().FirstOrDefault(c => c.Name.LocalName == "sheet")
-            ?? throw new InvalidDataException("XMind 缺少工作表。");
+            ?? throw new InvalidDataException(Tr("xmind.missingSheet"));
         return new JsonObject { ["theme"] = theme, ["style"] = Style(sheet),
-            ["rootTopic"] = Topic(Child(sheet, "topic") ?? throw new InvalidDataException("XMind 缺少中心主题。"), 0) };
+            ["rootTopic"] = Topic(Child(sheet, "topic") ?? throw new InvalidDataException(Tr("xmind.missingRoot")), 0) };
     }
 }

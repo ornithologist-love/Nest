@@ -100,9 +100,9 @@ public sealed class MarkdownDocumentView : UserControl
             if (_model?.IsPreview == false)
             {
                 var emptyNote = !isTitle && source.Length == 0;
-                var open = new Button { Content = emptyNote ? "+ 正文" : "编辑", Classes = { "workbenchAction" },
+                var open = new Button { Content = emptyNote ? Tr("markdown.addBody") : Tr("edit.edit"), Classes = { "workbenchAction" },
                     VerticalAlignment = VerticalAlignment.Top };
-                var action = isTitle ? "编辑标题" : (emptyNote ? "添加正文" : "编辑正文");
+                var action = isTitle ? Tr("markdown.editTitle") : (emptyNote ? Tr("markdown.addBodyAction") : Tr("markdown.editBody"));
                 Avalonia.Automation.AutomationProperties.SetName(open, action);
                 ToolTip.SetTip(open, action);
                 open.Click += (_, _) => EditField(slot, isTitle);
@@ -117,7 +117,7 @@ public sealed class MarkdownDocumentView : UserControl
         }
 
         Control RenderField(string source, bool isTitle, Control anchor) => source.Length == 0
-            ? new TextBlock { Text = isTitle ? (level == 0 ? "中心主题" : "主题") : "", Opacity = 0.65, FontSize = 12 }
+            ? new TextBlock { Text = isTitle ? (level == 0 ? Tr("defaults.center") : Tr("defaults.topic")) : "", Opacity = 0.65, FontSize = 12 }
             : MarkdownBodyRenderer.Render(source, isTitle ? Math.Max(14, 22 - level * 2) : 13, isTitle,
                 address => _ = TopicLinkPreview.OpenAsync(anchor, address, message => _model?.ShowMessage(message)));
 
@@ -134,16 +134,16 @@ public sealed class MarkdownDocumentView : UserControl
             var root = model.Root;
             var tab = model.ActiveDocumentTab;
             var editor = new RenderAsEdit { Text = node.Note, Compact = true, MinHeight = 120, MaxHeight = 360 };
-            Avalonia.Automation.AutomationProperties.SetName(editor, "Markdown 正文");
-            var source = new Button { Content = "源码", Classes = { "workbenchAction" } };
-            var done = new Button { Content = "完成", Classes = { "workbenchAction" } };
+            Avalonia.Automation.AutomationProperties.SetName(editor, Tr("markdown.body"));
+            var source = new Button { Content = Tr("markdown.source"), Classes = { "workbenchAction" } };
+            var done = new Button { Content = Tr("common.done"), Classes = { "workbenchAction" } };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
                 Spacing = 3, Children = { source, done } };
             var editing = new StackPanel { Spacing = 2, Children = { actions, editor } };
             source.Click += (_, _) =>
             {
                 editor.ShowSource = !editor.ShowSource;
-                source.Content = editor.ShowSource ? "渲染" : "源码";
+                source.Content = editor.ShowSource ? Tr("markdown.render") : Tr("markdown.source");
                 editor.FocusEditor();
             };
             done.Click += (_, _) => _finishEdit?.Invoke();
@@ -179,9 +179,9 @@ public sealed class MarkdownDocumentView : UserControl
             var editor = new TextBox
             {
                 Text = node.Title, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
-                MinHeight = 30, PlaceholderText = "主题",
+                MinHeight = 30, PlaceholderText = Tr("defaults.topic"),
             };
-            Avalonia.Automation.AutomationProperties.SetName(editor, "Markdown 标题");
+            Avalonia.Automation.AutomationProperties.SetName(editor, Tr("markdown.title"));
             var preview = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
             var editing = new StackPanel { Spacing = 5, Children = { editor, preview } };
             var refresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };

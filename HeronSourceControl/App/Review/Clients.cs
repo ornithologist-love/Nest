@@ -8,6 +8,9 @@ internal sealed partial class MainWindow
 {
     sealed record ClientLocation(string Name, string Root, string Stream, string Server, string User);
 
+    P4Changes CreateClient(P4WorkspaceRecord workspace) =>
+        new(this, workspace, ReviewChanged, () => DirtyPaths, () => OpenP4Tools(workspace), RemoveClient);
+
     void RememberClients() => Settings.Set("review.p4", clients.Select(client =>
     {
         var w = client.Workspace;
@@ -24,7 +27,7 @@ internal sealed partial class MainWindow
                 var workspace = new P4WorkspaceRecord(w.Name, w.User, "", w.Root, w.Stream,
                     P4Port: w.Server, P4User: w.User);
                 if (clients.Any(c => c.ID == P4Changes.Key(workspace))) continue;
-                var client = new P4Changes(this, workspace);
+                var client = CreateClient(workspace);
                 clients.Add(client);
             }
             catch (JsonException) { }
@@ -38,20 +41,20 @@ internal sealed partial class MainWindow
         if (Settings.Contains("review.p4")) return;
         var name = new SessionMemory(AppInfo.P4SessionFile).Load()?.PendingWorkspace;
         if (string.IsNullOrWhiteSpace(name)) return;
-        var initial = selectedScope;
+        var initial = ActiveID;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(reviewLifetime.Token);
         request.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
             var (_, matches) = await P4ChangelistSource.LocalWorkspacesAsync(P4CallContext.ForEnvironment(), name, request.Token);
             if (closing || Settings.Contains("review.p4") || matches is not [var match]) return;
-            await AddClient(match, (InReview || sources.Count == 0) && initial == selectedScope && dropdown == null);
+            await AddClient(match, (InReview || review.EmptyBoard) && initial == ActiveID && dropdown == null);
         }
         catch (OperationCanceledException) when (closing) { }
         catch (Exception ex)
         {
             if (closing) return;
-            activity.Text = T("P4 连接失败", "P4 unavailable");
+            activity.Text = Tr("p4.clients.p4Unavailable");
             Tip(activity, ex.GetBaseException().Message);
         }
     }
@@ -72,7 +75,7 @@ internal sealed partial class MainWindow
         var client = clients.FirstOrDefault(c => c.ID == P4Changes.Key(workspace));
         if (client == null)
         {
-            clients.Add(client = new P4Changes(this, workspace));
+            clients.Add(client = CreateClient(workspace));
             RememberClients();
         }
         if (activate) await ShowPerforce([], workspace);
@@ -96,8 +99,8 @@ internal sealed partial class MainWindow
 
     async void PickClient(Control anchor)
     {
-        var panel = new ChoicePanel(this, T("搜索 P4 工作区", "Search P4 workspaces"));
-        panel.Show([], T("正在查询本机工作区…", "Finding workspaces…"));
+        var panel = new ChoicePanel(this, Tr("p4.clients.searchP4Workspaces"));
+        panel.Show([], Tr("p4.clients.findingWorkspaces"));
         ShowDropdown(anchor, panel, panel.Search, 485);
         if (dropdown?.Child != panel) return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(reviewLifetime.Token);
@@ -114,7 +117,7 @@ internal sealed partial class MainWindow
                         .Contains(value, StringComparison.OrdinalIgnoreCase))
                     .Select(w => new Choice(w.Name, () => _ = Guard(() => AddClient(w), this),
                         w.Stream.Length == 0 ? w.Root : w.Stream, Selected(w), IconId.Module));
-                panel.Show(rows, !workspaces.Items.Any() ? error ?? T("未找到本机工作区", "No local workspaces") : null);
+                panel.Show(rows, !workspaces.Items.Any() ? error ?? Tr("p4.clients.noLocalWorkspaces") : null);
             }
             async Task Load(P4CallContext connection)
             {

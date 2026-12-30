@@ -31,13 +31,13 @@ public sealed record AssetReferenceEdge(string? SourceObjectId, string? Property
 
     public string SourceLabel => Evidence switch
     {
-        AssetReferenceEvidence.Import => "包级 Import 表",
-        AssetReferenceEvidence.SoftObject => "包级软对象表",
-        AssetReferenceEvidence.SoftPackage => "包级软包表",
+        AssetReferenceEvidence.Import => AssetText.Tr("assetcore.importTable", "包级 Import 表"),
+        AssetReferenceEvidence.SoftObject => AssetText.Tr("assetcore.softObjectTable", "包级软对象表"),
+        AssetReferenceEvidence.SoftPackage => AssetText.Tr("assetcore.softPackageTable", "包级软包表"),
         _ => $"{SourceName ?? SourceObjectId}.{PropertyPath}",
     };
 
-    public string KindLabel => Kind == AssetReferenceKind.Hard ? "硬引用" : "软引用";
+    public string KindLabel => Kind == AssetReferenceKind.Hard ? AssetText.Tr("assetcore.hardReference", "硬引用") : AssetText.Tr("assetcore.softReference", "软引用");
 }
 
 public sealed record AssetReferenceChange(string Id, ComparisonKind Kind, AssetReferenceEdge? Left, AssetReferenceEdge? Right)
@@ -46,8 +46,8 @@ public sealed record AssetReferenceChange(string Id, ComparisonKind Kind, AssetR
     public string SourceLabel => (Right ?? Left)?.SourceLabel ?? "";
     public string? RiskLabel => Risk switch
     {
-        AssetReferenceRisk.HardAdded => "新增硬引用",
-        AssetReferenceRisk.SoftToHard => "软引用 → 硬引用",
+        AssetReferenceRisk.HardAdded => AssetText.Tr("assetcore.hardAdded", "新增硬引用"),
+        AssetReferenceRisk.SoftToHard => AssetText.Tr("assetcore.softToHard", "软引用 → 硬引用"),
         _ => null,
     };
 
@@ -59,8 +59,8 @@ public sealed record AssetReferenceChange(string Id, ComparisonKind Kind, AssetR
             var source = edge.PropertyPath ?? edge.SourceLabel;
             var text = Kind switch
             {
-                ComparisonKind.Added => $"新增 · {edge.Target.ShortName} [{edge.KindLabel}]",
-                ComparisonKind.Removed => $"移除 · {edge.Target.ShortName} [{edge.KindLabel}]",
+                ComparisonKind.Added => AssetText.Tr("assetcore.refAdded", "新增 · {0} [{1}]", edge.Target.ShortName, edge.KindLabel),
+                ComparisonKind.Removed => AssetText.Tr("assetcore.refRemoved", "移除 · {0} [{1}]", edge.Target.ShortName, edge.KindLabel),
                 ComparisonKind.Modified => $"{Left!.Target.ShortName} [{Left!.KindLabel}] → {Right!.Target.ShortName} [{Right!.KindLabel}]",
                 _ => $"{edge.Target.ShortName} [{edge.KindLabel}]",
             };

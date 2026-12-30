@@ -1,0 +1,11 @@
+{
+  "find.placeholder": { "zh-Hans": "查找主题或备注", "en": "Find topics or notes" },
+  "find.tip": { "zh-Hans": "查找主题或备注 · Ctrl+F", "en": "Find topics or notes · Ctrl+F" },
+  "find.title": { "zh-Hans": "查找", "en": "Find" },
+  "find.prevTip": { "zh-Hans": "上一个  Shift+F3", "en": "Previous  Shift+F3" },
+  "find.prev": { "zh-Hans": "上一个", "en": "Previous" },
+  "find.nextTip": { "zh-Hans": "下一个  F3", "en": "Next  F3" },
+  "find.next": { "zh-Hans": "下一个", "en": "Next" },
+  "find.closeTip": { "zh-Hans": "关闭  Esc", "en": "Close  Esc" },
+  "find.close": { "zh-Hans": "关闭查找", "en": "Close find" }
+}

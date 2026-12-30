@@ -40,7 +40,7 @@ dotnet publish OpenMind/OpenMind.csproj -c Release --self-contained true --confi
 ./Binaries/OpenMind/OpenMind.exe
 ```
 
-文档保存在选择的本地路径。主题、最近文件列表和日志保存在 `%LOCALAPPDATA%\OpenMind`，程序不接管文件关联。 康师傅插件支持进程启动前通过绝对路径 `HERON_OPENMIND_DATA_DIR` 隔离插件工作台状态及其本地文档；不影响独立版。
+文档保存在选择的本地路径。主题、最近文件列表和日志保存在 `%LOCALAPPDATA%\OpenMind`，程序不接管文件关联。 康师傅插件支持进程启动前通过绝对路径 `HERON_OPENMIND_DATA_DIR` 隔离插件工作台状态及其本地文档；不影响独立版。界面语言可在帮助菜单中选择跟随系统、简体中文或 English，更改后需重启生效。
 
 康师傅默认只在 Dock 的 `+` 菜单中显示「脑图」。再次选择会回到已打开的脑图工作台。多个文档仍在脑图内部切换。
 

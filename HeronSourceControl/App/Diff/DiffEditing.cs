@@ -26,15 +26,12 @@ internal sealed partial class DiffView
         var snapshot = next.Text;
         var version = computation;
         var hadDraft = Dirty;
-        var range = block.Count == 0 ? T($"恢复被删的 {block.BaseCount} 行", $"Restore {block.BaseCount} deleted lines") :
-            block.Count == 1 ? T($"还原右侧第 {block.Start + 1} 行", $"Revert line {block.Start + 1} on the right") :
-            T($"还原右侧第 {block.Start + 1} 至 {block.Start + block.Count} 行",
-                $"Revert lines {block.Start + 1}–{block.Start + block.Count} on the right");
-        var effect = !hadDraft ? T("仅此段将写回磁盘。其他差异和签出状态保留。",
-            "Only this change will be written to disk. Other edits and the checkout are preserved.") :
-            T("右栏有未保存编辑。仅调整草稿，请按 Ctrl+S 保存。",
-                "You have unsaved edits. This changes the draft only. Press Ctrl+S to save.");
-        if (!await Forms.Confirm(owner, range, Working.Path + "\n\n" + effect, T("还原这段", "Revert change")) ||
+        var range = block.Count == 0 ? Tr("diff.edit.restoreDeletedLines", block.BaseCount) :
+            block.Count == 1 ? Tr("diff.edit.revertLineOnTheRight", block.Start + 1) :
+            Tr("diff.edit.revertLinesOnTheRight", block.Start + 1, block.Start + block.Count);
+        var effect = !hadDraft ? Tr("diff.edit.onlyThisChangeWillBe") :
+            Tr("diff.edit.youHaveUnsavedEditsThis");
+        if (!await Forms.Confirm(owner, range, Working.Path + "\n\n" + effect, Tr("diff.edit.revertChange")) ||
             !CanRestoreBlock || version != computation || snapshot != next.Text || hadDraft != Dirty) return;
 
         var (offset, length, replacement) = RestoreRange(original, snapshot, block);
@@ -45,7 +42,7 @@ internal sealed partial class DiffView
     internal static void SaveSummaryEdit(HeronUAssetDiff.P4SummaryEdit edit)
     {
         var file = WorkingFile.Open(edit.Path, edit.After.Encoding)
-            ?? throw new IOException(T("工作区文件已删除或不可写。", "The working file is missing or read-only."));
+            ?? throw new IOException(Tr("diff.edit.theWorkingFileIsMissing"));
         var block = edit.Block;
         var text = edit.After.Content;
         var (offset, length, replacement) = RestoreRange(edit.Before, text,
@@ -125,10 +122,10 @@ internal sealed partial class DiffView
         if (save == null) return;
         save.IsVisible = !Unified || Dirty;
         save.IsEnabled = !Saving;
-        var edit = T("编辑右栏", "Edit right pane");
-        var action = Dirty ? T("保存", "Save") : edit;
+        var edit = Tr("diff.edit.editRightPane");
+        var action = Dirty ? Tr("remotes.save") : edit;
         ToolTip.SetTip(save, action + (Dirty ? "  Ctrl+S" : "") + "\n" + Working!.Path);
-        if (Saving) save.Content = T("保存中…", "Saving…");
+        if (Saving) save.Content = Tr("diff.edit.saving");
         else if (Dirty) save.Content = compactActions ? action : "● " + action + "  Ctrl+S";
         else
         {

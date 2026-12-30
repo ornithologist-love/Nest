@@ -1,31 +1,31 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:HeronUAssetDiff"
         xmlns:tabs="using:Heron.ClientControls.Tabs"
         x:Class="HeronUAssetDiff.AssetWorkspace"
         Background="{DynamicResource BgContentBrush}">
   <Grid RowDefinitions="Auto,Auto,*">
-    <Grid ColumnDefinitions="*,Auto" Margin="12,4" ColumnSpacing="10">
+    <Grid x:Name="LookupBar" ColumnDefinitions="*,Auto" Margin="12,4" ColumnSpacing="10">
       <local:ChangelistView x:Name="ChangelistLookup" HorizontalAlignment="Left" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="contentButton buttonSecondary buttonSmall" Content="打开资产" Click="OnOpenAsset"
-                ToolTip.Tip="选一个文件查看蓝图与依赖，选两个文件对比" />
+        <Button Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized workspace.openAsset, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnOpenAsset"
+                ToolTip.Tip="{i:Localized workspace.openAssetTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         <TextBlock x:Name="P4VIntegrationStatus" Classes="textMeta" VerticalAlignment="Center"
                    IsVisible="False" MaxWidth="420" TextTrimming="CharacterEllipsis"
                    ToolTip.Tip="{Binding #P4VIntegrationStatus.Text}" />
         <Button x:Name="P4VIntegrationButton" Classes="contentButton buttonQuiet buttonSmall"
-                VerticalAlignment="Center" Content="接入 P4V" Click="OnP4VIntegrationClick" />
+                VerticalAlignment="Center" Content="{i:Localized workspace.integrateP4V, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnP4VIntegrationClick" />
       </StackPanel>
     </Grid>
-    <tabs:WorkspaceTabStrip x:Name="Sessions" Grid.Row="1" AutomationProperties.Name="CL 标签页" />
+    <tabs:WorkspaceTabStrip x:Name="Sessions" Grid.Row="1" AutomationProperties.Name="{i:Localized workspace.clTabs, Catalog={x:Static l10n:P4L10n.Catalog}}" />
     <ContentControl x:Name="ChangelistContent" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-    <TextBlock x:Name="EmptyChangelists" Grid.Row="2" IsVisible="False" Text="输入已提交的 CL 编号，打开其中的文件差异。"
+    <TextBlock x:Name="EmptyChangelists" Grid.Row="2" IsVisible="False" Text="{i:Localized workspace.emptyChangelists, Catalog={x:Static l10n:P4L10n.Catalog}}"
                Classes="textSecondary" Margin="16,18" VerticalAlignment="Top" />
     <StackPanel x:Name="P4Failure" Grid.Row="2" IsVisible="False" Spacing="10" Margin="24" MaxWidth="440"
                 HorizontalAlignment="Center" VerticalAlignment="Center">
-      <TextBlock Text="P4 连接失败" Classes="textPageTitle" />
+      <TextBlock Text="{i:Localized workspace.p4ConnectFailed, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="textPageTitle" />
       <TextBlock x:Name="P4FailureDetail" Classes="textSecondary" TextWrapping="Wrap" />
-      <Button Content="打开 P4V" Classes="contentButton buttonSecondary buttonMedium" HorizontalAlignment="Left"
+      <Button Content="{i:Localized workspace.openP4V, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonMedium" HorizontalAlignment="Left"
               Click="OnOpenP4V" />
     </StackPanel>
   </Grid>

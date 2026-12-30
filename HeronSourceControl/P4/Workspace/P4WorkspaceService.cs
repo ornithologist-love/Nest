@@ -127,7 +127,7 @@ public sealed class P4WorkspaceService
         ArgumentNullException.ThrowIfNull(workspace);
         var targetStream = string.IsNullOrWhiteSpace(stream) ? workspace.Stream : stream;
         if (string.IsNullOrWhiteSpace(targetStream))
-            return Task.FromResult(P4Query<P4StreamSpec>.Fail(P4FailureKind.NotMapped, $"工作区 {workspace.Name} 未绑定 Stream。"));
+            return Task.FromResult(P4Query<P4StreamSpec>.Fail(P4FailureKind.NotMapped, Tr("workspace.noStream", workspace.Name)));
 
         return _queries.ReadStreamSpecAsync(workspace.ToCallContext(), targetStream, token);
     }

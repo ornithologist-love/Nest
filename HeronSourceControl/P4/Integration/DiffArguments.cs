@@ -51,7 +51,7 @@ public static class DiffArguments
         }
         if (!TryReadChangelists(args, out var changes, out var workspace, out var depotFiles))
         {
-            Console.Error.WriteLine("图形对比请使用 --cl <CL 编号>，或传入一个文件查看、两个文件对比。");
+            Console.Error.WriteLine(Tr("integration.cliUsage"));
             return false;
         }
         try

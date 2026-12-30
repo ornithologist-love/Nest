@@ -15,10 +15,10 @@ internal sealed partial class WorkspaceView
     HashSet<string> collapsed => fileQuery.Folds;
     readonly LineSelectionStore partials = new();
     readonly TextBox message = Input(Tr("commit.message.placeholder"), multi: true);
-    readonly CheckBox amend = Check(T("修改上次提交", "Amend last commit"));
+    readonly CheckBox amend = Check(Tr("commit.amendLastCommit"));
     readonly TextBlock count = Label("", Dim, 11);
     readonly Border changeBody = new();
-    readonly TextBox fileFilter = Input(T("筛选文件或路径", "Filter files or paths"));
+    readonly TextBox fileFilter = Input(Tr("commit.filterFilesOrPaths"));
     Button commitButton = null!, commitPush = null!, generate = null!;
     ListBox changes = null!;
     Grid commitPanel = null!;
@@ -82,23 +82,23 @@ internal sealed partial class WorkspaceView
             RenderChanges();
         }, ToggleFolders);
         treeTools.Update(treeMode, false, false);
-        var more = Tool(IconId.More, T("更多操作", "More actions"), () => { });
+        var more = Tool(IconId.More, Tr("commit.moreActions"), () => { });
         more.Click += (_, _) => Popup(more,
         [
             Item(Tr("git.action.refresh"), () => Refresh(), true, "F5"),
             Item(Tr("commit.action.showDiff"), FirstDiff, true, "Ctrl+D"),
             Item(Tr("commit.action.rollback"), () => Rollback(Selected)),
             Item(Tr("commit.action.shelve"), () => Shelve(Selected)),
-            Item(T("搁置列表", "Shelf"), () => OpenStash(true)),
-            Item(T("贮藏列表", "Stash"), () => OpenStash(false)),
+            Item(Tr("commit.shelf"), () => OpenStash(true)),
+            Item(Tr("commit.stash"), () => OpenStash(false)),
             Item(Tr("ai.menu.reviewLocal"), ReviewLocal),
             new Separator(),
             Toggle(MainWindow.StagingLabel, staging, host.SetStaging),
-            Item(T("隐藏面板", "Hide panel"), () => Left(null)),
+            Item(Tr("commit.hidePanel"), () => Left(null)),
         ]);
-        var header = Columns("*,Auto", Pad(Label(T("本地更改", "Local Changes"), Ink, 13, true), 5, 0),
+        var header = Columns("*,Auto", Pad(Label(Tr("commit.localChanges"), Ink, 13, true), 5, 0),
             Line(1, newGroup = Tool(IconId.Plus, Tr("changelist.new"), () => EditGroup(Target, null)),
-                Tool(IconId.Search, T("筛选文件", "Filter files"), () =>
+                Tool(IconId.Search, Tr("commit.filterFiles"), () =>
                 {
                     fileFilter.IsVisible = !fileFilter.IsVisible;
                     if (fileFilter.IsVisible) fileFilter.Focus(); else fileFilter.Clear();
@@ -172,8 +172,8 @@ internal sealed partial class WorkspaceView
         Add("!", Tr("commit.group.conflicts"), null, entries.Where(f => f.Change.Conflict != null).ToArray(), true);
         if (staging)
         {
-            Add("index", T("已暂存", "Staged Changes"), null, entries.Where(IsStaged).ToArray(), side: Side.Index);
-            Add("worktree", T("更改", "Changes"), null, entries.Where(IsWorking).ToArray(), side: Side.Worktree);
+            Add("index", Tr("commit.stagedChanges"), null, entries.Where(IsStaged).ToArray(), side: Side.Index);
+            Add("worktree", Tr("commit.group.changes"), null, entries.Where(IsWorking).ToArray(), side: Side.Worktree);
         }
         else
         {
@@ -243,7 +243,7 @@ internal sealed partial class WorkspaceView
             changeBody.Child = new Grid { Children = { changes, emptyChanges } };
         }
         emptyChanges.IsVisible = rows.Count == 0;
-        emptyChanges.Text = fileQuery.Active ? T("没有匹配的文件", "No matching files") : T("工作区干净", "Working tree clean");
+        emptyChanges.Text = fileQuery.Active ? Tr("commit.noMatchingFiles") : Tr("commit.workingTreeClean");
         var collapsedAny = rows.Any(row => row.File == null && collapsed.Contains(row.Parent.Id));
         treeTools.Update(treeMode, collapsedAny, rows.Count != 0);
         static string RowId(CommitRow row) => row.Parent.Id + (row.File == null ? "" : "\0file:" + row.File.Path);
@@ -391,7 +391,7 @@ internal sealed partial class WorkspaceView
         {
             yield return Item(StageHint(row), () => StageSelected(row), true, "Space");
             if (row.Parent.Side == Side.Worktree && files.Any(f => !f.Change.IsUntracked() && !f.Change.IsSubmodule))
-                yield return Item(T("放弃未暂存的更改", "Discard Unstaged Changes"), DiscardWorking);
+                yield return Item(Tr("commit.discardUnstagedChanges"), DiscardWorking);
             if (row.File != null) yield return new Separator();
         }
         if (row.File is { } f)
@@ -399,15 +399,15 @@ internal sealed partial class WorkspaceView
             yield return Item(Tr("commit.action.showDiff"), () => ChangeDiff(f, row.Parent.Side));
             yield return Item(Tr("commit.action.jumpToSource"), () => OpenFile(root, f.Path), !f.Change.IsDeleted());
             yield return Item(Tr("git.action.showHistory"), () => FileHistory(root, f.Path), !f.Change.IsUntracked());
-            yield return Item(T("复制路径", "Copy path"), () => CopyText(this, f.Path));
-            yield return Item(T("在文件夹中显示", "Reveal in folder"), () => MainWindow.Reveal(root.Resolve(f.Path)));
+            yield return Item(Tr("commit.copyPath"), () => CopyText(this, f.Path));
+            yield return Item(Tr("commit.revealInFolder"), () => MainWindow.Reveal(root.Resolve(f.Path)));
             if (staging) yield break;
             if (partials.IsPartial(f.Key))
-                yield return Item(T("恢复整文件提交", "Include all lines"), () => IncludeAllLines(f));
+                yield return Item(Tr("commit.includeAllLines"), () => IncludeAllLines(f));
             yield return new Separator();
         }
         if (files.Length == 0 || staging) yield break;
-        yield return Item(T("切换勾选", "Toggle inclusion"), () => ToggleFiles(files), true, "Space");
+        yield return Item(Tr("commit.toggleInclusion"), () => ToggleFiles(files), true, "Space");
         if (files.All(x => !x.Change.IsUntracked() && x.Root == root))
         {
             var names = files.Select(x => x.Path).ToArray();
@@ -426,11 +426,11 @@ internal sealed partial class WorkspaceView
     {
         var name = Input(null, list?.Name);
         var comment = Input(null, list?.Comment, true);
-        var active = Check(T("设为活动更改列表", "Set active"), root.Groups.Active == list?.Name);
+        var active = Check(Tr("commit.setActive"), root.Groups.Active == list?.Name);
         var title = Tr(list == null ? "changelist.new.title" : "changelist.edit.title");
-        if (!await Forms.Show(host, title, Stack(10, Forms.Field(T("名称", "Name"), name),
-            Forms.Field(T("说明", "Comment"), comment), active), focus: name,
-            validate: () => Empty(name.Text) == null ? T("请填写名称", "Name required") : null)) return;
+        if (!await Forms.Show(host, title, Stack(10, Forms.Field(Tr("remotes.name"), name),
+            Forms.Field(Tr("commit.comment"), comment), active), focus: name,
+            validate: () => Empty(name.Text) == null ? Tr("commit.nameRequired") : null)) return;
         var newName = name.Text!.Trim();
         var text = comment.Text ?? "";
         var makeActive = active.IsChecked == true;
@@ -456,10 +456,10 @@ internal sealed partial class WorkspaceView
         if (files.Length == 0) files = entries;
         var choices = files.Where(x => !x.Change.IsUntracked() && x.Change.Conflict == null)
             .ToDictionary(x => x, x => Check(x.Root.Name + " / " + x.Path, true));
-        if (choices.Count == 0) { Notice(T("没有可回滚的文件", "No files to roll back")); return; }
-        var delete = Check(T("同时删除新增文件", "Also delete newly added files"));
+        if (choices.Count == 0) { Notice(Tr("commit.noFilesToRollBack")); return; }
+        var delete = Check(Tr("commit.alsoDeleteNewlyAddedFiles"));
         string title = Tr("commit.action.rollback");
-        if (!await Forms.Show(host, title, Stack(9, Wrap(T("以下文件在工作区和暂存区的修改将丢失。", "Working tree and index changes to these files will be lost."), Yellow),
+        if (!await Forms.Show(host, title, Stack(9, Wrap(Tr("commit.workingTreeAndIndexChanges"), Yellow),
             Stack(3, [.. choices.Values]), delete), title, 620)) return;
         var chosen = choices.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key).ToArray();
         var remove = delete.IsChecked == true;
@@ -480,7 +480,7 @@ internal sealed partial class WorkspaceView
     void CommitState()
     {
         int total = staging ? stagedCount : entries.Count(e => included.Contains(e.Key));
-        count.Text = staging ? T($"已暂存 {total}", $"{total} staged") : $"{total} / {entries.Length}";
+        count.Text = staging ? Tr("commit.staged", total) : $"{total} / {entries.Length}";
         count.IsVisible = total > 0;
         bool enabled = !committing && !Busy && Empty(message.Text) != null && (total > 0 || amend.IsChecked == true || CanFinishMerge);
         commitButton.IsEnabled = commitPush.IsEnabled = enabled;
@@ -525,12 +525,12 @@ internal sealed partial class WorkspaceView
             {
                 var paths = files.Select(x => x.Path).ToList();
                 if (!fromIndex && files.Any(f => IsDirty(f.Key)))
-                    throw new InvalidOperationException(T("请先保存选中的文件。", "Save the selected editors first."));
+                    throw new InvalidOperationException(Tr("commit.saveTheSelectedEditorsFirst"));
                 if (root.State.State != RepositoryState.Normal &&
                     ((!fromIndex && files.Any(f => partials.IsPartial(f.Key))) || root.State.Changes.Any(c => c.Conflict != null)))
-                    throw new InvalidOperationException(T("请先解决冲突，并取消部分提交。", "Resolve conflicts and clear partial selections first."));
+                    throw new InvalidOperationException(Tr("commit.resolveConflictsAndClearPartial"));
                 if (!fromIndex && root.State.State != RepositoryState.Normal && !await Forms.Confirm(host, Tr("git.action.commit"),
-                    T("此操作将提交整个索引，包括已暂存的其他变更。", "This operation commits the entire index including other staged changes."))) return;
+                    Tr("commit.thisOperationCommitsTheEntire"))) return;
                 if (AISettings.ReviewBeforeCommit && files.Count > 0 && !await PreCommitReview(root, paths.ToArray(), fromIndex)) return;
                 if (fromIndex)
                 {
@@ -557,7 +557,7 @@ internal sealed partial class WorkspaceView
                 foreach (var (root, options) in batch)
                 {
                     if (amendLast && root.State.Branch.Oid is { } head && await Task.Run(() => root.Repo.IsPushed(head)) &&
-                        !await Forms.Confirm(host, Tr("commit.amend"), T("该提交已推送，仍要修改吗？", "This commit was already pushed. Amend it?"))) return;
+                        !await Forms.Confirm(host, Tr("commit.amend"), Tr("commit.thisCommitWasAlreadyPushed"))) return;
                     var result = await Task.Run(() => fromIndex ? root.Repo.CommitStaged(options) : root.Repo.Commit(options));
                     sent.Add(root);
                     var done = options.Paths.Select(root.Key).ToArray();

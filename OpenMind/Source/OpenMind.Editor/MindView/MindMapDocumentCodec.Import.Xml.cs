@@ -83,13 +83,13 @@ public static partial class MindMapDocumentCodec
     {
         var root = new MindMapNode(GetFileTitle(
             filePath,
-            "draw.io 图表"));
+            Tr("import.drawio")));
         var diagrams = document.Descendants().Where(element => element.Name.LocalName == "diagram").ToList();
         if (diagrams.Count > 0)
         {
             foreach (var diagram in diagrams)
             {
-                var diagramNode = new MindMapNode(CleanText(diagram.Attribute("name")?.Value, "Diagram"));
+                var diagramNode = new MindMapNode(CleanText(diagram.Attribute("name")?.Value, Tr("import.diagram")));
                 if (!AddDrawIoDiagramContent(diagram, diagramNode))
                 {
                     AddDrawIoCells(document, diagramNode);

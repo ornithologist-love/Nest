@@ -62,7 +62,7 @@ internal sealed class WorkspaceTextComparison : TextComparisonView
         ClearComparison();
         key = document.Key;
         active = document;
-        Content = Pad(Label(T("正在计算文本差异…", "Comparing text…"), Dim), 12, 8);
+        Content = Pad(Label(Tr("compare.comparingText"), Dim), 12, 8);
         _ = ShowAsync(document);
     }
 
@@ -115,7 +115,7 @@ internal sealed class WorkspaceTextComparison : TextComparisonView
             if (token.IsCancellationRequested) return;
             ClearComparison();
             ComparisonLoadFailed?.Invoke(error is InvalidDataException ? error.Message :
-                T("无法显示这两份文本的对比。", "Could not compare these files."));
+                Tr("compare.couldNotCompareTheseFiles"));
         }
         finally
         {

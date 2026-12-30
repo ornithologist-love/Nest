@@ -1,0 +1,14 @@
+{
+  "status.notInstalled": { "zh-Hans": "未安装", "en": "Not installed" },
+  "status.unmanaged": { "zh-Hans": "未纳管", "en": "Unmanaged" },
+  "status.managed": { "zh-Hans": "已纳管", "en": "Managed" },
+  "status.inSync": { "zh-Hans": "与源一致", "en": "In sync with source" },
+  "status.updatable": { "zh-Hans": "可更新", "en": "Updatable" },
+  "status.localChanges": { "zh-Hans": "目标有本地修改", "en": "Target has local changes" },
+  "status.conflictBoth": { "zh-Hans": "冲突 · 两边都有改动", "en": "Conflict · both sides changed" },
+  "status.unknownAge": { "zh-Hans": "内容不同 · 新旧未知", "en": "Content differs · age unknown" },
+  "status.nameConflict": { "zh-Hans": "冲突 · 同名目录", "en": "Conflict · duplicate folders" },
+  "status.currentCopy": { "zh-Hans": "当前副本", "en": "Current copy" },
+  "status.sameContent": { "zh-Hans": "内容一致", "en": "Same content" },
+  "location.source": { "zh-Hans": "技能源", "en": "Skill source" }
+}

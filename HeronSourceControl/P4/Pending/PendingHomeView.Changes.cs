@@ -21,9 +21,9 @@ public sealed partial class PendingHomeView
         ClosePreview();
         int? completed = null;
         string[] moved = [];
-        var message = await LocalFiles.RunAsync("正在核对待提交单…", async (ws, token) =>
+        var message = await LocalFiles.RunAsync(Tr("pending.checkingPending"), async (ws, token) =>
         {
-            if (ws != workspace) throw new IOException("工作区已切换，请重新选择文件。");
+            if (ws != workspace) throw new IOException(Tr("common.workspaceSwitched"));
             var files = selection.Length == 0 ? [] : await IncludeMovedFilesAsync(ws,
                 await PendingSelectionAsync(ws, selection, token), token);
             if (disposed || SelectedWorkspace != ws) return null;
@@ -43,8 +43,8 @@ public sealed partial class PendingHomeView
                 {
                     var names = group.OrderBy(f => f.Action == "move/add").ToArray();
                     var label = string.Join("  →  ", names.Select(f => Path.GetRelativePath(ws.Root, f.Path)));
-                    var badge = names.Length == 2 ? "改名" : names[0].Pending.IsAdded ? "新增" :
-                        names[0].Pending.IsRemoved ? "删除" : "";
+                    var badge = names.Length == 2 ? Tr("common.renamed") : names[0].Pending.IsAdded ? Tr("common.added") :
+                        names[0].Pending.IsRemoved ? Tr("common.deleted") : "";
                     return new NewChangelistDialog.FileChoice(names.Select(f => f.Depot).ToArray(), label, badge);
                 }).ToArray();
                 var dialog = new NewChangelistDialog(ws.Name, choices, "");
@@ -57,9 +57,9 @@ public sealed partial class PendingHomeView
             else
             {
                 if (!snapshot.Changelists.Any(c => c.Number == destination && (c.IsDefault || OwnsChange(ws, c))))
-                    throw new IOException("目标待提交单不可用，请刷新。");
+                    throw new IOException(Tr("pending.targetUnavailable"));
                 files = files.Where(f => f.Change != destination).ToArray();
-                if (files.Length == 0) return "选中的文件都在目标单中。";
+                if (files.Length == 0) return Tr("pending.alreadyOnTarget");
                 await CheckPendingTargetAsync(ws, destination.Value, token);
             }
             if (files.Length != 0) await CheckOpenedAsync(ws, files, token);
@@ -75,7 +75,7 @@ public sealed partial class PendingHomeView
                     try { await CheckOpenedAsync(ws, files, token); }
                     catch (Exception error) when (error is not OperationCanceledException)
                     {
-                        throw new IOException($"已新建 CL {created.ChangeNumber}，未移动文件。{error.GetBaseException().Message}");
+                        throw new IOException(Tr("pending.createdNotMoved", created.ChangeNumber, error.GetBaseException().Message));
                     }
                 }
             }
@@ -174,7 +174,7 @@ public sealed partial class PendingHomeView
         P4LocalFile[] files, CancellationToken token)
     {
         var counts = files.GroupBy(f => f.Change).ToDictionary(g => g.Key, g => g.Count());
-        var search = new TextBox { PlaceholderText = "按 CL 编号或说明查找", Name = "FindTarget" };
+        var search = new TextBox { PlaceholderText = Tr("pending.findTargetPlaceholder"), Name = "FindTarget" };
         var hint = P4FileReview.Note("");
         var list = new ListBox
         {
@@ -188,15 +188,15 @@ public sealed partial class PendingHomeView
                 line.Children.Add(new TextBlock { Text = label, FontWeight = FontWeight.SemiBold });
                 line.Children.Add(new TextBlock
                 {
-                    Text = row.IsDefault ? "默认待提交单" : row.SingleLineDescription,
+                    Text = row.IsDefault ? Tr("pending.defaultPending") : row.SingleLineDescription,
                     Opacity = 0.74, TextTrimming = TextTrimming.CharacterEllipsis,
                 });
                 return line;
             }),
         };
-        var cancel = P4FileReview.Button("取消");
-        var create = P4FileReview.Button("新建待提交单…");
-        var ok = P4FileReview.Button("移动", true);
+        var cancel = P4FileReview.Button(Tr("common.cancel"));
+        var create = P4FileReview.Button(Tr("common.newPending"));
+        var ok = P4FileReview.Button(Tr("pending.move"), true);
         var actions = P4FileReview.Line(create, cancel, ok);
         actions.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
         var grid = new Grid
@@ -205,7 +205,7 @@ public sealed partial class PendingHomeView
             Children = { search, list, hint, actions },
         };
         for (int i = 1; i < grid.Children.Count; i++) Grid.SetRow(grid.Children[i], i);
-        var dialog = P4FileReview.Dialog("选择目标 CL", grid, 540, 444);
+        var dialog = P4FileReview.Dialog(Tr("pending.chooseTargetCl"), grid, 540, 444);
         void Filter()
         {
             var q = search.Text?.Trim() ?? "";
@@ -220,9 +220,9 @@ public sealed partial class PendingHomeView
             var selected = list.SelectedItem as PendingChangelistItem;
             ok.IsEnabled = selected != null;
             var same = selected == null ? 0 : counts.GetValueOrDefault(selected.Number);
-            hint.Text = selected == null ? "没有匹配的目标单。" :
-                $"移动 {files.Length - same} 个文件到 {selected.DisplayNumber}" +
-                (same > 0 ? $"，另有 {same} 个已在此单。" : "。保留本地内容和已有搁置。");
+            hint.Text = selected == null ? Tr("pending.noMatchingTarget") :
+                same > 0 ? Tr("pending.moveHintSomeHere", files.Length - same, selected.DisplayNumber, same)
+                : Tr("pending.moveHint", files.Length - same, selected.DisplayNumber);
         }
         void Accept()
         {

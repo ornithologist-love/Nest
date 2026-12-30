@@ -1,0 +1,16 @@
+{
+  "tray.capture": { "zh-Hans": "截图", "en": "Capture" },
+  "tray.captureHotkey": { "zh-Hans": "截图  {0}", "en": "Capture  {0}" },
+  "tray.record": { "zh-Hans": "录屏", "en": "Record" },
+  "tray.recordHotkey": { "zh-Hans": "录屏  {0}", "en": "Record  {0}" },
+  "tray.pauseResume": { "zh-Hans": "暂停 / 继续录屏", "en": "Pause / resume recording" },
+  "tray.stop": { "zh-Hans": "结束录屏", "en": "Stop recording" },
+  "tray.openCaptureFolder": { "zh-Hans": "打开截图目录", "en": "Open screenshots folder" },
+  "tray.settings": { "zh-Hans": "设置…", "en": "Settings…" },
+  "tray.quit": { "zh-Hans": "退出", "en": "Quit" },
+  "tray.startFailed": { "zh-Hans": "无法启动截图托盘。", "en": "Could not start the screenshot tray." },
+  "tray.sessionStartFailed": { "zh-Hans": "无法启动截图进程。", "en": "Could not start the capture process." },
+  "tray.sessionNoResponse": { "zh-Hans": "截图进程未响应。", "en": "The capture process did not respond." },
+  "tray.settingsUnconfirmed": { "zh-Hans": "托盘未确认设置。", "en": "The tray did not confirm the settings." },
+  "tray.hotkeysUnavailable": { "zh-Hans": "无法注册快捷键（可能被其他程序占用）：{0}", "en": "Could not register shortcuts (they may be in use): {0}" }
+}

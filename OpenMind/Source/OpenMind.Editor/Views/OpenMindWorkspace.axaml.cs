@@ -77,7 +77,7 @@ public partial class OpenMindWorkspace : UserControl
         {
             MiniMapPopup.IsOpen = false;
             MindMap.CenterViewportAt(point);
-            SetStatus("已定位到小图位置");
+            SetStatus(Tr("status.minimap"));
         };
         AddHandler(KeyDownEvent, HandleWindowKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         DataContextChanged += (_, _) => WireViewModel(DataContext as MainWindowViewModel);
@@ -243,15 +243,15 @@ public partial class OpenMindWorkspace : UserControl
     {
         if (sender is not Button anchor || _viewModel is not { } vm) return;
         var menu = new MenuFlyout();
-        menu.Items.Add(Item("子主题", FluentGlyph.Add, vm.HasSingleSelection, () => MindMap.FocusNode(vm.AddChild(vm.SelectedNode))));
-        menu.Items.Add(Item("同级主题", FluentGlyph.Branch, vm.CanAddSiblingToSelectedNode, () => MindMap.FocusNode(vm.AddSibling(vm.SelectedNode))));
-        menu.Items.Add(Item("自由主题", FluentGlyph.WindowNew, true, () =>
+        menu.Items.Add(Item(Tr("topic.child"), FluentGlyph.Add, vm.HasSingleSelection, () => MindMap.FocusNode(vm.AddChild(vm.SelectedNode))));
+        menu.Items.Add(Item(Tr("topic.sibling"), FluentGlyph.Branch, vm.CanAddSiblingToSelectedNode, () => MindMap.FocusNode(vm.AddSibling(vm.SelectedNode))));
+        menu.Items.Add(Item(Tr("topic.free"), FluentGlyph.WindowNew, true, () =>
         {
             var viewport = MindMap.ViewportBounds;
             MindMap.FocusNode(vm.AddFloating(viewport.Center.X + 32, viewport.Center.Y + 56));
         }));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("编辑备注", FluentGlyph.Note, vm.HasSingleSelection, () =>
+        menu.Items.Add(Item(Tr("topic.editNote"), FluentGlyph.Note, vm.HasSingleSelection, () =>
         {
             if (vm.SelectedNode is { } node) MindMap.ShowNoteEditor(node);
         }));
@@ -486,7 +486,7 @@ public partial class OpenMindWorkspace : UserControl
     private void CenterRootTopic()
     {
         MindMap.CenterRoot();
-        SetStatus("已定位到中心主题");
+        SetStatus(Tr("status.centered"));
     }
 
     private static bool IsTextInputSource(KeyEventArgs e)

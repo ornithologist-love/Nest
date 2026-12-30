@@ -1,0 +1,9 @@
+{
+  "language.label": { "zh-Hans": "界面语言", "en": "Language" },
+  "language.system": { "zh-Hans": "跟随系统", "en": "Follow system" },
+  "language.zhHans": { "zh-Hans": "简体中文", "en": "简体中文" },
+  "language.en": { "zh-Hans": "English", "en": "English" },
+  "language.restart": { "zh-Hans": "语言更改将在重启应用后生效。", "en": "The language change takes effect after you restart the app." },
+  "page.title": { "zh-Hans": "会话归档", "en": "Session archive" },
+  "page.standaloneTitle": { "zh-Hans": "会话归档 · 独立窗口", "en": "Session archive · Standalone window" }
+}

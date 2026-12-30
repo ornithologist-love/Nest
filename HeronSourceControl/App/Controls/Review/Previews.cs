@@ -2,7 +2,7 @@ using HeronUAssetDiff;
 
 namespace GitDeck.Desktop;
 
-internal sealed partial class ScopeView
+internal sealed partial class ChangeReview
 {
     sealed class Preview(ReviewFile file, bool keep) : IDisposable
     {
@@ -42,7 +42,18 @@ internal sealed partial class ScopeView
     internal bool Editing => active?.Editing == true;
     internal (FileID ID, bool Keep)? SelectedFile => active == null ? null : (active.File.ID, active.Keep);
 
-    internal Task OpenFile(ReviewFile file, bool keep)
+    internal async Task OpenFile(ReviewFile file, bool keep)
+    {
+        if (tabStrip == null && active is { } current && current.File.ID != file.ID)
+        {
+            if (current.Editing && !await current.Diff!.CanClose(host)) return;
+            if (disposed || active != current) return;
+            Close(current, false);
+        }
+        await OpenDocument(file, keep);
+    }
+
+    Task OpenDocument(ReviewFile file, bool keep)
     {
         if (disposed) return Task.CompletedTask;
         var doc = open.FirstOrDefault(d => d.File.ID == file.ID);
@@ -218,8 +229,10 @@ internal sealed partial class ScopeView
             fileTitle.Child = viewer.Child = null;
             return;
         }
-        documents.Child ??= Rows("Auto,Auto,*",
-            Pad(Columns("*,Auto", FileTabs.Strip(host, tabs, () => open.Select(d =>
+        if (tabStrip == null)
+            documents.Child ??= Rows("Auto,*", Columns("*,Auto", fileTitle, Line(1, previous, Pad(position, 4, 0), next)), viewer);
+        else documents.Child ??= Rows("Auto,Auto,*",
+            Pad(Columns("*,Auto", tabStrip(tabs, () => open.Select(d =>
                 new Choice(d.File.Name + " · " + scope.Section(d.File.ID.Version)?.ShortTitle,
                     () => _ = Select(d), d.File.ID.Path, d == active,
                     d.File.Module ? IconId.Module : IconId.File, FilePath: d.File.TreePath))),
@@ -230,6 +243,7 @@ internal sealed partial class ScopeView
 
     void RenderTabs()
     {
+        if (tabStrip == null) return;
         tabs.Children.Clear();
         var suffixes = TabSuffixes(open.Select(p => p.File), scope);
         foreach (var doc in open)
@@ -273,15 +287,15 @@ internal sealed partial class ScopeView
             var section = scope.Section(current.File.ID.Version);
             if (section is { Status: { } message, Loading: false, Load: { } retryLoad })
             {
-                var retry = Btn(T("重试", "Retry"), retryLoad);
+                var retry = Btn(Tr("review.preview.retry"), retryLoad);
                 retry.HorizontalAlignment = H.Left;
                 viewer.Child = Pad(Stack(10, Wrap(message, Yellow), retry), 16, 14);
             }
-            else viewer.Child = Pad(Wrap(section?.Status ?? T("正在读取差异…", "Reading diff…"), Dim), 16, 14);
+            else viewer.Child = Pad(Wrap(section?.Status ?? Tr("review.preview.readingDiff"), Dim), 16, 14);
         }
         else if (current.Error != null)
         {
-            var retry = Btn(T("重试", "Retry"), () => Read(current));
+            var retry = Btn(Tr("review.preview.retry"), () => Read(current));
             retry.HorizontalAlignment = H.Left;
             var actions = Line(8, retry);
             if (current.File.Conflict && current.File.Open != null)
@@ -289,7 +303,7 @@ internal sealed partial class ScopeView
             viewer.Child = Pad(Stack(12, Wrap(current.Error, Yellow), actions), 16, 18);
         }
         else viewer.Child = current.Input?.Viewer ?? (Control?)current.Diff ??
-            Pad(Label(T("正在读取差异…", "Reading diff…"), Dim), 16, 14);
+            Pad(Label(Tr("review.preview.readingDiff"), Dim), 16, 14);
     }
 
     internal bool HandleKey(KeyEventArgs e, KeyModifiers modifiers)

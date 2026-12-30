@@ -64,7 +64,7 @@ internal static class TopicClipboard
             try
             {
                 var images = items.OfType<IStorageFile>().Where(file => TopicPictures.IsSupportedFileName(file.Name)).ToArray();
-                if (images.Length > 1) throw new InvalidDataException("主题只能粘贴一张图片，请只复制一个图片文件");
+                if (images.Length > 1) throw new InvalidDataException(Tr("error.oneImage"));
                 if (images.Length == 1)
                 {
                     await using var stream = await images[0].OpenReadAsync();
@@ -81,7 +81,7 @@ internal static class TopicClipboard
         if (bitmap is not null)
         {
             if ((long)bitmap.PixelSize.Width * bitmap.PixelSize.Height > 50_000_000)
-                throw new InvalidDataException("图片尺寸过大");
+                throw new InvalidDataException(Tr("error.imageTooLarge"));
             using var png = new MemoryStream();
             bitmap.Save(png, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
             png.Position = 0;
@@ -108,7 +108,7 @@ internal static class TopicClipboard
                 indent += ch == '\t' ? 4 : 1;
             }
             while (stack.Peek().Indent >= indent) stack.Pop();
-            if (stack.Count > 250) throw new InvalidDataException("粘贴的文本层级过深");
+            if (stack.Count > 250) throw new InvalidDataException(Tr("error.pasteTooDeep"));
             var topic = new MindMapNode(title);
             stack.Peek().Topic.Children.Add(topic);
             stack.Push((indent, topic));

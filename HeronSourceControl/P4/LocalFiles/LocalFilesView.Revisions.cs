@@ -15,23 +15,23 @@ public sealed partial class LocalFilesView
 
     async Task<RevisionChoice?> AskVersionAsync(P4LocalFile file, bool undo, CancellationToken token)
     {
-        var type = new ComboBox { Name = "RevisionKind", ItemsSource = undo ? new[] { "仅撤销这一版", "从这一版开始，撤到最新版" } :
-            file.IsFolder ? new[] { "提交编号 (CL)", "服务器时间" } : new[] { "文件版本号", "提交编号 (CL)", "服务器时间" },
-            SelectedIndex = 0, MinWidth = 178 };
+        var type = new ComboBox { Name = "RevisionKind", ItemsSource = undo ? new[] { Tr("files.undo.thisOnly"), Tr("files.undo.throughHead") } :
+            file.IsFolder ? new[] { Tr("files.revision.cl"), Tr("files.revision.serverTime") } : new[] { Tr("files.revision.fileRev"), Tr("files.revision.cl"), Tr("files.revision.serverTime") },
+            SelectedIndex = 0, MinWidth = 248 };
         int Mode() => file.IsFolder ? type.SelectedIndex + 1 : type.SelectedIndex;
-        var input = new TextBox { Name = "RevisionInput", PlaceholderText = "正整数", MinWidth = 235,
+        var input = new TextBox { Name = "RevisionInput", PlaceholderText = Tr("files.revision.positiveInt"), MinWidth = 235,
             Text = file.IsFolder ? "" : file.Head.ToString(CultureInfo.InvariantCulture) };
-        var only = new CheckBox { Content = "仅取这次提交改过的文件", IsChecked = true };
+        var only = new CheckBox { Content = Tr("files.revision.onlyChange"), IsChecked = true };
         var hint = Note("");
-        var cancel = Button("取消");
-        var preview = Button("预览范围", true);
+        var cancel = Button(Tr("common.cancel"));
+        var preview = Button(Tr("files.revision.preview"), true);
         var actions = Line(cancel, preview);
         actions.HorizontalAlignment = HorizontalAlignment.Right;
         var panel = new StackPanel { Spacing = 12, Margin = new Thickness(18), Children =
         {
             Note(file.Path), Line(type, input), only, hint, actions,
         } };
-        var dialog = Dialog(undo ? "撤销已提交的修改" : "获取指定版本", panel, 620, 326);
+        var dialog = Dialog(undo ? Tr("files.undo.title") : Tr("files.revision.title"), panel, 620, 326);
         int Number()
         {
             var valid = !undo && Mode() == 1 ? P4Submission.TryNumber(input.Text, out var n)
@@ -50,22 +50,22 @@ public sealed partial class LocalFilesView
                 var at = Moment();
                 preview.IsEnabled = at.HasValue;
                 hint.Text = at.HasValue
-                    ? FormattableString.Invariant($"取回服务器时间 {at:yyyy-MM-dd HH:mm:ss} 的版本。之后新增的文件会从本地移除，请先核对预览。")
-                    : "请输入服务器时间，例如 2026-01-05 18:30 或 2026-01-05 18:30:20。";
+                    ? Tr("files.revision.timeHint", at)
+                    : Tr("files.revision.timePrompt");
                 return;
             }
             preview.IsEnabled = n > 0 && (change || n <= file.Head);
-            hint.Text = change ? only.IsChecked == true ? "只取指定 CL 的改动，保留范围内其余文件。" :
-                "所选范围将回到该 CL 提交时的状态，之后新增的文件会从本地移除。" :
-                !preview.IsEnabled ? $"请输入 1 到 {file.Head} 的版本号。" :
-                undo ? n == 1 ? "撤销首次新增会登记删除。预览后再决定是否保存。" :
-                    type.SelectedIndex == 1 || n == file.Head ? $"准备将内容恢复为 #{n - 1}，作为新的待提交修改。" :
-                    $"只撤销 #{n} 的修改。后续版本需要拉新并合并。" :
-                $"本地 #{file.Have}  ·  最新 #{file.Head}。获取旧版只影响这台机器。";
+            hint.Text = change ? only.IsChecked == true ? Tr("files.revision.onlyChangeHint") :
+                Tr("files.revision.toChangeHint") :
+                !preview.IsEnabled ? Tr("files.revision.rangeHint", file.Head) :
+                undo ? n == 1 ? Tr("files.undo.firstAdd") :
+                    type.SelectedIndex == 1 || n == file.Head ? Tr("files.undo.restoreTo", n - 1) :
+                    Tr("files.undo.thisRevHint", n) :
+                Tr("files.revision.localHead", file.Have, file.Head);
         }
         type.SelectionChanged += (_, _) =>
         {
-            input.PlaceholderText = Mode() == 2 ? "yyyy-MM-dd HH:mm:ss" : "正整数";
+            input.PlaceholderText = Mode() == 2 ? "yyyy-MM-dd HH:mm:ss" : Tr("files.revision.positiveInt");
             if (!undo) input.Text = Mode() == 0 ? file.Head.ToString(CultureInfo.InvariantCulture) : "";
             Update();
             input.Focus();
@@ -90,7 +90,7 @@ public sealed partial class LocalFilesView
         return await ShowAsync<RevisionChoice>(Owner, dialog, cancel, token);
     }
 
-    Task<string?> ChooseRevisionAsync(P4LocalFile file) => RunAsync("正在检查版本…", async (ws, token) =>
+    Task<string?> ChooseRevisionAsync(P4LocalFile file) => RunAsync(Tr("files.revision.checkingVersion"), async (ws, token) =>
     {
         var choice = await AskVersionAsync(file, false, token);
         if (choice == null) return null;
@@ -101,13 +101,13 @@ public sealed partial class LocalFilesView
 
     internal Task<string?> GetHistoryLatestAsync(P4WorkspaceRecord ws, P4AssetRevision version)
     {
-        if (workspace != ws) return Task.FromResult<string?>("工作区已切换，请重新选择文件。");
-        return RunAsync("正在检查最新版本…", async (current, token) =>
+        if (workspace != ws) return Task.FromResult<string?>(Tr("common.workspaceSwitched"));
+        return RunAsync(Tr("files.revision.checkingHead"), async (current, token) =>
         {
             // The selected history row may be old. Let the live sync preview pin today's head.
             var file = await ResolveHistoryFileAsync(current, version, token);
             if (file.Deleted && file.Have == 0 && !file.Open)
-                return file.Exists ? "仓库已删除此路径，已保留本地同名文件。" : "仓库已删除此路径，本地无需拉新。";
+                return file.Exists ? Tr("files.revision.deletedKept") : Tr("files.revision.deletedGone");
             return await SyncAsync(current, [file], null, token);
         });
     }
@@ -133,18 +133,18 @@ public sealed partial class LocalFilesView
 
         using var source = new P4ChangelistSource();
         var row = await source.ReadHistoryRevisionAsync(ws.Root, ws.ToConnection(), version, token);
-        var cancel = Button("关闭");
-        var compare = Button("与本地稿只读对比");
-        var save = Button("另存旧版…", true);
+        var cancel = Button(Tr("common.close"));
+        var compare = Button(Tr("files.revision.compareLocal"));
+        var save = Button(Tr("files.revision.saveAs"), true);
         compare.IsEnabled = file.Exists && CanPreview(file.Pending with { FileType = row.FileType }) && !row.IsAbsent && !row.IsPurged;
         save.IsEnabled = !row.IsAbsent && !row.IsPurged;
         var body = new StackPanel { Margin = new(18), Spacing = 12, Children =
         {
             Note(DisplayPath(version.Spec)),
-            Note("检测到本地改动或签出，已停止取回。只读对比使用磁盘上已保存的内容。另存不会改动原稿、已同步版本或签出状态。"),
+            Note(Tr("files.revision.protectedDetail")),
             Line(cancel, compare, save),
         } };
-        var dialog = Dialog("已保护本地稿", body, 590, 240);
+        var dialog = Dialog(Tr("files.revision.protectedTitle"), body, 590, 240);
         compare.Click += (_, _) => dialog.Close("compare");
         save.Click += (_, _) => dialog.Close("save");
         switch (await ShowAsync<string>(owner, dialog, cancel, token))
@@ -153,12 +153,12 @@ public sealed partial class LocalFilesView
                 if (IsSubmittedAsset(row))
                     await DiffSessionView.ShowProtectedHistoryComparisonAsync(owner, source, ws, row, token);
                 else
-                    await P4RevisionPreview.ShowAsync(owner, ws, row, true, token, "旧版与本地稿 · 只读");
-                return "已只读对比，未改动本地稿或同步记录。";
+                    await P4RevisionPreview.ShowAsync(owner, ws, row, true, token, Tr("common.oldVsLocalReadOnly"));
+                return Tr("files.revision.compared");
             case "save":
-                return await SaveHistoryCopyAsync(owner, ws.Root, ws.ToConnection(), version, token) ?? "已取消另存，本地稿保持不变。";
+                return await SaveHistoryCopyAsync(owner, ws.Root, ws.ToConnection(), version, token) ?? Tr("files.revision.saveCanceled");
             default:
-                return "已保护本地稿，未取版。";
+                return Tr("files.revision.protectedNoGet");
         }
     }
 
@@ -169,7 +169,7 @@ public sealed partial class LocalFilesView
         var extension = Path.GetExtension(name);
         var options = new FilePickerSaveOptions
         {
-            Title = $"另存 #{version.Revision}（工作区外的新文件）",
+            Title = Tr("files.revision.saveTitle", version.Revision),
             SuggestedFileName = $"{Path.GetFileNameWithoutExtension(name)}-rev{version.Revision}{extension}",
             DefaultExtension = extension.TrimStart('.'),
             ShowOverwritePrompt = false,
@@ -180,17 +180,17 @@ public sealed partial class LocalFilesView
             using var destination = await owner.StorageProvider.SaveFilePickerAsync(options);
             if (destination == null) return null;
             token.ThrowIfCancellationRequested();
-            var path = destination.TryGetLocalPath() ?? throw new IOException("请选择本机文件夹。");
+            var path = destination.TryGetLocalPath() ?? throw new IOException(Tr("files.revision.needLocalFolder"));
             try { ValidateHistoryCopyPath(workspace, path); }
             catch (IOException error)
             {
-                var retry = Button("重新选择…", true);
-                var cancel = Button("取消");
+                var retry = Button(Tr("files.revision.chooseAgain"), true);
+                var cancel = Button(Tr("common.cancel"));
                 var body = new StackPanel { Margin = new(18), Spacing = 12, Children =
                 {
                     Note(error.Message), Note(path), Line(cancel, retry),
                 } };
-                var dialog = Dialog("未写入文件", body, 540, 225);
+                var dialog = Dialog(Tr("files.revision.notWritten"), body, 540, 225);
                 retry.Click += (_, _) => dialog.Close(true);
                 if (!await ShowAsync<bool>(owner, dialog, cancel, token)) return null;
                 continue;
@@ -200,13 +200,13 @@ public sealed partial class LocalFilesView
             var copy = WriteHistoryCopyAsync(workspace, connection, version, path, saving.Token);
             if (await Task.WhenAny(copy, Task.Delay(450, token)) != copy && !copy.IsCompleted && owner.IsVisible && !token.IsCancellationRequested)
             {
-                var cancel = Button("取消另存");
+                var cancel = Button(Tr("files.revision.cancelSave"));
                 var body = new StackPanel { Margin = new(18), Spacing = 12, Children =
                 {
                     Note($"{name}  #{version.Revision}"), Note(path),
                     new ProgressBar { IsIndeterminate = true }, cancel,
                 } };
-                var progress = Dialog("正在另存历史版本", body, 540, 228);
+                var progress = Dialog(Tr("files.revision.saving"), body, 540, 228);
                 progress.Closed += (_, _) => { if (!copy.IsCompleted) saving.Cancel(); };
                 var shown = ShowAsync<bool>(owner, progress, cancel, CancellationToken.None);
                 await Task.WhenAny(copy, shown);
@@ -216,18 +216,18 @@ public sealed partial class LocalFilesView
             try { await copy; }
             catch (OperationCanceledException) when (!token.IsCancellationRequested && saving.IsCancellationRequested)
             { return null; }
-            return $"已另存 #{version.Revision} 到 {path}，原稿和工作区状态保持不变。";
+            return Tr("files.revision.saved", version.Revision, path);
         }
     }
 
     internal Task<string?> GetChangeAsync(P4WorkspaceRecord ws, string directory, int change, bool only, bool beforeChange = false)
     {
-        if (ws != workspace) return Task.FromResult<string?>("工作区已切换，请重新选择。");
-        return RunAsync("正在检查提交涉及的版本…", (current, token) =>
+        if (ws != workspace) return Task.FromResult<string?>(Tr("files.workspaceReselect"));
+        return RunAsync(Tr("files.revision.checkingChange"), (current, token) =>
             SyncAsync(current, [new(directory, true, Directory.Exists(directory))], null, token, change, only, beforeChange: beforeChange));
     }
 
-    Task<string?> ChooseUndoAsync(P4LocalFile file) => RunAsync("正在检查更正范围…", async (ws, token) =>
+    Task<string?> ChooseUndoAsync(P4LocalFile file) => RunAsync(Tr("files.undo.checking"), async (ws, token) =>
     {
         var choice = await AskVersionAsync(file, true, token);
         if (choice == null) return null;
@@ -236,11 +236,11 @@ public sealed partial class LocalFilesView
 
     internal Task<string?> UndoRevisionAsync(P4WorkspaceRecord ws, P4AssetRevision version, bool restore)
     {
-        if (ws != workspace) return Task.FromResult<string?>("工作区已切换，请重新选择。");
-        return RunAsync("正在检查更正范围…", async (current, token) =>
+        if (ws != workspace) return Task.FromResult<string?>(Tr("files.workspaceReselect"));
+        return RunAsync(Tr("files.undo.checking"), async (current, token) =>
         {
             var file = await ResolveHistoryFileAsync(current, version, token);
-            if (restore && version.Revision >= file.Head) throw new IOException("所选版本已经是最新版。");
+            if (restore && version.Revision >= file.Head) throw new IOException(Tr("files.undo.alreadyHead"));
             return restore ? await UndoAsync(current, file, version.Revision + 1, file.Head, token) :
                 await UndoAsync(current, file, version.Revision, version.Revision, token);
         });
@@ -249,18 +249,18 @@ public sealed partial class LocalFilesView
     async Task<string?> UndoAsync(P4WorkspaceRecord ws, P4LocalFile file, int first, int last, CancellationToken token)
     {
         var plan = await PreviewUndoAsync(ws, file, first, last, TargetNumber, token);
-        var range = first == last ? $"#{first}" : $"#{first} 至 #{last}";
-        var effect = plan.Action == "delete" ? "登记删除文件" : last == file.Head ? $"把内容从 #{last} 恢复到 #{first - 1}" :
-            $"撤销 #{first} 的改动，后续版本需要拉新并合并";
-        var review = await ChooseAsync(Owner, "保存到待提交列表", $"撤销 {range} · {Label(plan.Change)}",
-            "生成一份待提交的更正，保留所有历史版本。提交后才会影响团队。", new[] { file },
+        var range = first == last ? $"#{first}" : Tr("files.undo.range", first, last);
+        var effect = plan.Action == "delete" ? Tr("files.undo.markDelete") : last == file.Head ? Tr("files.undo.restoreContent", last, first - 1) :
+            Tr("files.undo.thisChange", first);
+        var review = await ChooseAsync(Owner, Tr("files.undo.savePending"), Tr("files.undo.summary", range, Label(plan.Change)),
+            Tr("files.undo.detail"), new[] { file },
             f => $"{Relative(ws, f.Path)}\n{effect}", token,
             reviewTools: PreviewSource is not { } source ? null : new(null, null, (owner, _, _, ct) =>
-                PreviewAsync(owner, "核对更正方向", 1, 0, (view, _) => view.ShowCorrection(source, ws, plan), ct)));
+                PreviewAsync(owner, Tr("files.undo.preview"), 1, 0, (view, _) => view.ShowCorrection(source, ws, plan), ct)));
         if (review == null) return null;
         EnsureSaved([file.Path]);
         var result = await ApplyUndoAsync(ws, plan, token);
-        return $"更正已保存到 {Label(result.Change)}。请核对差异" + (result.CanMergeLatest ? "并拉新合并后再提交。" : "后再提交。");
+        return result.CanMergeLatest ? Tr("files.undo.savedMerge", Label(result.Change)) : Tr("files.undo.savedSubmit", Label(result.Change));
     }
 
     void OnResolve(object? sender, RoutedEventArgs e)
@@ -271,7 +271,7 @@ public sealed partial class LocalFilesView
     }
 
     internal Task<string?> ResolveAsync(PendingFileItem[] pending, bool conflictsOnly = false) =>
-        RunAsync("正在检查待解决项…", async (ws, token) =>
+        RunAsync(Tr("files.resolve.checking"), async (ws, token) =>
         {
             var files = await PendingSelectionAsync(ws, pending, token);
             var behind = files.Where(f => f.CanMergeLatest || IsStructuralConflict(f)).ToArray();
@@ -280,7 +280,7 @@ public sealed partial class LocalFilesView
             return await ReviewConflictsAsync(ws, files, token);
         });
 
-    void ResolveFolder(P4LocalFile folder) => _ = RunAsync("正在检查目录里的待解决项…", async (ws, token) =>
+    void ResolveFolder(P4LocalFile folder) => _ = RunAsync(Tr("files.resolve.checkingFolder"), async (ws, token) =>
         await ReviewConflictsAsync(ws, await OpenedInScopeAsync(ws, [folder], token), token));
 
     async Task<string?> ReviewConflictsAsync(P4WorkspaceRecord ws, P4LocalFile[] files, CancellationToken token)
@@ -291,7 +291,7 @@ public sealed partial class LocalFilesView
         var pending = files.Where(f => f.Unresolved).ToArray();
         if (pending.Length == 0)
         {
-            SetMessage("所选范围没有待解决项。");
+            SetMessage(Tr("files.resolve.none"));
             return null;
         }
         var resolved = 0;
@@ -309,12 +309,12 @@ public sealed partial class LocalFilesView
         }
         if (!attempted)
         {
-            SetMessage("未解决任何文件，已保留本地稿。");
+            SetMessage(Tr("files.resolve.noneResolved"));
             return null;
         }
         if (pending.Length == 1)
-            return resolved > 0 ? $"已解决 {Path.GetFileName(pending[0].Path)}，请核对 {Label(pending[0].Change)} 中的差异。" :
-                "仍有冲突，已保留本地稿。请对比后选择保留哪一份。";
-        return $"已解决 {resolved} / {pending.Length} 个文件，仍待解决 {pending.Length - resolved} 个。请在待提交列表核对。";
+            return resolved > 0 ? Tr("files.resolve.one", Path.GetFileName(pending[0].Path), Label(pending[0].Change)) :
+                Tr("files.resolve.stillConflict");
+        return Tr("files.resolve.partial", resolved, pending.Length, pending.Length - resolved);
     }
 }

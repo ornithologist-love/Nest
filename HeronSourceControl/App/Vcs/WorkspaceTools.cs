@@ -19,9 +19,9 @@ internal sealed partial class WorkspaceView
                 await host.Open(root.Resolve(module.Path));
             });
             more.IsEnabled = module.State != SubmoduleState.Uninitialized;
-            items.Children.Add(Columns("*,Auto", Stack(3, box, Label($"{module.State}   {ShortId(module.Head)}   {module.Url}", Dim, 12)), more));
+            items.Children.Add(Columns("*,Auto", Stack(3, box, Label($"{SubmoduleStateLabel(module.State)}   {ShortId(module.Head)}   {module.Url}", Dim, 12)), more));
         }
-        var recursive = Check(T("递归更新", "Recursive"), true);
+        var recursive = Check(Tr("worktree.recursive"), true);
         items.Children.Add(recursive);
         if (!await Forms.Show(host, Tr("submodules.title"), items, Tr("submodules.update"), 650)) return;
         var paths = boxes.Where(p => p.Value.IsChecked == true).Select(p => p.Key.Path).ToArray();
@@ -32,11 +32,11 @@ internal sealed partial class WorkspaceView
     async Task NewWorktree()
     {
         var root = Target;
-        var folder = Input(T("工作树目录", "Worktree directory"));
-        var branch = Input(T("已有或新分支名", "Existing or new branch name"));
+        var folder = Input(Tr("worktree.worktreeDirectory"));
+        var branch = Input(Tr("worktree.existingOrNewBranchName"));
         var start = Input("HEAD");
         var heads = root.Branches.Where(b => b.Kind == BranchKind.Local).ToArray();
-        var choose = Drop(Label(T("已有分支", "Existing branch")), Tr("git.action.branches"),
+        var choose = Drop(Label(Tr("worktree.existingBranch")), Tr("git.action.branches"),
             () => heads.Select(b => Item(b.Name, () => { branch.Text = b.Name; })));
         string last = "";
         branch.TextChanged += (_, _) =>
@@ -50,10 +50,10 @@ internal sealed partial class WorkspaceView
         var body = Stack(10, Wrap(Tr("worktree.new.message"), Dim),
             Forms.Field(Tr("worktree.new.branch"), Columns("*,Auto", branch, choose)),
             Forms.Field(Tr("worktree.new.location"), Forms.PathField(folder)),
-            Forms.Field(T("起始提交", "Start point"), start));
+            Forms.Field(Tr("worktree.startPoint"), start));
         if (!await Forms.Show(host, Tr("worktree.new.title"), body, Tr("worktree.new.confirm"), 580, focus: branch,
             validate: () => Empty(branch.Text) == null || Empty(folder.Text) == null || !Path.IsPathFullyQualified(folder.Text!)
-                ? T("请输入分支名和完整目录。", "Enter branch name and absolute path.") : null)) return;
+                ? Tr("worktree.enterBranchNameAndAbsolute") : null)) return;
         var path = folder.Text!.Trim();
         var name = branch.Text!.Trim();
         var point = Empty(start.Text);
@@ -81,7 +81,7 @@ internal sealed partial class WorkspaceView
         {
             var title = w.Branch ?? Tr("worktree.detached");
             if (w.IsMain) title += "   ·   " + Tr("worktree.main");
-            if (w.Locked) title += "   ·   " + T("已锁定", "Locked");
+            if (w.Locked) title += "   ·   " + Tr("worktree.locked");
             if (w.Prunable) title += "   ·   " + Tr("worktree.prunable");
             var remove = Tool(IconId.Trash, Tr("worktree.remove"), () => RemoveWorktree(root, w));
             remove.IsEnabled = !w.IsMain && !w.IsCurrent && !w.Locked;
@@ -91,10 +91,10 @@ internal sealed partial class WorkspaceView
         UI.Activate<Worktree>(list, tree => host.Open(tree.Path));
         async Task Reload() => list.ItemsSource = await Task.Run(root.Repo.Worktrees);
         _ = Guard(Reload, host);
-        return Rows("36,*", Line(8, Btn(Tr("worktree.new"), NewWorktree), Btn("Prune", async () =>
+        return Rows("36,*", Line(8, Btn(Tr("worktree.new"), NewWorktree), Btn(Tr("worktree.prune"), async () =>
         {
             if (await Forms.Confirm(host, "git worktree prune", root.Folder))
-                await Change(root, "Prune", r => r.PruneWorktrees());
+                await Change(root, Tr("worktree.prune"), r => r.PruneWorktrees());
         }), Tool(IconId.Refresh, Tr("git.action.refresh"), Reload)), list);
     }
     async Task ExportPatch(Root root, string[] files, string[]? commits = null)

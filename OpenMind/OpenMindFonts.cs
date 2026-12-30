@@ -19,7 +19,7 @@ internal sealed class OpenMindFonts : FontCollectionBase
         {
             var name = $"{face}-{weight}.ttf";
             using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", name));
-            if (!TryAddGlyphTypeface(stream, out _)) throw new InvalidDataException($"无法加载字体 {name}");
+            if (!TryAddGlyphTypeface(stream, out _)) throw new InvalidDataException(L10n.Tr("error.font", name));
         }
     }
 

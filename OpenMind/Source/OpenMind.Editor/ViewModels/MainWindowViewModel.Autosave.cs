@@ -75,7 +75,7 @@ public partial class MainWindowViewModel
                 var needsFile = tab.FilePath == null;
                 var path = needsFile ? NewLocalDocumentPath(root.Title) : tab.FilePath!;
                 var expected = needsFile ? DocumentFileStore.MissingVersion : tab.FileVersion
-                    ?? throw new IOException("原文件版本未知，无法安全覆盖");
+                    ?? throw new IOException(Tr("error.unknownVersion"));
                 var write = MindMapDocumentCodec.CapturePackageWriter(root, path);
                 var revision = await Task.Run(() => DocumentFileStore.Save(path, expected, write));
                 tab.FileVersion = revision;
@@ -84,7 +84,7 @@ public partial class MainWindowViewModel
                 {
                     if (tab == ActiveDocumentTab) CurrentFilePath = path;
                     else tab.FilePath = path;
-                    StatusText = $"已保存到本地：{path}";
+                    StatusText = Tr("status.savedLocal", path);
                     try { await AddRecentFileAsync(path); }
                     catch (Exception ex) { Serilog.Log.Warning(ex, "Could not update OpenMind recent files"); }
                 }
@@ -94,12 +94,12 @@ public partial class MainWindowViewModel
             {
                 SetSaveConflict(tab, true);
                 SetTabDirty(tab, true);
-                StatusText = $"{tab.Name} 已被其他窗口或程序修改，未覆盖；本窗口修改未保存，请另存为";
+                StatusText = Tr("status.conflictKeep", tab.Name);
             }
             catch (Exception ex)
             {
                 Serilog.Log.Error(ex, "OpenMind autosave failed for {FilePath}", tab.FilePath);
-                StatusText = $"自动保存失败，请立即手动保存：{ex.Message}";
+                StatusText = Tr("status.autosaveFailed", ex.Message);
             }
         }
     }
@@ -125,7 +125,7 @@ public partial class MainWindowViewModel
         await LoadFolderFilesAsync(LocalDocumentsDirectory);
         IsWorkspacePaneVisible = true;
         WorkspaceTabIndex = 0;
-        StatusText = $"本地文档：{LocalDocumentsDirectory}";
+        StatusText = Tr("status.localDocuments", LocalDocumentsDirectory);
     });
 
     private string NewLocalDocumentPath(string name)
@@ -133,7 +133,7 @@ public partial class MainWindowViewModel
         name = name.Trim();        foreach (var invalid in Path.GetInvalidFileNameChars()) name = name.Replace(invalid, '-');
         name = name.Length > 64 ? name[..64] : name;
         name = name.TrimEnd(' ', '.');
-        if (name.Length == 0) name = "未命名脑图";
+        if (name.Length == 0) name = Tr("defaults.untitledMap");
         var id = Guid.NewGuid().ToString("N");
         return Path.Combine(LocalDocumentsDirectory, $"{name}-{id[..8]}.omind");
     }

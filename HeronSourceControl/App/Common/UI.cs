@@ -7,8 +7,22 @@ namespace GitDeck.Common;
 
 internal static class UI
 {
-    public static string T(string zh, string en) => Language == ChineseSimplified ? zh : en;
     public static bool Dark => Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+    public static string RepoStateLabel(RepositoryState state) => state switch
+    {
+        RepositoryState.Merging => Tr("vcs.state.merging"),
+        RepositoryState.Rebasing => Tr("vcs.state.rebasing"),
+        RepositoryState.CherryPicking => Tr("vcs.state.cherryPicking"),
+        RepositoryState.Reverting => Tr("vcs.state.reverting"),
+        _ => "",
+    };
+    public static string SubmoduleStateLabel(SubmoduleState state) => state switch
+    {
+        SubmoduleState.Conflict => Tr("submodules.state.conflict"),
+        SubmoduleState.Modified => Tr("submodules.state.modified"),
+        SubmoduleState.Uninitialized => Tr("submodules.state.uninitialized"),
+        _ => Tr("submodules.state.upToDate"),
+    };
     // Controls built in C# keep their brushes. Update the color on theme changes in place.
     static readonly Dictionary<string, SolidColorBrush> ThemeBrushes = [];
     static Color ResolveColor(string key)
@@ -156,7 +170,7 @@ internal static class UI
         catch (Exception error)
         {
             if ((Active ?? owner) is { IsVisible: true } target)
-                await Forms.Alert(target, T("操作失败", "Operation failed"), L10n.Message(error));
+                await Forms.Alert(target, Tr("common.operationFailed"), L10n.Message(error));
             else System.Diagnostics.Debug.WriteLine(error);
         }
     }

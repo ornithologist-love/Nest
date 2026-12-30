@@ -66,7 +66,7 @@ public partial class MindMapEditor
         if (visible < node.References.Length)
         {
             var remaining = node.References.Skip(visible).ToArray();
-            var more = MakeAction(Icon.MoreHorizontal, $"更多引用（{remaining.Length}）");
+            var more = MakeAction(Icon.MoreHorizontal, Tr("refs.more", remaining.Length));
             var menu = new MenuFlyout();
             foreach (var item in remaining)
             {

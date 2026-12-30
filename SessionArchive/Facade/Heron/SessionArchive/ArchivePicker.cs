@@ -11,7 +11,7 @@ internal sealed class ArchivePicker(ArchiveLibrary library) : IClientConversatio
     {
         var dialog = new Window
         {
-            Title = "附加历史会话到当前草稿", Width = 940, Height = 650, MinWidth = 530, MinHeight = 400,
+            Title = Tr("archive.picker.title"), Width = 940, Height = 650, MinWidth = 530, MinHeight = 400,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
         };
         dialog.Content = new ArchivePage(library, file => dialog.Close(file), () => dialog.Close());

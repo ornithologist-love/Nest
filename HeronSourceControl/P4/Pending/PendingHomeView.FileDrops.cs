@@ -33,9 +33,9 @@ public sealed partial class PendingHomeView
 
     private static string FileDropHint(int? target) => target switch
     {
-        null => "松开后选择待提交单，核对新增、修改和移单",
-        -1 => "新建待提交单 · 松开后核对要加入的工作区文件",
-        _ => $"加入 {(target == 0 ? "default" : $"CL {target}")} · 松开后核对新增、修改和移单",
+        null => Tr("pending.dropChooseTarget"),
+        -1 => Tr("pending.dropNewPending"),
+        _ => Tr("pending.dropJoinTarget", (target == 0 ? "default" : $"CL {target}")),
     };
 
     private void OnFileDragOver(object? sender, DragEventArgs e)
@@ -45,7 +45,7 @@ public sealed partial class PendingHomeView
         var valid = TryFileDropTarget(e, out var target);
         e.DragEffects = valid ? DragDropEffects.Copy : DragDropEffects.None;
         DragHint.Classes.Set("blocked", !valid);
-        DragHint.Text = valid ? FileDropHint(target) : "请拖到自己的待提交单或「新建 CL」按钮。";
+        DragHint.Text = valid ? FileDropHint(target) : Tr("pending.dropOwnOrNew");
         DragHint.IsVisible = true;
     }
 
@@ -60,7 +60,7 @@ public sealed partial class PendingHomeView
         try
         {
             var paths = (e.DataTransfer.TryGetFiles() ?? []).Select(item =>
-                item.TryGetLocalPath() ?? throw new IOException("请先将文件保存到当前工作区。")).ToArray();
+                item.TryGetLocalPath() ?? throw new IOException(Tr("pending.saveToWorkspaceFirst"))).ToArray();
             if (paths.Length == 0) return;
             e.DragEffects = DragDropEffects.Copy;
             await ReviewFileDropAsync(ws, paths, target);
@@ -74,7 +74,7 @@ public sealed partial class PendingHomeView
     private async Task ReviewFileDropAsync(P4WorkspaceRecord ws, string[] paths, int? target)
     {
         var previous = SummaryText.Text;
-        SummaryText.Text = "正在核对拖入的文件…";
+        SummaryText.Text = Tr("common.checkingDropped");
         int? completed = null;
         string[] affected = [];
         var message = await LocalFiles.AcceptDropAsync(ws, paths, target, (number, depots) =>

@@ -24,13 +24,15 @@ internal sealed class NativeTray : SynchronizationContext, IDisposable
     private readonly Action<int> command;
     private readonly Action<int> hotkey;
     private readonly Action checkIdle;
+    private readonly Action? openingMenu;
     private bool menuOpen;
 
-    internal NativeTray(Action<int> command, Action<int> hotkey, Action checkIdle)
+    internal NativeTray(Action<int> command, Action<int> hotkey, Action checkIdle, Action? openingMenu = null)
     {
         this.command = command;
         this.hotkey = hotkey;
         this.checkIdle = checkIdle;
+        this.openingMenu = openingMenu;
         procedure = HandleMessage;
         var windowClass = new WindowClass { Instance = instance, Procedure = Marshal.GetFunctionPointerForDelegate(procedure), ClassName = WindowClassName };
         if (RegisterClass(in windowClass) == 0)
@@ -94,6 +96,7 @@ internal sealed class NativeTray : SynchronizationContext, IDisposable
                 {
                     NativeMethods.GetCursorPos(out var cursor);
                     SetForegroundWindow(window);
+                    openingMenu?.Invoke();
                     int selected;
                     menuOpen = true;
                     try { selected = TrackPopupMenu(menu, 0x182, cursor.X, cursor.Y, 0, window, 0); }

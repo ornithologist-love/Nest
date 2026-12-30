@@ -16,7 +16,7 @@ public partial class OpenMindWorkspace
     {
         var list = new StackPanel { Spacing = 6 };
         if (node.References.IsDefaultOrEmpty && vm.IsPreview) return list;
-        var heading = InspectorLabel("外部引用");
+        var heading = InspectorLabel(Tr("refs.title"));
         heading.VerticalAlignment = VerticalAlignment.Center;
         var titleGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         titleGroup.Children.Add(heading);
@@ -33,7 +33,7 @@ public partial class OpenMindWorkspace
         var header = new Grid { ColumnDefinitions = new("*,Auto"), Children = { titleGroup } };
         if (!vm.IsPreview && !node.References.IsDefaultOrEmpty)
         {
-            var add = InspectorButton("添加外部引用", () => _ = EditReferenceAsync(vm, node), Icon.Add, iconOnly: true);
+            var add = InspectorButton(Tr("refs.add"), () => _ = EditReferenceAsync(vm, node), Icon.Add, iconOnly: true);
             Grid.SetColumn(add, 1);
             header.Children.Add(add);
         }
@@ -42,7 +42,7 @@ public partial class OpenMindWorkspace
         {
             if (!vm.IsPreview)
             {
-                var emptyAdd = InspectorButton("添加外部引用", () => _ = EditReferenceAsync(vm, node), Icon.Add);
+                var emptyAdd = InspectorButton(Tr("refs.add"), () => _ = EditReferenceAsync(vm, node), Icon.Add);
                 emptyAdd.Classes.Add("inspectorEmptyAction");
                 list.Children.Add(emptyAdd);
             }
@@ -101,10 +101,10 @@ public partial class OpenMindWorkspace
             var row = new Grid { ColumnDefinitions = new("*,Auto,Auto"), ColumnSpacing = 2, Children = { open } };
             if (!vm.IsPreview)
             {
-                var edit = InspectorButton($"编辑引用：{item.Label}", () => _ = EditReferenceAsync(vm, node, item), Icon.Edit, iconOnly: true);
+                var edit = InspectorButton(Tr("refs.editNamed", item.Label), () => _ = EditReferenceAsync(vm, node, item), Icon.Edit, iconOnly: true);
                 edit.Classes.Add("inspectorRefTool");
                 Add(1, edit);
-                var remove = InspectorButton($"移除引用：{item.Label}", () => vm.ChangeTopicReference(node, item, null), Icon.Dismiss, iconOnly: true);
+                var remove = InspectorButton(Tr("refs.removeNamed", item.Label), () => vm.ChangeTopicReference(node, item, null), Icon.Dismiss, iconOnly: true);
                 remove.Classes.Add("inspectorRemove");
                 remove.Classes.Add("inspectorRefTool");
                 Add(2, remove);
@@ -144,7 +144,7 @@ public partial class OpenMindWorkspace
             return;
         }
         if (vm.ActiveDocumentTab != originatingTab) return;
-        vm.ShowMessage($"找不到引用：{item.Label}");
+        vm.ShowMessage(Tr("refs.missing", item.Label));
         if (!vm.IsPreview) await EditReferenceAsync(vm, node, item, missing: true);
     }
 
@@ -154,26 +154,26 @@ public partial class OpenMindWorkspace
         var target = new TextBox
         {
             Text = item?.Target,
-            PlaceholderText = "选择 .omind / .md 文件，或粘贴网页链接",
+            PlaceholderText = Tr("refs.targetPlaceholder"),
             MaxLength = 4096,
             Classes = { "workbenchField" }
         };
         var title = new TextBox
         {
             Text = item?.Label,
-            PlaceholderText = "留空时使用文件名或网站域名",
+            PlaceholderText = Tr("refs.labelPlaceholder"),
             MaxLength = 120,
             Classes = { "workbenchField" }
         };
         var feedback = new TextBlock
         {
-            Text = missing ? "原文件找不到，请重新选择它的位置。" : "只保存引用，不复制目标内容。",
+            Text = missing ? Tr("refs.missingHint") : Tr("refs.keepHint"),
             Classes = { "textMeta" },
             TextWrapping = TextWrapping.Wrap
         };
         var dialog = new Window
         {
-            Title = missing ? "重新定位外部引用" : item == null ? "添加外部引用" : "编辑外部引用",
+            Title = missing ? Tr("refs.relocate") : item == null ? Tr("refs.add") : Tr("refs.edit"),
             Width = 520,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
@@ -181,34 +181,34 @@ public partial class OpenMindWorkspace
             [!Window.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("BgSurfaceBrush")
         };
         InstallEditorStyles(dialog.Styles);
-        var browse = new Button { Content = "浏览…", Classes = { "contentButton", "buttonSecondary" }, VerticalAlignment = VerticalAlignment.Stretch };
+        var browse = new Button { Content = Tr("common.browse"), Classes = { "contentButton", "buttonSecondary" }, VerticalAlignment = VerticalAlignment.Stretch };
         browse.Click += async (_, _) =>
         {
             try
             {
                 var files = await dialog.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
-                    Title = "选择引用文件", FileTypeFilter = [new FilePickerFileType("脑图与 Markdown") { Patterns = ["*.omind", "*.md", "*.markdown"] }]
+                    Title = Tr("refs.pickFile"), FileTypeFilter = [new FilePickerFileType(Tr("refs.fileTypes")) { Patterns = ["*.omind", "*.md", "*.markdown"] }]
                 });
                 if (files.FirstOrDefault() is { } file)
                 {
                     using (file) target.Text = file.TryGetLocalPath();
                 }
             }
-            catch (Exception ex) { feedback.Text = $"无法选择文件：{ex.Message}"; }
+            catch (Exception ex) { feedback.Text = Tr("refs.pickFailed", ex.Message); }
         };
         Grid.SetColumn(browse, 1);
         var targetRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 6, Children = { target, browse } };
-        var save = new Button { Content = "保存引用", Classes = { "contentButton", "buttonPrimary" }, IsDefault = true };
-        var cancel = new Button { Content = "取消", Classes = { "contentButton", "buttonSecondary" }, IsCancel = true };
+        var save = new Button { Content = Tr("refs.save"), Classes = { "contentButton", "buttonPrimary" }, IsDefault = true };
+        var cancel = new Button { Content = Tr("common.cancel"), Classes = { "contentButton", "buttonSecondary" }, IsCancel = true };
         save.Click += (_, _) =>
         {
             if (TopicReference.Create(target.Text, title.Text) is not { } result)
             {
-                feedback.Text = "请输入本地 .omind / Markdown 的完整路径，或有效的 HTTP(S) 链接。";
+                feedback.Text = Tr("refs.invalid");
                 return;
             }
-            if (result.Kind != TopicReferenceKind.Web && !File.Exists(result.Target)) { feedback.Text = "没有找到此文件，请检查路径。"; return; }
+            if (result.Kind != TopicReferenceKind.Web && !File.Exists(result.Target)) { feedback.Text = Tr("refs.notFound"); return; }
             dialog.Close(result);
         };
         cancel.Click += (_, _) => dialog.Close();
@@ -218,8 +218,8 @@ public partial class OpenMindWorkspace
             Spacing = 12,
             Children =
             {
-                new StackPanel { Spacing = 5, Children = { InspectorLabel("目标"), targetRow } },
-                new StackPanel { Spacing = 5, Children = { InspectorLabel("显示名称"), title } },
+                new StackPanel { Spacing = 5, Children = { InspectorLabel(Tr("refs.target")), targetRow } },
+                new StackPanel { Spacing = 5, Children = { InspectorLabel(Tr("refs.label")), title } },
                 feedback,
                 new StackPanel
                 {

@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:HeronUAssetDiff"
              x:Class="HeronUAssetDiff.PendingHomeView"
@@ -137,7 +137,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,Auto,Auto,*">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
     <!-- Toolbar -->
     <Border x:Name="WorkspaceToolbar" Classes="pendingToolbar">
       <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
@@ -145,14 +145,14 @@
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <Border Classes="viewModeSegment" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="2">
-              <Button x:Name="PendingMode" Classes="segmentBtn active" Content="待提交" Click="OnPendingMode" ToolTip.Tip="待提交 (Ctrl+1) · 可从本地文件、缩略图或资源管理器拖到这里" />
-              <Button x:Name="FilesMode" Classes="segmentBtn" Content="本地文件" Click="OnFilesMode" ToolTip.Tip="本地文件 (Ctrl+0)" />
-              <Button x:Name="SubmittedMode" Classes="segmentBtn" Content="已提交" Click="OnSubmittedMode" ToolTip.Tip="查工作区提交 (Ctrl+2)" />
+              <Button x:Name="PendingMode" Classes="segmentBtn active" Content="{i:Localized pending.pending, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnPendingMode" ToolTip.Tip="{i:Localized pending.pendingTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+              <Button x:Name="FilesMode" Classes="segmentBtn" Content="{i:Localized pending.localFiles, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnFilesMode" ToolTip.Tip="{i:Localized pending.localFilesTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+              <Button x:Name="SubmittedMode" Classes="segmentBtn" Content="{i:Localized pending.submitted, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSubmittedMode" ToolTip.Tip="{i:Localized pending.submittedTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
             </StackPanel>
           </Border>
           <ComboBox x:Name="WorkspacePicker" MinWidth="160" MaxWidth="245"
                     SelectionChanged="OnWorkspaceSelectionChanged"
-                    AutomationProperties.Name="P4 工作区选择">
+                    AutomationProperties.Name="{i:Localized pending.workspacePicker, Catalog={x:Static l10n:P4L10n.Catalog}}">
             <ComboBox.SelectionBoxItemTemplate>
               <DataTemplate x:DataType="local:P4WorkspaceRecord">
                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -170,39 +170,39 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
           <Button x:Name="RefreshButton" IsVisible="{Binding !#PendingList.IsVisible}" Classes="contentButton buttonQuiet buttonSmall"
-                  Content="刷新" ToolTip.Tip="刷新工作区 (F5)"
+                  Content="{i:Localized common.refresh, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized pending.refreshWorkspaceTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
                   Click="OnRefreshClick" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <Button x:Name="DepotHistoryButton" Classes="contentButton buttonQuiet buttonSmall"
-                  Content="按路径查历史" ToolTip.Tip="按 Depot 路径查历史，文件无需在待提交列表"
+                  Content="{i:Localized pending.historyByPath, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized pending.historyByPathTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
                   IsEnabled="{Binding #WorkspacePicker.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}"
                   Click="OnDepotHistoryClick" />
           <Button x:Name="PendingSubmit" Classes="contentButton buttonSecondary buttonSmall" IsEnabled="False"
-                  Content="打开提交页…" Click="OnPendingSubmit" ToolTip.Tip="核对文件并保存，或继续打开项目提交页 (Ctrl+S)" />
+                  Content="{i:Localized common.openSubmit, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnPendingSubmit" ToolTip.Tip="{i:Localized pending.openSubmitTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </StackPanel>
       </Grid>
     </Border>
 
     <!-- Sub-bar: workspace filter info & status -->
-    <Border Grid.Row="1" Padding="12,4" Background="{DynamicResource BgContentBrush}"
+    <Border x:Name="WorkspaceStatus" Grid.Row="1" Padding="12,4" Background="{DynamicResource BgContentBrush}"
             BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
         <StackPanel x:Name="PendingTools" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="False">
-          <Button x:Name="MovePendingButton" Classes="contentButton buttonQuiet buttonSmall" Content="移单…"
-                  ToolTip.Tip="移动到其他待提交单 (Ctrl+M)" />
-          <Button x:Name="ShelvePendingButton" Classes="contentButton buttonSecondary buttonSmall" Content="搁置…"
-                  ToolTip.Tip="搁置选中的工作稿 (Ctrl+H)" />
-          <Button x:Name="UnshelvePendingButton" Classes="contentButton buttonSecondary buttonSmall" Content="取回…"
-                  ToolTip.Tip="取回选中的搁置文件 (Ctrl+Shift+H)" />
-          <Button x:Name="SharedShelfButton" Classes="contentButton buttonQuiet buttonSmall" Content="按单号取回…"
-                  ToolTip.Tip="输入同事的搁置单号，核对后取回" />
-          <Button x:Name="RevertPendingButton" Classes="contentButton buttonQuiet buttonSmall" Content="还原…"
-                  ToolTip.Tip="先看差异，再还原勾选的文件 (Ctrl+R)" />
+          <Button x:Name="MovePendingButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized pending.moveEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized pending.moveTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="ShelvePendingButton" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized pending.shelveEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized pending.shelveTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="UnshelvePendingButton" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized pending.unshelveEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized pending.unshelveTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="SharedShelfButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized pending.unshelveByNumberShort, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized pending.unshelveByNumberTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="RevertPendingButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.revertEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized pending.revertTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </StackPanel>
-        <Button x:Name="CancelSync" Grid.Column="3" Content="取消更新" IsVisible="False" Classes="contentButton buttonQuiet buttonSmall" />
-        <CheckBox x:Name="FollowDiff" Grid.Column="4" Content="差异摘要" VerticalAlignment="Center"
-                  ToolTip.Tip="选文件、目录或整单查看差异。已签出的普通文本可按段还原。" />
+        <Button x:Name="CancelSync" Grid.Column="3" Content="{i:Localized pending.cancelUpdate, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" Classes="contentButton buttonQuiet buttonSmall" />
+        <CheckBox x:Name="FollowDiff" Grid.Column="4" Content="{i:Localized common.diffSummary, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center"
+                  ToolTip.Tip="{i:Localized pending.diffSummaryTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
           <TextBlock x:Name="WorkspaceMetaText" Classes="textMeta" VerticalAlignment="Center"
                      TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #WorkspaceMetaText.Text}" />
@@ -211,10 +211,10 @@
         </Grid>
         <TextBlock x:Name="SummaryText" Grid.Column="2" Classes="textMeta" VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis" MaxWidth="420" ToolTip.Tip="{Binding #SummaryText.Text}"
-                   Text="Ctrl+D 打开 CL Diff" />
+                   Text="{i:Localized pending.ctrlDDiff, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         <TextBlock x:Name="DragHint" Grid.Column="1" Grid.ColumnSpan="4" IsVisible="False" IsHitTestVisible="False"
                    Background="{DynamicResource BgContentBrush}" TextTrimming="CharacterEllipsis"
-                   FontWeight="SemiBold" AutomationProperties.Name="拖动文件的目标和范围" />
+                   FontWeight="SemiBold" AutomationProperties.Name="{i:Localized pending.dragTargetName, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </Grid>
     </Border>
 
@@ -222,93 +222,88 @@
             Background="{DynamicResource BgSurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
         <TextBlock x:Name="SubmitResult" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="3"
-                   ToolTip.Tip="{Binding #SubmitResult.Text}" AutomationProperties.Name="P4V 提交核对结果" />
-        <Button Grid.Column="1" x:Name="ViewResult" Content="查看整单" Classes="contentButton buttonSecondary buttonSmall" Click="OnViewResult" />
-        <Button Grid.Column="2" x:Name="FindRemaining" Content="定位仍签出的文件" Classes="contentButton buttonSecondary buttonSmall" Click="OnFindRemaining" />
-        <Button Grid.Column="3" x:Name="CheckResult" Content="重新核对" Classes="contentButton buttonQuiet buttonSmall" Click="OnCheckSubmitResult" />
-        <Button Grid.Column="4" x:Name="DismissResult" Content="关闭" Classes="contentButton buttonQuiet buttonSmall" Click="OnDismissSubmitResult" />
+                   ToolTip.Tip="{Binding #SubmitResult.Text}" AutomationProperties.Name="{i:Localized pending.submitResultName, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <Button Grid.Column="1" x:Name="ViewResult" Content="{i:Localized common.viewChangelist, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall" Click="OnViewResult" />
+        <Button Grid.Column="2" x:Name="FindRemaining" Content="{i:Localized pending.locateRemaining, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall" Click="OnFindRemaining" />
+        <Button Grid.Column="3" x:Name="CheckResult" Content="{i:Localized pending.recheck, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall" Click="OnCheckSubmitResult" />
+        <Button Grid.Column="4" x:Name="DismissResult" Content="{i:Localized common.close, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall" Click="OnDismissSubmitResult" />
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="3" IsVisible="{Binding #PendingList.IsVisible}" IsEnabled="{Binding #PendingList.IsEnabled}"
+            Background="{DynamicResource BgContentBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="0,0,0,1" Padding="4,6,8,6">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+        <Button x:Name="ToggleFolders" Classes="contentButton buttonQuiet buttonSmall"
+                Width="30" Height="32" MinWidth="0" MinHeight="0" Padding="0" Click="OnToggleFolders"
+                AutomationProperties.Name="{i:Localized pending.collapseWorkspaceTree, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized pending.collapseWorkspaceTree, Catalog={x:Static l10n:P4L10n.Catalog}}">
+          <PathIcon x:Name="FolderChevron" Width="15" Height="15" Data="M2,2 H18 V18 H2 Z M4,4 V16 H7 V4 Z M9,4 V16 H16 V4 Z"/>
+        </Button>
+        <Grid Grid.Column="1" x:Name="PendingHeaderBar" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBox x:Name="FilterInput" MinWidth="80"
+                   HorizontalAlignment="Stretch" PlaceholderText="{i:Localized pending.filterPlaceholder, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                   TextChanged="OnFilterChanged" KeyDown="OnPendingFilterKey" VerticalAlignment="Center"
+                   ToolTip.Tip="{i:Localized pending.filterTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                   AutomationProperties.Name="{i:Localized pending.filterName, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button Grid.Column="1" x:Name="SearchShelvesButton" IsVisible="False" VerticalAlignment="Center"
+                  Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized pending.searchShelves, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSearchShelves"
+                  ToolTip.Tip="{i:Localized pending.searchShelvesTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button Grid.Column="2" x:Name="ClearPendingFilter" IsVisible="False" VerticalAlignment="Center"
+                  Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.clear, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized pending.clearFilterTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  AutomationProperties.Name="{i:Localized pending.clearFilterName, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnClearPendingFilter" />
+          </Grid>
+          <StackPanel x:Name="PendingHeaderButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <ContentControl x:Name="TreeToolHost" VerticalAlignment="Center"/>
+            <Button x:Name="NewChangelistButton" Classes="contentButton buttonSecondary buttonSmall"
+                    Content="{i:Localized pending.newCl, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized pending.newClTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                    IsEnabled="{Binding #WorkspacePicker.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    Click="OnNewChangelistClick" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Grid.Column="2" x:Name="PendingRefresh" Classes="contentButton buttonQuiet buttonSmall"
+                  Width="30" MinWidth="0" Padding="0" VerticalAlignment="Center"
+                  IsEnabled="{Binding #RefreshButton.IsEnabled}" Click="OnRefreshClick"
+                  AutomationProperties.Name="{i:Localized pending.refreshPending, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized pending.refreshPendingTip, Catalog={x:Static l10n:P4L10n.Catalog}}">
+            <PathIcon Width="15" Height="15" Data="M17.65 6.35 A8 8 0 1 0 20 13 H18 A6 6 0 1 1 16.24 7.76 L13 11 H20 V4 Z"/>
+          </Button>
+        </Grid>
       </Grid>
     </Border>
 
     <!-- Main Pending Tree/List -->
-    <Grid x:Name="WorkspaceLayout" Grid.Row="3">
+    <Grid x:Name="WorkspaceLayout" Grid.Row="4">
       <Grid.ColumnDefinitions><ColumnDefinition Width="222" MinWidth="140" MaxWidth="440"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="320"/></Grid.ColumnDefinitions>
-      <Border x:Name="TreePanel" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,1,0">
-        <Grid RowDefinitions="Auto,*">
-          <Border Padding="2" Background="{DynamicResource BgSurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                  BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock x:Name="FolderTitle" Classes="textMeta" Text="工作区目录" Margin="8,0,0,0" VerticalAlignment="Center"/>
-              <Button x:Name="ToggleFolders" Grid.Column="1" Classes="contentButton buttonQuiet buttonSmall"
-                      Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0" Click="OnToggleFolders"
-                      AutomationProperties.Name="收起工作区目录" ToolTip.Tip="收起工作区目录">
-                <PathIcon x:Name="FolderChevron" Width="12" Height="12" Data="M 8,1 L 9.5,2.5 L 5,7 L 9.5,11.5 L 8,13 L 2,7 Z"/>
-              </Button>
-            </Grid>
-          </Border>
-          <ListBox x:Name="Folders" Grid.Row="1" Classes="folders" Background="Transparent" BorderThickness="0"
-                   AutoScrollToSelectedItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                    AutomationProperties.Name="工作区目录">
-            <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="local:WorkspaceFolderRow">
-                <Grid ColumnDefinitions="21,16,*" ColumnSpacing="3" Margin="{Binding Indent}"
-                      Background="Transparent" ToolTip.Tip="{Binding Folder}">
-                  <Button Classes="contentButton buttonQuiet buttonSmall" Padding="0" Width="21" MinWidth="0" MinHeight="22"
-                          IsEnabled="{Binding CanExpand}" Content="{Binding Arrow}" Focusable="False" Click="OnExpandFolder"
-                          AutomationProperties.Name="展开或收起子目录" />
-                  <Image Grid.Column="1" Source="{Binding Icon}" Width="16" Height="16" />
-                  <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
+      <Border x:Name="TreePanel" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
+        <ListBox x:Name="Folders" Classes="folders" Background="Transparent" BorderThickness="0"
+                 AutoScrollToSelectedItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  AutomationProperties.Name="{i:Localized pending.workspaceFolders, Catalog={x:Static l10n:P4L10n.Catalog}}">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:WorkspaceFolderRow">
+              <Grid ColumnDefinitions="21,16,*" ColumnSpacing="3" Margin="{Binding Indent}"
+                    Background="Transparent" ToolTip.Tip="{Binding Folder}">
+                <Button Classes="contentButton buttonQuiet buttonSmall" Padding="0" Width="21" MinWidth="0" MinHeight="22"
+                        IsEnabled="{Binding CanExpand}" Content="{Binding Arrow}" Focusable="False" Click="OnExpandFolder"
+                        AutomationProperties.Name="{i:Localized pending.expandCollapseFolder, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+                <Image Grid.Column="1" Source="{Binding Icon}" Width="16" Height="16" />
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
       </Border>
       <GridSplitter Grid.Column="1" x:Name="TreeSplitter" ResizeDirection="Columns"
                     HorizontalAlignment="Stretch" Background="Transparent" />
     <Grid Grid.Column="2" x:Name="HomeContent" ColumnDefinitions="*,0,0" ClipToBounds="True">
-      <Border x:Name="PendingList" Margin="6,0,10,8" Background="{DynamicResource BgSurfaceSubtleBrush}"
-              BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
-        <Grid RowDefinitions="Auto,*">
-          <Border Background="{DynamicResource BgContentBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                  BorderThickness="0,0,0,1" Padding="8,6">
-            <Grid x:Name="PendingHeaderBar" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
-              <Grid ColumnDefinitions="*,Auto,Auto">
-              <TextBox x:Name="FilterInput" MinWidth="80"
-                       HorizontalAlignment="Stretch" PlaceholderText="筛选 CL、说明、路径或状态…"
-                       TextChanged="OnFilterChanged" KeyDown="OnPendingFilterKey" VerticalAlignment="Center"
-                       ToolTip.Tip="按编号、说明、路径或状态筛选，如「需拉新」「待解决」「我已锁定」。用 // 开头的 Depot 路径精确定位文件或目录 (Ctrl+F)"
-                       AutomationProperties.Name="筛选待提交文件" />
-              <Button Grid.Column="1" x:Name="SearchShelvesButton" IsVisible="False" VerticalAlignment="Center"
-                      Classes="contentButton buttonQuiet buttonSmall" Content="查搁置" Click="OnSearchShelves"
-                      ToolTip.Tip="读取当前工作区还没展开的搁置单，用上面的条件查找文件" />
-              <Button Grid.Column="2" x:Name="ClearPendingFilter" IsVisible="False" VerticalAlignment="Center"
-                      Classes="contentButton buttonQuiet buttonSmall" Content="清除" ToolTip.Tip="清除筛选 (Esc)"
-                      AutomationProperties.Name="清除待提交筛选" Click="OnClearPendingFilter" />
-              </Grid>
-              <StackPanel x:Name="PendingHeaderButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <ContentControl x:Name="TreeToolHost" VerticalAlignment="Center"/>
-                <Button x:Name="NewChangelistButton" Classes="contentButton buttonSecondary buttonSmall"
-                        Content="新建 CL" ToolTip.Tip="新建待提交单，或把签出文件、搁置文件拖到这里"
-                        IsEnabled="{Binding #WorkspacePicker.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Click="OnNewChangelistClick" VerticalAlignment="Center" />
-              </StackPanel>
-              <Button Grid.Column="2" x:Name="PendingRefresh" Classes="contentButton buttonQuiet buttonSmall"
-                      Width="30" MinWidth="0" Padding="0" VerticalAlignment="Center"
-                      IsEnabled="{Binding #RefreshButton.IsEnabled}" Click="OnRefreshClick"
-                      AutomationProperties.Name="刷新待提交" ToolTip.Tip="刷新待提交 (F5)">
-                <PathIcon Width="15" Height="15" Data="M17.65 6.35 A8 8 0 1 0 20 13 H18 A6 6 0 1 1 16.24 7.76 L13 11 H20 V4 Z"/>
-              </Button>
-            </Grid>
-          </Border>
-        <ListBox Grid.Row="1" Margin="6,4" x:Name="PendingTree" Classes="pendingTree"
+      <Border x:Name="PendingList" Margin="0,0,0,8" Background="{DynamicResource BgSurfaceSubtleBrush}"
+              BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+        <ListBox Margin="6,4" x:Name="PendingTree" Classes="pendingTree"
                   Background="Transparent" BorderThickness="0"
                   AutoScrollToSelectedItem="False"
                   SelectionMode="Multiple"
                   DragDrop.AllowDrop="True"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  AutomationProperties.Name="待提交更改列表">
+                  AutomationProperties.Name="{i:Localized pending.pendingListName, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
@@ -401,7 +396,6 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        </Grid>
       </Border>
 
       <!-- Empty / Error Overlay -->
@@ -410,9 +404,9 @@
         <TextBlock x:Name="StatusTitle" Classes="textPageTitle" HorizontalAlignment="Center" />
         <TextBlock x:Name="StatusDetail" Classes="textSecondary" TextWrapping="Wrap" TextAlignment="Center" />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-          <Button x:Name="StatusRetryButton" Content="重试" Classes="contentButton buttonSecondary buttonMedium"
+          <Button x:Name="StatusRetryButton" Content="{i:Localized common.retry, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonMedium"
                   Click="OnRefreshClick" />
-          <Button x:Name="StatusDiscoverButton" Content="重新扫描工作区" Classes="contentButton buttonQuiet buttonMedium"
+          <Button x:Name="StatusDiscoverButton" Content="{i:Localized pending.rescanWorkspaces, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonMedium"
                   Click="OnDiscoverWorkspacesClick" />
         </StackPanel>
       </StackPanel>
@@ -422,12 +416,12 @@
       <Grid Grid.Column="2" x:Name="SummaryDock" RowDefinitions="Auto,*" Margin="6,7,10,7" IsVisible="False">
         <Grid ColumnDefinitions="*,Auto" Margin="3,0,3,4">
           <TextBlock x:Name="SummaryCount" Classes="textMeta" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-          <CheckBox x:Name="SummaryAll" Grid.Column="1" Content="单内全部" IsVisible="False"
-                    ToolTip.Tip="显示这次提交中所有符合文件筛选的改动" />
+          <CheckBox x:Name="SummaryAll" Grid.Column="1" Content="{i:Localized pending.allInChange, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False"
+                    ToolTip.Tip="{i:Localized pending.allInChangeTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
         <local:P4DiffSummary Grid.Row="1" x:Name="FileSummary" />
         <ListBox Grid.Row="1" x:Name="SummaryCards" IsVisible="False" Background="Transparent" BorderThickness="0"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="所选文件的差异摘要">
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{i:Localized pending.selectedDiffSummary, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.Styles>
             <Style Selector="ListBox#SummaryCards > ListBoxItem">
@@ -438,16 +432,16 @@
         </ListBox>
       </Grid>
       <Grid Grid.Column="2" x:Name="Peek" RowDefinitions="Auto,*" IsVisible="False" ClipToBounds="True"
-            AutomationProperties.Name="文件侧边预览">
+            AutomationProperties.Name="{i:Localized pending.fileSidePreview, Catalog={x:Static l10n:P4L10n.Catalog}}">
         <Border Grid.Row="0" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,1"
                 Background="{DynamicResource BgContentBrush}" Padding="8,6" MinHeight="46">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
             <TextBlock x:Name="PeekTitle" Classes="textBody" FontWeight="SemiBold" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #PeekDetail.Text}"/>
             <Button Grid.Column="1" x:Name="PeekOpenFull" Classes="contentButton buttonQuiet buttonSmall"
-                    Content="打开 CL Diff" Click="OnPeekOpenFullClick" VerticalAlignment="Center" />
+                    Content="{i:Localized pending.openClDiff, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnPeekOpenFullClick" VerticalAlignment="Center" />
             <Button Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" Content="×" FontSize="18"
-                    Width="28" Padding="0" ToolTip.Tip="关闭预览 (Esc)" AutomationProperties.Name="关闭预览" Click="OnClosePreview"/>
+                    Width="28" Padding="0" ToolTip.Tip="{i:Localized pending.closePreviewTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized pending.closePreview, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnClosePreview"/>
           </Grid>
         </Border>
         <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*">

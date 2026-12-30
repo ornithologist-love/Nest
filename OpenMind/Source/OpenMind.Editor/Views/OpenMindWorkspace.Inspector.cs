@@ -49,7 +49,7 @@ public partial class OpenMindWorkspace
             close.Classes.Add("inspectorAction");
             close.Classes.Add("inspectorIcon");
             close.Content = new FluentIcon { Icon = Icon.Dismiss, IconSize = IconSize.Size16, IsHitTestVisible = false };
-            ToolTip.SetTip(close, "关闭主题检查器");
+            ToolTip.SetTip(close, Tr("inspector.close"));
         };
         TopicInspector.Closed += (_, _) => ResetTopicInspector();
         _titleBarLeftAddOn.TopicInspectorRequested += (_, _) => ToggleTopicInspector();
@@ -134,7 +134,7 @@ public partial class OpenMindWorkspace
         var single = selection.Count == 1 ? selection.First() : null;
         var changed = _inspectedDocument != vm.ActiveDocumentTab || _inspectedPreview != vm.IsPreview
             || _inspectorSelection.Length != selection.Count || !_inspectorSelection.All(selection.Contains);
-        var preferStyle = _inspectorTabs?.SelectedItem is TabItem { Header: "样式" };
+        var preferStyle = _inspectorTabs?.SelectedItem is TabItem { Tag: "style" };
         WatchInspectedTopic(single);
         UpdateInspectorHeader(vm);
         if (!changed && _inspectorTabs != null)
@@ -159,22 +159,22 @@ public partial class OpenMindWorkspace
         _topicExtras = null;
         _topicReferences = null;
         _refreshTopicMetadata = null;
-        TopicInspector.HeaderActions = single == null ? null : InspectorButton("定位", () => RevealTopic(single), Icon.MyLocation, iconOnly: true);
+        TopicInspector.HeaderActions = single == null ? null : InspectorButton(Tr("inspector.locate"), () => RevealTopic(single), Icon.MyLocation, iconOnly: true);
         if (selection.Count == 0 || vm.IsPreview && single == null)
         {
             TopicInspector.Content = new TextBlock
             {
-                Text = "在画布或大纲中选择一个主题，即可查看详情。", Classes = { "textSecondary" }, TextWrapping = TextWrapping.Wrap,
+                Text = Tr("inspector.empty"), Classes = { "textSecondary" }, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(14)
             };
             return;
         }
         var tabs = new TabControl { Classes = { "workspaceTabs" } };
-        if (single != null) tabs.Items.Add(new TabItem { Header = "详情", Content = InspectorScroll(CreateTopicDetails(vm, single)) });
+        if (single != null) tabs.Items.Add(new TabItem { Header = Tr("inspector.details"), Content = InspectorScroll(CreateTopicDetails(vm, single)) });
         if (!vm.IsPreview)
         {
             _styleScroll = InspectorScroll(MindMap.CreateTopicStyleFields());
-            tabs.Items.Add(new TabItem { Header = "样式", Content = _styleScroll });
+            tabs.Items.Add(new TabItem { Header = Tr("inspector.style"), Tag = "style", Content = _styleScroll });
         }
         tabs.SelectedIndex = preferStyle && single != null && !vm.IsPreview ? 1 : 0;
         _inspectorTabs = tabs;
@@ -185,9 +185,9 @@ public partial class OpenMindWorkspace
     {
         TopicInspector.Detail = vm.SelectedNodes.Count switch
         {
-            0 => "未选择主题",
-            1 when _inspectedTopic is { } node => TopicName(node) + (vm.IsPreview ? " · 只读预览" : ""),
-            var count => $"已选 {count} 个主题 · 样式同时应用到所选主题"
+            0 => Tr("inspector.none"),
+            1 when _inspectedTopic is { } node => TopicName(node) + (vm.IsPreview ? Tr("inspector.previewSuffix") : ""),
+            var count => Tr("inspector.multi", count)
         };
     }
 
@@ -200,13 +200,13 @@ public partial class OpenMindWorkspace
         {
             metadata.Children.Clear();
             var ancestors = vm.TopicAncestors(node);
-            var kind = vm.IsRoot(node) ? "中心主题" : node.Layout.Floating ? "独立主题" : $"第 {vm.GetLevel(node)} 层主题";
-            metadata.Children.Add(new TextBlock { Classes = { "textMeta" }, FontSize = 11, Text = $"{kind} · {node.Children.Count(n => !n.Layout.Floating)} 个直接子主题" });
+            var kind = vm.IsRoot(node) ? Tr("defaults.center") : node.Layout.Floating ? Tr("topic.floating") : Tr("topic.level", vm.GetLevel(node));
+            metadata.Children.Add(new TextBlock { Classes = { "textMeta" }, FontSize = 11, Text = Tr("inspector.meta", kind, node.Children.Count(n => !n.Layout.Floating)) });
             if (ancestors.Count == 0) return;
             var path = string.Join(" / ", ancestors.Select(TopicName).Append(TopicName(node)));
             var breadcrumb = new TextBlock { Text = path, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "textSecondary" } };
             ToolTip.SetTip(breadcrumb, path);
-            var locate = InspectorButton("定位到父主题", () => RevealTopic(ancestors[^1]), Icon.ArrowUp, iconOnly: true);
+            var locate = InspectorButton(Tr("inspector.parent"), () => RevealTopic(ancestors[^1]), Icon.ArrowUp, iconOnly: true);
             Grid.SetColumn(locate, 1);
             breadcrumb.VerticalAlignment = VerticalAlignment.Center;
             metadata.Children.Add(new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 6, Children = { breadcrumb, locate } });
@@ -214,20 +214,20 @@ public partial class OpenMindWorkspace
         _refreshTopicMetadata();
 
         var titleSection = new StackPanel { Spacing = 5 };
-        titleSection.Children.Add(InspectorLabel("标题"));
-        var title = InspectorTextBox("主题标题", true, vm.IsPreview);
+        titleSection.Children.Add(InspectorLabel(Tr("inspector.title")));
+        var title = InspectorTextBox(Tr("inspector.topicTitle"), true, vm.IsPreview);
         title.Bind(TextBox.TextProperty, TopicBinding(node, nameof(MindMapNode.Title), vm.IsPreview));
         titleSection.Children.Add(title);
         panel.Children.Add(titleSection);
 
         var noteSection = new StackPanel { Spacing = 5 };
         var note = new RenderAsEdit { Compact = true, IsReadOnly = vm.IsPreview, MinHeight = 104, MaxHeight = 260 };
-        AutomationProperties.SetName(note, "主题备注");
+        AutomationProperties.SetName(note, Tr("inspector.topicNote"));
         note.Bind(RenderAsEdit.TextProperty, TopicBinding(node, nameof(MindMapNode.Note), vm.IsPreview));
         _topicNoteEditor = note;
         var notePlaceholder = new TextBlock
         {
-            Text = vm.IsPreview ? "无备注" : "添加备注，支持 Markdown…",
+            Text = vm.IsPreview ? Tr("inspector.noNote") : Tr("inspector.notePlaceholder"),
             FontSize = 12,
             Margin = new Thickness(9, 7, 9, 0),
             IsHitTestVisible = false,
@@ -239,22 +239,22 @@ public partial class OpenMindWorkspace
         note.StateChanged += UpdateNotePlaceholder;
 
         var modeGlyph = new FluentIcon { Icon = Icon.Code, IconSize = IconSize.Size16, Width = 14, Height = 14, FontSize = 14, IsHitTestVisible = false };
-        var modeText = new TextBlock { Text = "源码", VerticalAlignment = VerticalAlignment.Center };
+        var modeText = new TextBlock { Text = Tr("markdown.source"), VerticalAlignment = VerticalAlignment.Center };
         var noteMode = new Button
         {
             Classes = { "workbenchAction", "inspectorAction", "inspectorSubtleToggle" },
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { modeGlyph, modeText } }
         };
-        AutomationProperties.SetName(noteMode, "源码");
-        ToolTip.SetTip(noteMode, "切换 Markdown 源码 / 渲染视图");
+        AutomationProperties.SetName(noteMode, Tr("markdown.source"));
+        ToolTip.SetTip(noteMode, Tr("inspector.toggleNoteMode"));
         noteMode.Click += (_, _) =>
         {
             note.ShowSource = !note.ShowSource;
             modeGlyph.Icon = note.ShowSource ? Icon.Eye : Icon.Code;
-            modeText.Text = note.ShowSource ? "渲染" : "源码";
+            modeText.Text = note.ShowSource ? Tr("markdown.render") : Tr("markdown.source");
             AutomationProperties.SetName(noteMode, modeText.Text);
         };
-        var noteLabel = InspectorLabel("备注");
+        var noteLabel = InspectorLabel(Tr("defaults.note"));
         noteLabel.VerticalAlignment = VerticalAlignment.Center;
         var noteHeader = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { noteLabel, noteMode } };
         Grid.SetColumn(noteMode, 1);
@@ -280,7 +280,7 @@ public partial class OpenMindWorkspace
             var items = TopicLinks.Parse(node.Title).Concat(TopicLinks.Parse(node.Note)).DistinctBy(link => link.Address).ToArray();
             links.IsVisible = items.Length > 0;
             if (items.Length == 0) return;
-            links.Children.Add(InspectorLabel("正文中识别的链接"));
+            links.Children.Add(InspectorLabel(Tr("inspector.links")));
             foreach (var link in items)
             {
                 var button = InspectorButton(link.Label, () => _ = TopicLinkPreview.OpenAsync(links, link.Address, vm.ShowMessage), Icon.Open, outline: true);
@@ -319,29 +319,29 @@ public partial class OpenMindWorkspace
         if (!vm.IsPreview)
         {
             var markerSection = new StackPanel { Spacing = 6 };
-            markerSection.Children.Add(InspectorLabel("表情与徽标"));
-            markerSection.Children.Add(InspectorInlineAction("表情 · Win + .", style.Emoji, 32,
-                value => vm.StyleSelection(s => s with { Emoji = value }, "修改主题表情")));
-            markerSection.Children.Add(InspectorInlineAction("徽标 · 例如 P1", style.Badge, TopicStyle.MaxBadgeLength,
-                value => vm.StyleSelection(s => s with { Badge = value }, "修改主题徽标")));
+            markerSection.Children.Add(InspectorLabel(Tr("inspector.emojiBadge")));
+            markerSection.Children.Add(InspectorInlineAction(Tr("inspector.emojiHint"), style.Emoji, 32,
+                value => vm.StyleSelection(s => s with { Emoji = value }, Tr("history.topicEmoji"))));
+            markerSection.Children.Add(InspectorInlineAction(Tr("inspector.badgeHint"), style.Badge, TopicStyle.MaxBadgeLength,
+                value => vm.StyleSelection(s => s with { Badge = value }, Tr("history.topicBadge"))));
             panel.Children.Add(markerSection);
         }
         if (style.Picture == null && vm.IsPreview) return panel;
         var pictureSection = new StackPanel { Spacing = 6 };
-        pictureSection.Children.Add(InspectorLabel("图片"));
+        pictureSection.Children.Add(InspectorLabel(Tr("topic.picture")));
         if (style.Picture is { } data && TopicPictures.Preview(data, style.Visual) is { } preview)
         {
             pictureSection.Children.Add(new Border { Classes = { "inspectorPictureFrame" }, Child = preview });
         }
         var actions = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
         if (!vm.IsPreview)
-            actions.Children.Add(InspectorButton(style.Picture == null ? "插入图片" : "更换图片", () => _ = MindMap.ChoosePictureAsync(), Icon.Image, outline: true));
+            actions.Children.Add(InspectorButton(style.Picture == null ? Tr("image.insert") : Tr("image.replace"), () => _ = MindMap.ChoosePictureAsync(), Icon.Image, outline: true));
         if (style.Picture != null)
         {
-            actions.Children.Add(InspectorButton("保存原图", () => _ = MindMap.SavePictureAsync(style), Icon.ArrowDownload, outline: true));
+            actions.Children.Add(InspectorButton(Tr("image.saveOriginalShort"), () => _ = MindMap.SavePictureAsync(style), Icon.ArrowDownload, outline: true));
             if (!vm.IsPreview)
             {
-                var remove = InspectorButton("移除图片", () => vm.StyleSelection(s => s.WithPicture(null), "移除图片"), Icon.Delete, outline: true);
+                var remove = InspectorButton(Tr("image.remove"), () => vm.StyleSelection(s => s.WithPicture(null), Tr("image.remove")), Icon.Delete, outline: true);
                 remove.Classes.Add("inspectorRemove");
                 actions.Children.Add(remove);
             }
@@ -375,7 +375,7 @@ public partial class OpenMindWorkspace
         _inspectorExpanded.Clear();
     }
 
-    private static string TopicName(MindMapNode node) => string.IsNullOrWhiteSpace(node.Title) ? "未命名主题" : node.Title.Replace('\r', ' ').Replace('\n', ' ');
+    private static string TopicName(MindMapNode node) => string.IsNullOrWhiteSpace(node.Title) ? Tr("defaults.untitledTopic") : node.Title.Replace('\r', ' ').Replace('\n', ' ');
     private static TextBlock InspectorLabel(string text) => new() { Text = text, Classes = { "textFieldLabel" } };
     private static Border InspectorDivider() => new() { Classes = { "inspectorDivider" } };
     private static Binding TopicBinding(MindMapNode node, string field, bool readOnly) => new(field)
@@ -394,7 +394,7 @@ public partial class OpenMindWorkspace
         var input = InspectorTextBox(name, false, false);
         input.MaxLength = maxLength;
         input.Text = current;
-        var button = InspectorButton("应用", Apply, outline: true);
+        var button = InspectorButton(Tr("common.apply"), Apply, outline: true);
         button.VerticalAlignment = VerticalAlignment.Stretch;
         button.Height = double.NaN;
         input.KeyDown += (_, e) =>

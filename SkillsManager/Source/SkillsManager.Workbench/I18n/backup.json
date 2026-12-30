@@ -1,0 +1,12 @@
+{
+  "backup.title": { "zh-Hans": "备份历史与恢复", "en": "Backup history and restore" },
+  "backup.search": { "zh-Hans": "按技能名筛选历史备份…", "en": "Filter backups by skill name…" },
+  "backup.browse": { "zh-Hans": "浏览其他文件夹…", "en": "Browse another folder…" },
+  "backup.itemMeta": { "zh-Hans": "{0}  ·  {1} 个文件", "en": "{0}  ·  {1} files" },
+  "backup.empty": { "zh-Hans": "暂无历史备份。每次保存、覆盖或移除技能时会自动生成备份。", "en": "No backups yet. A backup is created whenever a skill is saved, overwritten, or removed." },
+  "backup.restoreTo": { "zh-Hans": "恢复到目标", "en": "Restore to" },
+  "backup.pickFolder": { "zh-Hans": "选择备份中的具体技能文件夹", "en": "Choose a skill folder inside the backup" },
+  "backup.restore": { "zh-Hans": "恢复选中备份", "en": "Restore selected backup" },
+  "backup.noneSelected": { "zh-Hans": "未选择备份", "en": "No backup selected" },
+  "backup.pickFirst": { "zh-Hans": "请先从列表中选择一份备份，或点击「浏览其他文件夹」。", "en": "Select a backup from the list, or click Browse another folder." }
+}

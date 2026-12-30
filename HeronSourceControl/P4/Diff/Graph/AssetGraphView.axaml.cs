@@ -44,7 +44,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
         Hints.IsVisible = Bounds.Width >= 940;
         Legend.IsVisible = Bounds.Width >= 680;
         Query.Width = Math.Clamp(Bounds.Width - 756, 116, 186);
-        Query.PlaceholderText = Query.Width < 170 ? "查找节点或引脚" : "查找节点、引脚、值或路径";
+        Query.PlaceholderText = Query.Width < 170 ? Tr("diff.searchNodesPins") : Tr("diff.searchGraph");
         Scope.Width = Bounds.Width < 980 ? 144 : 180;
         Grid.SetColumn(DetailsPane, compact ? 0 : 1);
         DetailsPane.Width = Math.Clamp(Bounds.Width * (compact ? .65 : .28), 230, 310);
@@ -68,9 +68,9 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
         : this()
     {
         canReveal = result != null;
-        var versions = new List<(GraphSide Side, string Name)> { (GraphSide.Both, "叠加差异") };
-        if (left?.IsReadable == true) versions.Add((GraphSide.Left, "只看左侧"));
-        if (right?.IsReadable == true) versions.Add((GraphSide.Right, "只看右侧"));
+        var versions = new List<(GraphSide Side, string Name)> { (GraphSide.Both, Tr("diff.overlayDiff")) };
+        if (left?.IsReadable == true) versions.Add((GraphSide.Left, Tr("diff.leftOnly")));
+        if (right?.IsReadable == true) versions.Add((GraphSide.Right, Tr("diff.rightOnly")));
         Side.ItemsSource = versions.Select(choice => choice.Name).ToArray();
         Side.SelectedIndex = 0;
         Changes.IsVisible = Side.IsVisible = !single;
@@ -82,7 +82,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
         {
             var side = versions[Side.SelectedIndex].Side;
             Side.IsEnabled = false;
-            Message.Text = "正在整理节点和引用…";
+            Message.Text = Tr("diff.buildingGraph");
             Surface.IsVisible = DetailsPane.IsVisible = GraphFooter.IsVisible = SearchBar.IsVisible = false;
             Scope.IsVisible = false;
             try
@@ -96,7 +96,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
                 if (token.IsCancellationRequested) return;
                 if (graphs.Count == 0)
                 {
-                    ShowMessage("此版本没有可绘制的蓝图节点、资源引用或阴影相关属性。");
+                    ShowMessage(Tr("diff.graphEmpty"));
                     return;
                 }
                 SetPages(graphs);
@@ -104,7 +104,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception error)
             {
-                ShowMessage("读取关系图失败，" + error.GetBaseException().Message);
+                ShowMessage(Tr("diff.graphFailed", error.GetBaseException().Message));
             }
             finally
             {
@@ -170,8 +170,8 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
                 Scope.ItemsSource = pages.Where(p => p.Mode == value.Mode).ToArray();
             Scope.SelectedItem = page;
         }
-        ExecKey.Text = value.Mode == GraphMode.Dependencies ? "━  硬引用" : "━  执行";
-        DataKey.Text = value.Mode == GraphMode.Dependencies ? "┄  软引用" : "●  数据";
+        ExecKey.Text = value.Mode == GraphMode.Dependencies ? Tr("diff.legendHard") : Tr("diff.legendExec");
+        DataKey.Text = value.Mode == GraphMode.Dependencies ? Tr("diff.legendSoft") : Tr("diff.legendData");
         ReferenceKey.IsVisible = value.Mode == GraphMode.Shadows && value.Wires.Any(w => w.Route.Input == null);
         Surface.ShowPage(value);
         ToolTip.SetTip(Summary, value.Description);
@@ -197,7 +197,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
         else Surface.SelectCard(null, false);
     }
 
-    private void UpdateCounter() => Counter.Text = hit >= 0 ? $"{hit + 1} / {hits.Count}" : $"{hits.Count} 项";
+    private void UpdateCounter() => Counter.Text = hit >= 0 ? $"{hit + 1} / {hits.Count}" : Tr("common.itemCount", hits.Count);
 
     private void Step(int delta)
     {
@@ -214,23 +214,23 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
         Locate.IsVisible = canReveal && card?.Target != null;
         BackToList.IsVisible = card != null;
         if (page == null) return;
-        Summary.Text = $"{page.Cards.Count} 个节点 · {page.Wires.Count} 条连接";
+        Summary.Text = Tr("diff.graphStats", page.Cards.Count, page.Wires.Count);
         hit = hits.FindIndex(h => h.Page == page && h.Card == card);
         UpdateCounter();
         if (card == null)
         {
             InspectorTitle.Text = page.Name;
             InspectorMeta.Text = page.Description;
-            if (page.Mode == GraphMode.Shadows) Line("按 Shadow、VSM、阴影和世界位置偏移（WPO）匹配资产中保存的值。");
+            if (page.Mode == GraphMode.Shadows) Line(Tr("diff.shadowMatchHint"));
             if (Filtering)
             {
-                Heading($"匹配节点  ·  {hits.Count}");
+                Heading(Tr("diff.matchedNodes", hits.Count));
                 Append(hits, (section, item) => ActionButton(item.Page == page ? item.Card.Title :
                     item.Page.Name + " / " + item.Card.Title, () => FocusCard(item.Page, item.Card.Id), section, item.Card.Kind));
             }
             else
             {
-                Heading(page.Changes > 0 ? $"节点  ·  {page.Changes} 项变更" : $"节点  ·  {page.Cards.Count}");
+                Heading(page.Changes > 0 ? Tr("diff.nodesChanged", page.Changes) : Tr("diff.nodesCount", page.Cards.Count));
                 Append(page.Cards.OrderByDescending(c => AssetGraphs.Changed(c.Kind)), (section, c) =>
                     ActionButton(c.Title, () => Surface.SelectCard(c.Id, true), section, c.Kind));
             }
@@ -241,27 +241,27 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
         InspectorMeta.Text = KindLabel(card.Kind) + card.Subtitle;
         if (card.Warning != null) Line(card.Warning, "TextWarningBrush");
         if (card.Note is { Length: > 0 }) Line(card.Note);
-        if (card.Path != null) ActionButton("复制资源路径", async () =>
+        if (card.Path != null) ActionButton(Tr("diff.copyAssetPath"), async () =>
         {
             try
             {
                 if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
                 await clipboard.SetTextAsync(card.Path);
-                Summary.Text = "已复制资源路径";
+                Summary.Text = Tr("diff.copiedAssetPath");
             }
-            catch (Exception ex) { Summary.Text = "复制路径失败，" + ex.GetBaseException().Message; }
+            catch (Exception ex) { Summary.Text = Tr("diff.copyPathFailed", ex.GetBaseException().Message); }
         });
 
         var changed = card.Details.Where(d => AssetGraphs.Changed(d.Kind)).ToArray();
         if (changed.Length > 0)
         {
-            Heading($"变更  ·  {changed.Length}");
+            Heading(Tr("diff.changesCount", changed.Length));
             Append(changed, Detail);
         }
         var connections = page.Wires.Where(w => w.Route.From == card.Id || w.Route.To == card.Id).ToArray();
         if (connections.Length != 0)
         {
-            Heading($"直接连接  ·  {connections.Length}");
+            Heading(Tr("diff.directLinks", connections.Length));
             var lookup = page.Cards.ToDictionary(c => c.Id);
             Append(connections, (section, wire) =>
             {
@@ -269,7 +269,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
                 bool output = r.From == card.Id;
                 var other = lookup[output ? r.To : r.From];
                 string Label(GraphCard node, string? key) =>
-                    node.Ports.FirstOrDefault(p => p.Key == key)?.Label ?? key?.Split('.').Last() ?? wire.Type;
+                    node.Ports.FirstOrDefault(p => p.Key == key)?.Label ?? key?.Split('.').Last() ?? AssetGraphWires.WireLabel(wire.Type);
                 string local = Label(card, output ? r.Output : r.Input);
                 string remote = r.Output == null ? other.Title : other.Title + "." + Label(other, output ? r.Input : r.Output);
                 string text = output ? $"{local} → {remote}" : $"{remote} → {local}";
@@ -279,18 +279,18 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
         var related = pages.Where(p => p != page && p.Cards.Any(c => c.Id == card.Id)).ToArray();
         if (related.Length != 0)
         {
-            Heading("查看关联图");
+            Heading(Tr("diff.relatedGraphs"));
             foreach (var other in related)
-                ActionButton(other.Mode == GraphMode.Blueprint ? "蓝图 · " + other.Name : other.Name,
+                ActionButton(other.Mode == GraphMode.Blueprint ? Tr("diff.blueprintNamed", other.Name) : other.Name,
                     () => FocusCard(other, card.Id));
         }
         if (card.Ports.Count > 0)
         {
-            Heading($"引脚  ·  {card.Ports.Count}");
+            Heading(Tr("diff.pinsCount", card.Ports.Count));
             Append(card.Ports, (section, p) =>
             {
                 string value = p.Value.Length > 0 ? "\n" + p.Value : "";
-                Line($"{(p.Output ? "输出" : "输入")}   {p.Label}  ·  {p.Type}" + (p.Hidden ? "  (隐藏)" : "") + value,
+                Line($"{(p.Output ? Tr("diff.output") : Tr("diff.input"))}   {p.Label}  ·  {p.Type}" + (p.Hidden ? Tr("diff.hiddenPin") : "") + value,
                     p.Hidden ? "TextSecondaryBrush" : "TextDefaultBrush", section);
             });
         }
@@ -298,7 +298,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
             d.Name is not ("Object.Class" or "Object.Name" or "Object.Owner") &&
             !d.Name.StartsWith("Pins.", StringComparison.Ordinal)).ToArray();
         if (otherFields.Length == 0) return;
-        Heading($"属性与引用  ·  {otherFields.Length}");
+        Heading(Tr("diff.propsAndRefs", otherFields.Length));
         Append(otherFields, Detail);
     }
 
@@ -317,21 +317,21 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
             var port = Surface.Current?.Ports.FirstOrDefault(p => p.Key == key);
             string property = item.Name[(key.Length + 1)..] switch
             {
-                "Links" => "连线", "Default" or "DefaultText" => "默认值",
-                "DefaultObject" => "默认对象", "Type" => "类型", var other => other,
+                "Links" => Tr("diff.links"), "Default" or "DefaultText" => Tr("diff.defaultValue"),
+                "DefaultObject" => Tr("diff.defaultObject"), "Type" => Tr("diff.type"), var other => other,
             };
             if (port != null) label = $"{port.Label} · {property}";
         }
         if (item.Target != null && canReveal)
-            ActionButton(label, () => GoTo(item.Target), section, tooltip: "定位到 " + item.Name);
+            ActionButton(label, () => GoTo(item.Target), section, tooltip: Tr("diff.locateTo", item.Name));
         else Line(label, "TextPrimaryBrush", section);
         if (!AssetGraphs.Changed(item.Kind))
         {
             Line(item.After ?? item.Before ?? "", "TextSecondaryBrush", section);
             return;
         }
-        Value(item.Before, "左", "Danger");
-        Value(item.After, "右", "Success");
+        Value(item.Before, Tr("diff.leftShort"), "Danger");
+        Value(item.After, Tr("diff.rightShort"), "Success");
 
         void Value(string? text, string side, string role)
         {
@@ -366,7 +366,7 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
             while (count < end) render(section, items[count++]);
             if (count < items.Length)
             {
-                more.Content = $"继续展开（剩余 {items.Length - count}）";
+                more.Content = Tr("diff.showMore", items.Length - count);
                 section.Children.Add(more);
             }
         }
@@ -374,8 +374,8 @@ public sealed partial class AssetGraphView : UserControl, IDisposable
 
     private static string KindLabel(ComparisonKind kind) => kind switch
     {
-        ComparisonKind.Added => "新增 · ", ComparisonKind.Removed => "移除 · ", ComparisonKind.Modified => "修改 · ",
-        ComparisonKind.Unavailable => "不完整 · ", _ => "",
+        ComparisonKind.Added => Tr("diff.addedPrefix"), ComparisonKind.Removed => Tr("diff.removedPrefix"), ComparisonKind.Modified => Tr("diff.modifiedPrefix"),
+        ComparisonKind.Unavailable => Tr("diff.incompletePrefix"), _ => "",
     };
 
     private void Heading(string text)

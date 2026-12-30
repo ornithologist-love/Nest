@@ -94,7 +94,7 @@ internal sealed partial class WorkspaceView
             bool same = dest.Text == target.RemoteBranch && (remote.SelectedItem as Remote)?.Name == target.Remote;
             commits.IsVisible = same;
             count.Text = same ? Tr("push.commits", target.Commits.Length) :
-                T("已更改推送目标，原目标的提交列表已隐藏。", "Destination changed. Original outgoing list hidden.");
+                Tr("remotes.destinationChangedOriginalOutgoingList");
         }
         dest.TextChanged += (_, _) => Destination();
         remote.SelectionChanged += (_, _) => Destination();
@@ -143,7 +143,7 @@ internal sealed partial class WorkspaceView
             string title = Tr(existing == null ? "remotes.add.title" : "remotes.edit.title");
             if (!await Forms.Show(win, title, Stack(10, Forms.Field(Tr("remotes.name"), name), Forms.Field(Tr("remotes.url"), url)),
                 Tr("remotes.save"), 545, focus: url, validate: () => Empty(name.Text) == null || Empty(url.Text) == null ?
-                    T("请输入名称和地址", "Name and URL required") : null)) return;
+                    Tr("remotes.nameAndUrlRequired") : null)) return;
             string newName = name.Text!.Trim(), address = url.Text!.Trim();
             await Change(root, title, repo =>
             {

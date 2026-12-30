@@ -1,12 +1,12 @@
 <shell:ShellWindow xmlns:shell="using:Heron.ClientFramework.Shell"
-             xmlns="https://github.com/avaloniaui"
+             xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:OpenMind"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:OpenMind.ViewModels"
 
              x:Class="OpenMind.Views.SaveChangesWindow"
              x:DataType="vm:SaveChangesWindowViewModel"
              WindowStartupLocation="CenterOwner" ShowThemeButton="False"
-             Title="保存更改"
+             Title="{i:Localized files.saveChanges, Catalog={x:Static l10n:L10n.Catalog}}"
              Width="420"
              Height="224"
              MinWidth="420"
@@ -17,7 +17,7 @@
     <Border Padding="22,20">
         <Grid RowDefinitions="*,Auto">
             <StackPanel Spacing="8">
-                <TextBlock Text="保存更改"
+                <TextBlock Text="{i:Localized files.saveChanges, Catalog={x:Static l10n:L10n.Catalog}}"
                            Classes="textSectionTitle"/>
                 <TextBlock Text="{Binding Message}"
                            TextWrapping="Wrap"
@@ -28,11 +28,11 @@
                         Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Spacing="8">
-                <Button Classes="buttonSmall buttonSecondary" MinWidth="76" Content="取消"
+                <Button Classes="buttonSmall buttonSecondary" MinWidth="96" Content="{i:Localized common.cancel, Catalog={x:Static l10n:L10n.Catalog}}"
                              Click="CancelClicked"/>
-                <Button Classes="buttonSmall buttonQuiet" MinWidth="76" Content="不保存"
+                <Button Classes="buttonSmall buttonQuiet" MinWidth="96" Content="{i:Localized files.dontSave, Catalog={x:Static l10n:L10n.Catalog}}"
                              Click="DiscardClicked"/>
-                <Button Classes="buttonSmall buttonPrimary" MinWidth="76" Content="保存"
+                <Button Classes="buttonSmall buttonPrimary" MinWidth="96" Content="{i:Localized files.save, Catalog={x:Static l10n:L10n.Catalog}}"
                              Click="SaveClicked"/>
             </StackPanel>
         </Grid>

@@ -32,11 +32,11 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
             Rail("commit", IconId.Commit, Tr("toolwindow.commit") + "   Alt+0", () => Left("commit")),
             Rail("branches", IconId.Branch, Tr("git.action.branches"), () => Left("branches")),
             Rail("project", IconId.Folder, Tr("toolwindow.project") + "   Alt+1", () => Left("project")),
-            Rail("stash", IconId.Tray, T("贮藏与搁置", "Stashes and shelf"), () => Left("stash")));
+            Rail("stash", IconId.Tray, Tr("workspace.stashesAndShelf"), () => Left("stash")));
         var lowerRail = Stack(5,
             Rail("console", IconId.Menu, Tr("console.menu"), () => Bottom("console")),
-            Rail("worktrees", IconId.OpenWindow, "Worktrees", () => Bottom("worktrees")),
-            Rail("log", IconId.Branch, "Git   Alt+9", ToggleLog));
+            Rail("worktrees", IconId.OpenWindow, Tr("git.tab.worktrees"), () => Bottom("worktrees")),
+            Rail("log", IconId.Branch, Tr("toolwindow.git") + "   Alt+9", ToggleLog));
         var tools = Pad(Rows("Auto,*,Auto", topRail, new Border(), lowerRail), 5, 5, Tone("NavBgBrush"));
         tools.BorderBrush = Rule;
         tools.BorderThickness = new(0, 0, 1, 0);
@@ -136,7 +136,7 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
         if (bottomKey != null)
         {
             var bar = Line(5);
-            foreach (var (id, name) in new[] { ("log", Tr("toolwindow.git")), ("worktrees", "Worktrees"), ("console", Tr("console.menu")) })
+            foreach (var (id, name) in new[] { ("log", Tr("toolwindow.git")), ("worktrees", Tr("git.tab.worktrees")), ("console", Tr("console.menu")) })
             {
                 if (id == "log" && !logBelow) continue;
                 var b = Flat(name, () => Bottom(id, true));
@@ -145,7 +145,7 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
             }
             Control panel = key switch { "log" => logPanel, "worktrees" => WorktreePanel(), _ => ConsolePanel() };
             bottom.Child = Card(Rows("Auto,*", Bar(Columns("*,Auto", bar,
-                Tool(IconId.Close, T("隐藏", "Hide"), () => Bottom(key)))), panel));
+                Tool(IconId.Close, Tr("ai.hide"), () => Bottom(key)))), panel));
         }
         HighlightRail();
     }
@@ -220,7 +220,7 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
         {
             while (refreshPending && !Busy && !disposed)
             {
-                progress.Text = T("正在刷新…", "Refreshing…");
+                progress.Text = Tr("p4.changes.refreshing");
                 var full = fullPending;
                 refreshPending = fullPending = false;
                 var batch = Roots.ToArray();
@@ -294,13 +294,13 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
         var issue = Target.State.State != RepositoryState.Normal || Target.State.Changes.Any(c => c.Conflict != null) ? Target : null;
         if (issue != null)
         {
-            var bar = Line(9, Label($"{issue.Name}    {issue.State.State}", Yellow, 13, true));
+            var bar = Line(9, Label($"{issue.Name}    {RepoStateLabel(issue.State.State)}", Yellow, 13, true));
             if (issue.State.Changes.Any(c => c.Conflict != null))
                 bar.Children.Add(Btn(Tr("git.action.resolveConflicts"), () => Conflicts(issue), true));
             if (issue.State.State != RepositoryState.Normal)
             {
-                bar.Children.Add(Btn(T("继续", "Continue"), () => Continue(issue)));
-                bar.Children.Add(Btn(T("中止", "Abort"), () => Abort(issue)));
+                bar.Children.Add(Btn(Tr("menu.continue"), () => Continue(issue)));
+                bar.Children.Add(Btn(Tr("menu.abort"), () => Abort(issue)));
             }
             banner.Child = Pad(bar, 45, 5);
         }
@@ -325,7 +325,7 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
         selected[Primary].IsEnabled = false;
         var others = candidates.Where(n => !Roots.Any(r => RecentProjects.SamePath(r.Folder, n.Path)))
             .ToDictionary(x => x, x => Check(x.RelativePath));
-        var sync = Check(T("同步各仓库的分支操作", "Synchronize branch operations"), Settings.GetBool("sync", false));
+        var sync = Check(Tr("workspace.synchronizeBranchOperations"), Settings.GetBool("sync", false));
         var additions = new Dictionary<string, CheckBox>(Paths);
         var extra = Stack(6);
         var add = Btn(Tr("workspace.menu.add"), async () =>
@@ -336,16 +336,16 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
             additions[folder] = box;
             extra.Children.Add(box);
         });
-        var body = Stack(10, Label(T("主仓库", "Main repository"), Ink, 13, true), selected[Primary]);
+        var body = Stack(10, Label(Tr("workspace.mainRepository"), Ink, 13, true), selected[Primary]);
         void Group(string title, bool isModule)
         {
             var boxes = selected.Where(p => p.Key != Primary && modules.Contains(p.Key.Folder) == isModule).Select(p => p.Value)
                 .Concat(others.Where(p => p.Key.IsSubmodule == isModule).Select(p => p.Value)).ToArray();
             if (boxes.Length > 0) body.Children.Add(Stack(5, Label(title, Ink, 13, true), Stack(4, boxes)));
         }
-        Group(T("子模块", "Submodules"), true);
-        Group(T("独立仓库", "Independent repositories"), false);
-        body.Children.Add(Stack(9, extra, add, sync, Wrap(T("取消勾选只从此工作区移除仓库。", "Unchecking only detaches a repository from this workspace."), Dim)));
+        Group(Tr("submodules.title"), true);
+        Group(Tr("workspace.independentRepositories"), false);
+        body.Children.Add(Stack(9, extra, add, sync, Wrap(Tr("workspace.uncheckingOnlyDetachesARepository"), Dim)));
         if (!await Forms.Show(host, Tr("workspace.menu.manage"), body, width: 680) || Busy) return;
         Settings.Set("sync", sync.IsChecked == true);
         foreach (var (r, box) in selected)
@@ -369,8 +369,8 @@ internal sealed partial class WorkspaceView : UserControl, IDisposable
         if (Busy) return false;
         if (!detailsRequested) return true;
         if (!await ConfirmEditors()) return false;
-        if ((completion != null || messageTask != null) && !await Forms.Confirm(host, T("停止评审", "Stop review"),
-            T("正在评审。停止并关闭？", "Stop the review and close?"))) return false;
+        if ((completion != null || messageTask != null) && !await Forms.Confirm(host, Tr("workspace.stopReview"),
+            Tr("workspace.stopTheReviewAndClose"))) return false;
         Settings.Set("left.panel", leftKey ?? "");
         SaveSession();
         return true;

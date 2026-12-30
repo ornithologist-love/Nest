@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:HeronUAssetDiff"
              x:Class="HeronUAssetDiff.ChangelistSessionView"
@@ -230,15 +230,15 @@
           <!-- 改动量是分页懒算的：没算完时明确标出进度，免得把部分和当成总量。 -->
           <TextBlock x:Name="ChangeStatProgress" Grid.Column="3" Classes="textMeta" FontSize="10.5"
                      VerticalAlignment="Center" IsVisible="False"
-                     ToolTip.Tip="文本文件的改动量按可见范围分页预取，滚动或筛选后继续统计；资产文件不统计。" />
+                     ToolTip.Tip="{i:Localized changelists.statsTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
 
         <!-- desc：首个空行之前为摘要，其余为正文（quote）。不解析任何前缀。 -->
         <Grid x:Name="DescriptionRow" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
           <TextBlock x:Name="ChangeSummary" Classes="textMeta" VerticalAlignment="Center"
                      TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #ChangeSummary.Text}" />
-          <Button x:Name="DescriptionToggle" Grid.Column="1" Classes="descriptionToggle" Content="▸ 详情"
-                  Click="OnDescriptionToggle" IsVisible="False" AutomationProperties.Name="展开提交说明" />
+          <Button x:Name="DescriptionToggle" Grid.Column="1" Classes="descriptionToggle" Content="{i:Localized changelists.details, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnDescriptionToggle" IsVisible="False" AutomationProperties.Name="{i:Localized changelists.expandDescription, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
         <Grid x:Name="DescriptionQuoteHost" IsVisible="False" RowDefinitions="Auto,Auto">
           <Border x:Name="DescriptionQuoteClip" Grid.Row="0">
@@ -258,8 +258,8 @@
             </Grid>
           </Border>
           <Button x:Name="DescriptionFold" Grid.Row="1" Classes="descriptionToggle" HorizontalAlignment="Left"
-                  Content="⋯ 展开全部" Click="OnDescriptionFold" IsVisible="False"
-                  AutomationProperties.Name="展开全部正文" />
+                  Content="{i:Localized changelists.expandAllBody, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnDescriptionFold" IsVisible="False"
+                  AutomationProperties.Name="{i:Localized changelists.expandAllBodyName, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
 
         <TextBlock x:Name="ChangeWarning" Classes="textMeta" IsVisible="False" TextWrapping="Wrap"
@@ -267,17 +267,17 @@
       </StackPanel>
 
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="4,0">
-        <TextBox x:Name="AssetFilter" PlaceholderText="筛选本 CL 文件 (Ctrl+F)" KeyDown="OnAssetFilterKey"
-                 TextChanged="OnAssetFilterChanged" AutomationProperties.Name="筛选当前提交单文件" />
+        <TextBox x:Name="AssetFilter" PlaceholderText="{i:Localized changelists.filterPlaceholder, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnAssetFilterKey"
+                 TextChanged="OnAssetFilterChanged" AutomationProperties.Name="{i:Localized changelists.filterName, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         <Border x:Name="ViewModeSwitch" Grid.Column="1" Classes="viewModeSegment" IsVisible="False">
           <StackPanel Orientation="Horizontal" Spacing="2">
             <Button x:Name="TreeModeButton" Classes="segmentBtn" Click="OnTreeModeClick"
-                    AutomationProperties.Name="树形视图" ToolTip.Tip="按目录分组">
+                    AutomationProperties.Name="{i:Localized changelists.treeView, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized changelists.groupByFolder, Catalog={x:Static l10n:P4L10n.Catalog}}">
               <PathIcon Data="M1,1.2 L4.4,1.2 L4.4,3.6 L1,3.6 Z M5.4,4.4 L10.8,4.4 L10.8,6.6 L5.4,6.6 Z M5.4,7.8 L10.8,7.8 L10.8,10 L5.4,10 Z"
                         Width="12" Height="12" />
             </Button>
             <Button x:Name="ListModeButton" Classes="segmentBtn" Click="OnListModeClick"
-                    AutomationProperties.Name="列表视图" ToolTip.Tip="平铺列表">
+                    AutomationProperties.Name="{i:Localized changelists.listView, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized changelists.flatList, Catalog={x:Static l10n:P4L10n.Catalog}}">
               <PathIcon Data="M1,1.6 L11,1.6 L11,3.5 L1,3.5 Z M1,5.1 L11,5.1 L11,7 L1,7 Z M1,8.6 L11,8.6 L11,10.5 L1,10.5 Z"
                         Width="12" Height="12" />
             </Button>
@@ -291,7 +291,7 @@
               BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="3">
         <ListBox x:Name="AssetList" Classes="clFilesList" Background="Transparent" BorderThickness="0"
                  SelectionChanged="OnSelectionChanged" AutoScrollToSelectedItem="False"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="当前提交单的文件">
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{i:Localized changelists.currentFiles, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
           </ListBox.ItemsPanel>
@@ -344,15 +344,15 @@
                                 AutoScrollToSelectedItem="False"
                                 Padding="0" Background="Transparent" BorderThickness="0"
                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                AutomationProperties.Name="业务对象" />
+                                AutomationProperties.Name="{i:Localized common.businessObjects, Catalog={x:Static l10n:P4L10n.Catalog}}" />
                       <Border Height="1" Margin="2,3,2,1" Background="{DynamicResource BorderSubtleBrush}" />
                       <Expander Classes="clDiagExpander"
                                 IsExpanded="{Binding IsDiagnosticsExpanded, Mode=TwoWay}"
                                 ToolTip.Tip="{Binding DiagnosticsTooltip}"
                                 HorizontalAlignment="Stretch"
-                                AutomationProperties.Name="引擎诊断">
+                                AutomationProperties.Name="{i:Localized common.engineDiagnostics, Catalog={x:Static l10n:P4L10n.Catalog}}">
                         <Expander.Header>
-                          <TextBlock Text="引擎诊断" FontSize="11" FontWeight="Medium"
+                          <TextBlock Text="{i:Localized common.engineDiagnostics, Catalog={x:Static l10n:P4L10n.Catalog}}" FontSize="11" FontWeight="Medium"
                                      Foreground="{DynamicResource FgMetaBrush}" VerticalAlignment="Center" />
                         </Expander.Header>
                         <TreeView Classes="diffNavigation"
@@ -361,7 +361,7 @@
                                   MaxHeight="220" AutoScrollToSelectedItem="False"
                                   Padding="0,2,0,0" Background="Transparent" BorderThickness="0"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                  AutomationProperties.Name="引擎诊断树" />
+                                  AutomationProperties.Name="{i:Localized common.engineDiagnosticsTree, Catalog={x:Static l10n:P4L10n.Catalog}}" />
                       </Expander>
                     </StackPanel>
                   </Border>
@@ -387,7 +387,7 @@
           <SelectableTextBlock x:Name="LoadError" Classes="textSecondary" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextDangerBrush}" />
         </ScrollViewer>
-        <Button x:Name="Retry" Classes="contentButton buttonSecondary buttonSmall" Content="重试"
+        <Button x:Name="Retry" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized common.retry, Catalog={x:Static l10n:P4L10n.Catalog}}"
                 HorizontalAlignment="Left" IsVisible="False" Click="OnRetry" />
       </StackPanel>
     </Grid>

@@ -11,7 +11,7 @@ namespace Snap.Capture;
 internal static class RecordingGif
 {
     internal const int MaxSeconds = 10;
-    internal static readonly string LimitMessage = $"录屏超过 {MaxSeconds} 秒，请另存为 MP4。";
+    internal static string LimitMessage => Tr("recording.gifTooLong", MaxSeconds);
     private const int MaxEdge = 640;
     private const int FramesPerSecond = 10;
     private const int Centisecond = (int)TimeSpan.TicksPerMillisecond * 10;
@@ -24,10 +24,10 @@ internal static class RecordingGif
     internal static void Export(string source, string destination)
     {
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".{Guid.NewGuid():N}.tmp");
-        MediaFoundation.Check(MediaFoundation.CoInitializeEx(IntPtr.Zero, 0), "Initialize GIF decoder COM");
+        MediaFoundation.Check(MediaFoundation.CoInitializeEx(IntPtr.Zero, 0), Tr("media.gifCom"));
         try
         {
-            MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0), "Start GIF decoder");
+            MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0), Tr("media.gifStart"));
             try { Convert(source, temporary); }
             finally { _ = MediaFoundation.MFShutdown(); }
             File.Move(temporary, destination, overwrite: true);
@@ -46,7 +46,7 @@ internal static class RecordingGif
         {
             reader = DecodedVideoFrame.OpenRgb32Video(source);
             long duration = ReadDuration(reader).Ticks;
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.GetReaderMediaTypeMethod>(reader, 6)(reader, VideoStream, out actual), "Read decoded frame format");
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.GetReaderMediaTypeMethod>(reader, 6)(reader, VideoStream, out actual), Tr("media.gifFormat"));
             var (width, height) = DecodedVideoFrame.GetFrameSize(actual);
             var aperture = DecodedVideoFrame.GetDisplayAperture(actual, width, height);
             var pixels = new byte[checked(width * height * 4)];
@@ -68,8 +68,8 @@ internal static class RecordingGif
                 var hr = read(reader, VideoStream, 0, out _, out var flags, out long timestamp, out var sample);
                 try
                 {
-                    MediaFoundation.Check(hr, "Decode MP4 frame for GIF");
-                    if ((flags & 1) != 0) throw new InvalidDataException("无法解码录屏画面。");
+                    MediaFoundation.Check(hr, Tr("media.gifDecode"));
+                    if ((flags & 1) != 0) throw new InvalidDataException(Tr("recording.gifDecodeFailed"));
                     if ((flags & 2) != 0 || timestamp >= duration) break;
                     if (sample == IntPtr.Zero || (hasFrame && timestamp < frameStart + FrameTicks)) continue;
                     if (hasFrame)
@@ -83,7 +83,7 @@ internal static class RecordingGif
                 }
                 finally { MediaFoundation.Release(ref sample); }
             }
-            if (!hasFrame) throw new InvalidDataException("录屏中没有可转换的画面。");
+            if (!hasFrame) throw new InvalidDataException(Tr("recording.gifNoFrames"));
             WriteFrame(gif, image, duration - frameStart);
             gif.Write((byte)0x3b);
         }
@@ -105,9 +105,9 @@ internal static class RecordingGif
             try
             {
                 MediaFoundation.Check(MediaFoundation.Method<GetPresentationAttribute>(reader, 12)
-                    (reader, uint.MaxValue, in key, (IntPtr)pointer), "Read MP4 duration");
+                    (reader, uint.MaxValue, in key, (IntPtr)pointer), Tr("media.gifDuration"));
                 if (*(ushort*)pointer != 21 || *(long*)(pointer + 8) <= 0)
-                    throw new InvalidDataException("无法读取录屏时长。");
+                    throw new InvalidDataException(Tr("recording.gifDurationFailed"));
                 var duration = TimeSpan.FromTicks(*(long*)(pointer + 8));
                 if (IsTooLong(duration)) throw new InvalidDataException(LimitMessage);
                 return duration;
@@ -122,7 +122,7 @@ internal static class RecordingGif
         IntPtr buffer = default;
         try
         {
-            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.GetPointerMethod>(sample, 41)(sample, out buffer), "Read decoded video buffer");
+            MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.GetPointerMethod>(sample, 41)(sample, out buffer), Tr("media.gifBuffer"));
             DecodedVideoFrame.CopyDecodedRgb32(buffer, type, width, height, pixels);
             fixed (byte* scan = pixels)
             {
@@ -154,11 +154,11 @@ internal static class RecordingGif
         int globalSize = PaletteSize(globalFlags);
         int index = 13 + globalSize;
         while (frame[index] == 0x21) index = SkipBlocks(frame, index + 2);
-        if (frame[index] != 0x2c) throw new InvalidDataException("无法读取 GIF 帧。");
+        if (frame[index] != 0x2c) throw new InvalidDataException(Tr("recording.gifFrameFailed"));
         int imageFlags = frame[index + 9];
         int localSize = PaletteSize(imageFlags);
         var palette = localSize > 0 ? frame.Slice(index + 10, localSize) : frame.Slice(13, globalSize);
-        if (palette.IsEmpty) throw new InvalidDataException("GIF 帧缺少色表。");
+        if (palette.IsEmpty) throw new InvalidDataException(Tr("recording.gifPaletteMissing"));
         int dataStart = index + 10 + localSize;
         int end = SkipBlocks(frame, dataStart + 1);
         ushort delay = (ushort)Math.Max(2, Math.Round((double)duration / Centisecond));

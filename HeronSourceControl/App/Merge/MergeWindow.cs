@@ -38,7 +38,7 @@ internal sealed partial class WorkspaceView
         }
         async Task Merge(FileChange change)
         {
-            if (IsDirty(root.Key(change.Path))) { await Forms.Alert(win, Tr("conflicts.title"), T("请先保存或关闭该文件。", "Save or close the file first.")); return; }
+            if (IsDirty(root.Key(change.Path))) { await Forms.Alert(win, Tr("conflicts.title"), Tr("merge.saveOrCloseTheFile")); return; }
             var full = root.Resolve(change.Path);
             var stamp = File.GetLastWriteTimeUtc(full);
             var versions = await Task.Run(() => root.Repo.ConflictVersions(change.Path));
@@ -53,7 +53,7 @@ internal sealed partial class WorkspaceView
             await Change(root, Tr("merge.apply"), repo =>
             {
                 if (stamp != File.GetLastWriteTimeUtc(full) || versions != repo.ConflictVersions(change.Path))
-                    throw new IOException(T("冲突文件已经变化，请重新合并。", "Conflict changed. Reopen the merge editor."));
+                    throw new IOException(Tr("merge.conflictChangedReopenTheMerge"));
                 if (result.Side != null) repo.AcceptConflictSide(change.Path, result.Side.Value);
                 else repo.ResolveConflict(change.Path, result.Text);
             });
@@ -120,10 +120,10 @@ internal sealed class MergeWindow : Window
             Tool(IconId.ArrowDown, Tr("merge.nextConflict"), () => Move(1)),
             Tool(IconId.Rollback, Tr("menu.edit.undo"), () => result.Editor.Undo()),
             Btn(Tr("menu.edit.redo"), () => result.Editor.Redo()));
-        acceptLeft = Btn(T("接受左侧  →", "Accept left  →"), () => Apply(index, true));
-        acceptRight = Btn(T("←  接受右侧", "←  Accept right"), () => Apply(index, false));
-        skipLeft = Btn(T("忽略左侧", "Ignore left"), () => Ignore(true));
-        skipRight = Btn(T("忽略右侧", "Ignore right"), () => Ignore(false));
+        acceptLeft = Btn(Tr("merge.acceptLeft"), () => Apply(index, true));
+        acceptRight = Btn(Tr("merge.acceptRight"), () => Apply(index, false));
+        skipLeft = Btn(Tr("merge.ignoreLeft"), () => Ignore(true));
+        skipRight = Btn(Tr("merge.ignoreRight"), () => Ignore(false));
         var headings = Columns("*,*,*", Label(labels.Ours, Jade, 13, true), Label(Tr("merge.title.result"), Ink, 13, true),
             Label(labels.Theirs, Green, 13, true));
         leftLane = new(this, true);
@@ -253,7 +253,7 @@ internal sealed class MergeWindow : Window
         acceptLeft.IsEnabled = skipLeft.IsEnabled = active is { Pending: true, OpenLeft: true };
         acceptRight.IsEnabled = skipRight.IsEnabled = active is { Pending: true, OpenRight: true };
         int n = parts.Count(p => p.Pending);
-        count.Text = $"{index + 1} / {parts.Length}     " + (n == 0 ? Tr("merge.allResolved") : T($"剩余 {n} 块", $"{n} unresolved"));
+        count.Text = $"{index + 1} / {parts.Length}     " + (n == 0 ? Tr("merge.allResolved") : Tr("merge.unresolved", n));
     }
     void Move(int delta)
     {
@@ -324,7 +324,7 @@ internal sealed class MergeWindow : Window
             this.window = window;
             this.left = left;
             ClipToBounds = true;
-            Tip(this, T("箭头接受此块，× 忽略此侧", "Arrow accepts the change, × ignores this side"));
+            Tip(this, Tr("merge.arrowAcceptsTheChangeIgnores"));
             PointerPressed += (_, e) =>
             {
                 if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
@@ -393,7 +393,7 @@ internal sealed class MergeWindow : Window
         if (side == null && parts.Any(p => p.Pending) && !await Forms.Confirm(this, Tr("merge.unresolved.title"),
             Tr("merge.unresolved.message", parts.Count(p => p.Pending)), Tr("merge.apply"))) return;
         if (side != null && !await Forms.Confirm(this, Tr(side == ConflictSide.Ours ? "conflicts.acceptOurs" : "conflicts.acceptTheirs"),
-            T("将使用所选一侧的完整文件。", "Use the selected version for the entire file."))) return;
+            Tr("merge.useTheSelectedVersionFor"))) return;
         confirmed = true;
         Close(new Resolution(side, side == null ? result.Text : null));
     }

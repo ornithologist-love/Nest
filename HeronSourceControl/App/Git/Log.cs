@@ -6,7 +6,7 @@ internal sealed partial class WorkspaceView
 {
     sealed record Revision(Root Root, LogCommit Entry);
     sealed record LogRef(Root? Owner, string? Name, string Label);
-    readonly TextBox query = Input(T("文本或哈希", "Text or hash"));
+    readonly TextBox query = Input(Tr("log.textOrHash"));
     readonly Border details = new(), logBranches = new();
     readonly TextBlock logEmpty = Label("", Dim);
     ListBox logList = null!;
@@ -20,7 +20,7 @@ internal sealed partial class WorkspaceView
     LogOrder order = LogOrder.Topological;
     bool detailsVisible = true, treeDetails = true, regex, matchCase;
     readonly SemaphoreSlim logGate = new(1, 1);
-    string LogTitle => T("提交历史", "History");
+    string LogTitle => Tr("log.history");
     readonly Border logContent = new(), historyBody = new();
 
     void BuildLog()
@@ -45,27 +45,27 @@ internal sealed partial class WorkspaceView
         };
         MenuFor(query, () =>
         [
-            Toggle(T("正则表达式", "Regular expression"), regex, value => { regex = value; ReloadLog(); }),
-            Toggle(T("区分大小写", "Match case"), matchCase, value => { matchCase = value; ReloadLog(); }),
+            Toggle(Tr("log.regularExpression"), regex, value => { regex = value; ReloadLog(); }),
+            Toggle(Tr("log.matchCase"), matchCase, value => { matchCase = value; ReloadLog(); }),
         ]);
         var split = Divider(true, 2);
         var more = Flat("···", () => { });
         more.Click += (_, _) => Popup(more,
         [
-            Toggle(T("显示详情", "Show details"), detailsVisible, ShowDetails),
-            Toggle(T("按日期排序", "Order by date"), order == LogOrder.Date, value =>
+            Toggle(Tr("log.showDetails"), detailsVisible, ShowDetails),
+            Toggle(Tr("log.orderByDate"), order == LogOrder.Date, value =>
             {
                 order = value ? LogOrder.Date : LogOrder.Topological;
                 ReloadLog();
             }),
-            Toggle(T("在底部显示日志", "Dock log at bottom"), logBelow, SetLogLocation),
-            Toggle(T("正则表达式", "Regular expression"), regex, v => { regex = v; ReloadLog(); }),
-            Toggle(T("区分大小写", "Match case"), matchCase, v => { matchCase = v; ReloadLog(); }),
-            Item(T("跳转到提交", "Go to commit"), JumpDialog),
-            Item(T("刷新", "Refresh"), () => Refresh()),
+            Toggle(Tr("log.dockLogAtBottom"), logBelow, SetLogLocation),
+            Toggle(Tr("log.regularExpression"), regex, v => { regex = v; ReloadLog(); }),
+            Toggle(Tr("log.matchCase"), matchCase, v => { matchCase = v; ReloadLog(); }),
+            Item(Tr("log.goToCommit"), JumpDialog),
+            Item(Tr("git.action.refresh"), () => Refresh()),
         ]);
         var toolbar = LogToolbar(more);
-        loadMore = Flat(T("加载更多", "Load more"), async () => { limit += 250; await LoadLog(); });
+        loadMore = Flat(Tr("log.loadMore"), async () => { limit += 250; await LoadLog(); });
         loadMore.HorizontalAlignment = H.Center;
         loadMore.IsVisible = false;
         logEmpty.HorizontalAlignment = H.Center;
@@ -144,7 +144,7 @@ internal sealed partial class WorkspaceView
             else if (pattern != null) entries = entries.Where(x => pattern.IsMatch(x.Entry.Subject)).ToArray();
             else if (matchCase && text != null) entries = entries.Where(x => x.Entry.Subject.Contains(text)).ToArray();
             logList.ItemsSource = entries;
-            logEmpty.Text = entries.Length == 0 ? T("没有匹配的提交", "No matching commits") : "";
+            logEmpty.Text = entries.Length == 0 ? Tr("log.noMatchingCommits") : "";
             loadMore.IsVisible = page.HasMore;
             logList.SelectedItem = entries.FirstOrDefault(x => x.Root == previous?.Root && x.Entry.Hash == previous.Entry.Hash)
                 ?? entries.FirstOrDefault(x => x.Root.State.Branch.Oid == x.Entry.Hash) ?? entries.FirstOrDefault();
@@ -177,7 +177,7 @@ internal sealed partial class WorkspaceView
         logList.ItemsSource = null;
         details.Child = null;
         authors.Clear();
-        logEmpty.Text = T("正在读取提交…", "Loading commits…");
+        logEmpty.Text = Tr("log.loadingCommits");
         ResetFilters();
         logRef = new(Target, "HEAD", "HEAD");
         updateFilters();
@@ -201,7 +201,7 @@ internal sealed partial class WorkspaceView
     Task JumpDialog()
     {
         ShowLog();
-        var hash = Input(T("输入提交哈希", "Commit hash"));
+        var hash = Input(Tr("log.commitHash"));
         var root = Target;
         async Task Jump()
         {
@@ -215,7 +215,7 @@ internal sealed partial class WorkspaceView
             e.Handled = true;
             await Guard(Jump, host);
         };
-        var content = Columns("*,Auto", hash, Btn(T("跳转", "Go"), Jump, true));
+        var content = Columns("*,Auto", hash, Btn(Tr("log.go"), Jump, true));
         host.ShowDropdown(query, content, hash, 332);
         return Task.CompletedTask;
     }
@@ -246,7 +246,7 @@ internal sealed partial class WorkspaceView
         var d = await Task.Run(() => repo.CommitDetails(row.Entry.Hash));
         if (id != detailsVersion || disposed) return;
         var branchList = Wrap("", Jade);
-        var copy = CopyButton(T("复制完整提交哈希", "Copy full commit hash"), () => Task.FromResult(d.Hash));
+        var copy = CopyButton(Tr("log.copyFullCommitHash"), () => Task.FromResult(d.Hash));
         copy.VerticalAlignment = V.Top;
         var authorInfo = Wrap(Tr("log.details.author", ShortId(d.Hash), d.AuthorName, d.AuthorEmail, LogDates.Detailed(d.AuthorTime)), Dim);
         authorInfo.Margin = new(2, 4, 0, 0);
@@ -259,25 +259,25 @@ internal sealed partial class WorkspaceView
             info.Children.Add(Wrap(Tr("log.details.committer", d.CommitterName, LogDates.Detailed(d.CommitterTime)), Dim));
         info.Children.Add(branchList);
         MenuFor(copy, () => [
-            Item(T("复制提交哈希", "Copy commit hash"), () => CopyText(this, d.Hash)),
-            Item(T("复制提交消息", "Copy commit message"), () => CopyText(this, d.Message.TrimEnd('\r', '\n'))),
-            Item(T("复制哈希和提交消息", "Copy hash and message"), () => CopyText(this, CommitText(d.Hash, d.Message)))
+            Item(Tr("log.copyCommitHash"), () => CopyText(this, d.Hash)),
+            Item(Tr("log.copyCommitMessage"), () => CopyText(this, d.Message.TrimEnd('\r', '\n'))),
+            Item(Tr("log.copyHashAndMessage"), () => CopyText(this, CommitText(d.Hash, d.Message)))
         ]);
         var links = Line(4);
         foreach (var hash in d.Parents) links.Children.Add(Flat("↰ " + ShortId(hash), () => JumpTo(row.Root, hash)));
         if (links.Children.Count > 0) info.Children.Add(links);
         var files = ChangeList(row.Root, d.Files,
             file => CommitDiff(row.Root, d.Hash, d.Parents.FirstOrDefault(), file), treeDetails);
-        var tools = Bar(Columns("*,Auto", Label(T($"{d.Files.Length} 个文件", $"{d.Files.Length} files"), Ink, 12, true),
-            Line(1, Tool(IconId.Folder, T("切换目录树", "Toggle folders"), async () => { treeDetails = !treeDetails; await LoadDetails(); }),
-                Tool(IconId.Diff, T("查看补丁", "Show patch"), () => ShowCommitPatch(row)),
+        var tools = Bar(Columns("*,Auto", Label(Tr("commit.group.files", d.Files.Length), Ink, 12, true),
+            Line(1, Tool(IconId.Folder, Tr("log.toggleFolders"), async () => { treeDetails = !treeDetails; await LoadDetails(); }),
+                Tool(IconId.Diff, Tr("log.showPatch"), () => ShowCommitPatch(row)),
                 Tool(IconId.Sparkles, Tr("log.menu.aiReview"), () => Review(row.Root, new ReviewScope.Commits([d.Hash]))))));
         details.Child = GitHistoryLayout.Details(tools, files, Divider(false, 2), Scroll(Pad(info, 12, 10)));
         var branches = await Task.Run(() => repo.BranchesContaining(d.Hash));
         if (id != detailsVersion || disposed) return;
         branchList.Text = branches.Length == 0 ? Tr("log.details.noBranches") : string.Join(", ", branches.Take(6));
         if (branches.Length > 6)
-            info.Children.Add(Flat(T($"显示全部 {branches.Length} 个分支", $"Show all {branches.Length} branches"),
+            info.Children.Add(Flat(Tr("log.showAllBranches", branches.Length),
                 () => Forms.Alert(host, Tr("git.action.branches"), string.Join("\n", branches))));
     }
     async Task ShowCommitPatch(Revision row)
@@ -316,7 +316,7 @@ internal sealed partial class WorkspaceView
             Item(Tr("commit.action.showDiff"), () => open(file)),
             Item(Tr("commit.action.jumpToSource"), () => OpenFile(root, file.Path), File.Exists(root.Resolve(file.Path))),
             Item(Tr("git.action.showHistory"), () => FileHistory(root, file.Path)),
-            Item(T("复制路径", "Copy path"), () => CopyText(this, file.Path)),
+            Item(Tr("commit.copyPath"), () => CopyText(this, file.Path)),
         ] : []);
         return list;
     }
@@ -333,9 +333,9 @@ internal sealed partial class WorkspaceView
         var hashes = logList.Items.OfType<Revision>().Where(x => x.Root == r && selected.Contains(x.Entry.Hash))
             .Select(x => x.Entry.Hash).ToArray();
         var oldestFirst = hashes.Reverse().ToArray();
-        yield return Item(T("复制提交哈希", "Copy commit hash"), () => CopyText(this, string.Join("\n", hashes)));
+        yield return Item(Tr("log.copyCommitHash"), () => CopyText(this, string.Join("\n", hashes)));
         if (single)
-            yield return Item(T("复制哈希和提交消息", "Copy hash and message"), async () =>
+            yield return Item(Tr("log.copyHashAndMessage"), async () =>
             {
                 var details = await Task.Run(() => r.Repo.CommitDetails(c.Hash));
                 await CopyText(this, CommitText(details.Hash, details.Message));

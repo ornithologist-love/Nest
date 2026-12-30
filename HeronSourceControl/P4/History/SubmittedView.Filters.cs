@@ -45,8 +45,8 @@ public sealed partial class SubmittedView
         AllFolders.IsEnabled = workspace != null && !P4ChangelistSource.LocalPaths.Equals(Path.TrimEndingDirectorySeparator(workspace.Root), directory);
         ScopeLabel.IsVisible = returnTo == null;
         ReturnResults.IsVisible = returnTo != null;
-        RangeText.Text = range?.Label ?? "日期 / CL 范围…";
-        ToolTip.SetTip(RangeButton, range?.Label ?? "按提交日期或 CL 编号筛选");
+        RangeText.Text = range?.Label ?? Tr("history.dateOrClRange");
+        ToolTip.SetTip(RangeButton, range?.Label ?? Tr("history.rangeTooltip"));
     }
 
     void OnShowWholeChange(object? sender, RoutedEventArgs e)
@@ -67,7 +67,7 @@ public sealed partial class SubmittedView
     void OnReturn(object? sender, RoutedEventArgs e)
     {
         if (returnTo is not { } saved || workspace == null) return;
-        _ = RunAsync("正在返回查询结果…", async (ws, token) =>
+        _ = RunAsync(Tr("history.returningResults"), async (ws, token) =>
         {
             direct = false;
             returnTo = null;
@@ -93,21 +93,21 @@ public sealed partial class SubmittedView
                 await LoadChangeAsync(ws, row.Change, token, saved.Files);
             token.ThrowIfCancellationRequested();
             if (canFocus()) FocusList(saved.FocusFiles);
-            Result.Text = $"已返回上次查询的 {items.Count} 条提交 · 按 F5 刷新";
+            Result.Text = Tr("history.returnedResults", items.Count);
         });
     }
 
     async void OnRange(object? sender, RoutedEventArgs e)
     {
         if (workspace is not { } ws || TopLevel.GetTopLevel(this) is not Window owner) return;
-        var kind = new ComboBox { Name = "RangeKind", ItemsSource = new[] { "提交日期", "CL 编号" },
-            SelectedIndex = range is { ByDate: false } ? 1 : 0, MinWidth = 112 };
+        var kind = new ComboBox { Name = "RangeKind", ItemsSource = new[] { Tr("history.submitDate"), Tr("history.clNumber") },
+            SelectedIndex = range is { ByDate: false } ? 1 : 0, MinWidth = 128 };
         var first = new TextBox { Name = "RangeFrom", Text = range?.First, MinWidth = 145 };
         var last = new TextBox { Name = "RangeThrough", Text = range?.Last, MinWidth = 145 };
-        var controls = Line(kind, first, new TextBlock { Text = "至", VerticalAlignment = VerticalAlignment.Center }, last);
+        var controls = Line(kind, first, new TextBlock { Text = Tr("history.to"), VerticalAlignment = VerticalAlignment.Center }, last);
         var hint = Note("");
         var presets = Line();
-        foreach (var (title, start, end) in new[] { ("今天", 0, 0), ("昨天", -1, -1), ("近 7 天", -6, 0), ("近 30 天", -29, 0) })
+        foreach (var (title, start, end) in new[] { (Tr("history.today"), 0, 0), (Tr("history.yesterday"), -1, -1), (Tr("history.last7Days"), -6, 0), (Tr("history.last30Days"), -29, 0) })
         {
             var button = Button(title);
             button.Click += (_, _) =>
@@ -119,16 +119,16 @@ public sealed partial class SubmittedView
             presets.Children.Add(button);
         }
 
-        var cancel = Button("取消");
-        var clear = Button("不限范围");
-        var apply = Button("按范围查找", true);
+        var cancel = Button(Tr("common.cancel"));
+        var clear = Button(Tr("history.noRange"));
+        var apply = Button(Tr("history.searchRange"), true);
         var actions = Line(cancel, clear, apply);
         actions.HorizontalAlignment = HorizontalAlignment.Right;
         var stack = new StackPanel { Spacing = 12, Margin = new Thickness(18), Children = { controls, presets, hint } };
         var panel = new Grid { RowDefinitions = new("*,Auto"), Children = { stack, actions } };
         actions.Margin = new Thickness(18, 4, 18, 16);
         Grid.SetRow(actions, 1);
-        var dialog = Dialog("筛选已提交记录", panel, 560, 256);
+        var dialog = Dialog(Tr("history.filterSubmitted"), panel, 560, 256);
         dialog.MinHeight = 256;
         dialog.MinWidth = 536;
 
@@ -140,9 +140,9 @@ public sealed partial class SubmittedView
             var b = string.IsNullOrWhiteSpace(last.Text) ? a : last.Text.Trim();
             candidate = null;
             presets.IsVisible = date;
-            first.PlaceholderText = date ? "yyyy-MM-dd" : "起始 CL";
-            last.PlaceholderText = "留空只查一项";
-            hint.Text = date ? "按服务器日期查询，含首尾两天。快捷日期按本机日历填写。" : "包含起止编号。只填起始编号可查该单在当前目录的记录。";
+            first.PlaceholderText = date ? "yyyy-MM-dd" : Tr("history.startCl");
+            last.PlaceholderText = Tr("history.emptyForOne");
+            hint.Text = date ? Tr("history.dateHint") : Tr("history.clRangeHint");
             try
             {
                 if (a.Length == 0) return;
@@ -150,13 +150,13 @@ public sealed partial class SubmittedView
                 {
                     if (!DateOnly.TryParseExact(a, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lo) ||
                         !DateOnly.TryParseExact(b, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var hi))
-                        throw new ArgumentException("请使用 yyyy-MM-dd 格式填写日期。");
+                        throw new ArgumentException(Tr("history.dateFormat"));
                     candidate = new(lo, hi);
                 }
                 else
                 {
                     if (!P4Submission.TryNumber(a, out var lo) || !P4Submission.TryNumber(b, out var hi))
-                        throw new ArgumentException("请输入正整数 CL 编号。");
+                        throw new ArgumentException(Tr("history.positiveCl"));
                     candidate = new(lo, hi);
                 }
             }

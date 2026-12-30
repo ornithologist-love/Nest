@@ -17,17 +17,17 @@ internal static class DecodedVideoFrame
         IntPtr attributes = default, reader = default, format = default;
         try
         {
-            MediaFoundation.Check(MediaFoundation.MFCreateAttributes(out attributes, 1), "Create video decoder attributes");
+            MediaFoundation.Check(MediaFoundation.MFCreateAttributes(out attributes, 1), Tr("media.previewAttrs"));
             MediaFoundation.SetUInt32(attributes, VideoProcessing, 1);
-            MediaFoundation.Check(MediaFoundation.MFCreateSourceReaderFromURL(path, attributes, out reader), "Open MP4 video");
+            MediaFoundation.Check(MediaFoundation.MFCreateSourceReaderFromURL(path, attributes, out reader), Tr("media.previewOpen"));
             var select = MediaFoundation.Method<MediaFoundation.SetStreamSelectionMethod>(reader, 4);
-            MediaFoundation.Check(select(reader, 0xfffffffe, 0), "Disable extra MP4 streams");
-            MediaFoundation.Check(select(reader, VideoStream, 1), "Select MP4 video stream");
-            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out format), "Create decoded frame format");
+            MediaFoundation.Check(select(reader, 0xfffffffe, 0), Tr("media.previewDisable"));
+            MediaFoundation.Check(select(reader, VideoStream, 1), Tr("media.previewSelect"));
+            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out format), Tr("media.previewFormat"));
             MediaFoundation.SetGuid(format, MediaFoundation.MajorType, MediaFoundation.Video);
             MediaFoundation.SetGuid(format, MediaFoundation.Subtype, MediaFoundation.Rgb32);
             MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.SetReaderMediaTypeMethod>(reader, 7)
-                (reader, VideoStream, IntPtr.Zero, format), "Decode RGB32 video");
+                (reader, VideoStream, IntPtr.Zero, format), Tr("media.previewRgb"));
             return reader;
         }
         catch
@@ -44,10 +44,10 @@ internal static class DecodedVideoFrame
 
     internal static unsafe Bitmap LoadFirst(string path)
     {
-        MediaFoundation.Check(MediaFoundation.CoInitializeEx(IntPtr.Zero, 0), "Initialize preview decoder COM");
+        MediaFoundation.Check(MediaFoundation.CoInitializeEx(IntPtr.Zero, 0), Tr("media.previewCom"));
         try
         {
-            MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0), "Start preview decoder");
+            MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0), Tr("media.previewStart"));
             IntPtr reader = default, sample = default, type = default, buffer = default;
             try
             {
@@ -55,16 +55,16 @@ internal static class DecodedVideoFrame
                 var read = MediaFoundation.Method<MediaFoundation.ReadSampleMethod>(reader, 9);
                 do
                 {
-                    MediaFoundation.Check(read(reader, VideoStream, 0, out _, out var flags, out _, out sample), "Read first MP4 frame");
-                    Require((flags & 3) == 0, "The MP4 ended without a decodable first frame.");
+                    MediaFoundation.Check(read(reader, VideoStream, 0, out _, out var flags, out _, out sample), Tr("media.previewRead"));
+                    Require((flags & 3) == 0, Tr("errors.previewNoFrame"));
                 } while (sample == IntPtr.Zero);
 
                 MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.GetReaderMediaTypeMethod>(reader, 6)
-                    (reader, VideoStream, out type), "Read preview frame format");
+                    (reader, VideoStream, out type), Tr("media.previewReadFormat"));
                 var (width, height) = GetFrameSize(type);
                 var aperture = GetDisplayAperture(type, width, height);
                 MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.GetPointerMethod>(sample, 41)
-                    (sample, out buffer), "Read preview frame buffer");
+                    (sample, out buffer), Tr("media.previewReadBuffer"));
                 var pixels = new byte[checked(width * height * 4)];
                 CopyDecodedRgb32(buffer, type, width, height, pixels);
                 int rowBytes = aperture.Width * 4;
@@ -96,7 +96,7 @@ internal static class DecodedVideoFrame
     {
         var key = MediaFoundation.FrameSize;
         MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.GetUInt64Method>(type, 8)
-            (type, in key, out var size), "Read decoded frame dimensions");
+            (type, in key, out var size), Tr("media.previewSize"));
         return (checked((int)(size >> 32)), checked((int)(size & uint.MaxValue)));
     }
 
@@ -116,17 +116,17 @@ internal static class DecodedVideoFrame
                 var hr = MediaFoundation.Method<GetBlobMethod>(type, 15)(type, in key, memory, 16, out var size);
                 if (hr < 0)
                     continue;
-                Require(size == 16, "The decoder returned an invalid display aperture.");
+                Require(size == 16, Tr("errors.previewAperture"));
                 var xFraction = unchecked((ushort)Marshal.ReadInt16(memory, 0));
                 var yFraction = unchecked((ushort)Marshal.ReadInt16(memory, 4));
                 var x = Marshal.ReadInt16(memory, 2);
                 var y = Marshal.ReadInt16(memory, 6);
                 var width = Marshal.ReadInt32(memory, 8);
                 var height = Marshal.ReadInt32(memory, 12);
-                Require(xFraction == 0 && yFraction == 0, "The decoder returned a noninteger display aperture.");
+                Require(xFraction == 0 && yFraction == 0, Tr("errors.previewApertureInt"));
                 Require(x >= 0 && y >= 0 && width > 0 && height > 0 &&
                     (long)x + width <= storageWidth && (long)y + height <= storageHeight,
-                    "The decoded display aperture lies outside the frame storage.");
+                    Tr("errors.previewApertureBounds"));
                 return new PixelRect(x, y, width, height);
             }
             return new PixelRect(0, 0, storageWidth, storageHeight);
@@ -153,27 +153,27 @@ internal static class DecodedVideoFrame
                 // Lock2D returns the top row and its signed pitch. This preserves
                 // the decoder's declared orientation, including bottom-up DIBs.
                 MediaFoundation.Check(MediaFoundation.Method<Lock2DMethod>(buffer2D, 3)
-                    (buffer2D, out scanline, out pitch), "Lock decoded 2D frame");
+                    (buffer2D, out scanline, out pitch), Tr("media.previewLock2d"));
                 locked = true;
             }
             else
             {
-                MediaFoundation.Check(queryResult == unchecked((int)0x80004002) ? 0 : queryResult, "Query decoded 2D buffer");
+                MediaFoundation.Check(queryResult == unchecked((int)0x80004002) ? 0 : queryResult, Tr("media.previewQuery2d"));
                 var strideKey = MediaFoundation.DefaultStride;
                 var strideResult = MediaFoundation.Method<GetUInt32Method>(mediaType, 7)(mediaType, in strideKey, out var stride);
                 if (strideResult >= 0)
                     pitch = unchecked((int)stride);
                 else
-                    MediaFoundation.Check(MFGetStrideForBitmapInfoHeader(22, (uint)width, out pitch), "Calculate decoded RGB32 stride");
+                    MediaFoundation.Check(MFGetStrideForBitmapInfoHeader(22, (uint)width, out pitch), Tr("media.previewStride"));
                 MediaFoundation.Check(MediaFoundation.Method<MediaFoundation.LockBufferMethod>(buffer, 3)
-                    (buffer, out scanline, out var maxLength, out var currentLength), "Lock decoded frame");
+                    (buffer, out scanline, out var maxLength, out var currentLength), Tr("media.previewLock"));
                 locked = true;
                 var required = checked((long)Math.Abs(pitch) * (height - 1) + rowBytes);
-                Require(required <= currentLength && required <= maxLength, "The decoded frame buffer is smaller than its declared dimensions.");
+                Require(required <= currentLength && required <= maxLength, Tr("errors.previewBufferSmall"));
                 if (pitch < 0)
                     scanline = IntPtr.Add(scanline, checked(-pitch * (height - 1)));
             }
-            Require(Math.Abs((long)pitch) >= rowBytes, "The decoded frame stride is narrower than a row of pixels.");
+            Require(Math.Abs((long)pitch) >= rowBytes, Tr("errors.previewStride"));
             for (var row = 0; row < height; row++)
                 Marshal.Copy(IntPtr.Add(scanline, checked(row * pitch)), pixels, row * rowBytes, rowBytes);
         }

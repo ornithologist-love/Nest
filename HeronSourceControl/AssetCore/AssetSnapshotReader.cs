@@ -69,7 +69,7 @@ public static class AssetSnapshotReader
             var ids = candidates.ToDictionary(item => item.Key, item => duplicates.Contains(item.Value)
                 ? $"{item.Value} [export {item.Key}]" : item.Value);
             var issues = new List<string>();
-            if (duplicates.Count > 0) issues.Add("存在重复对象路径，重复对象使用 Export 索引区分。");
+            if (duplicates.Count > 0) issues.Add(AssetText.Tr("assetcore.duplicatePaths", "存在重复对象路径，重复对象使用 Export 索引区分。"));
             var objects = new List<SnapshotObject>();
             var actors = new List<SnapshotActorContext>();
             foreach (var entry in exports)
@@ -117,11 +117,11 @@ public static class AssetSnapshotReader
                     SnapshotExportReader.HasReadableProperties(entry.Export), fields.Values.ToArray()) { Blueprint = node });
             }
             if (graphNodes.Count > 0) AddBlueprintLinks(objects, token);
-            if (objects.Count == 0) issues.Add("包中没有导出对象。");
+            if (objects.Count == 0) issues.Add(AssetText.Tr("assetcore.noExports", "包中没有导出对象。"));
             objects.Add(new("package", null, "包信息", "Package", true, ReadPackageFields(asset, packagePath, token)));
             var registryFields = ReadRegistryFields(registryRecords, token);
             if (registryFields.Length > 0)
-                objects.Add(new("package:registry", "package", "Asset Registry 标签", "AssetRegistry", true, registryFields));
+                objects.Add(new("package:registry", "package", AssetText.Tr("assetcore.registryTags", "Asset Registry 标签"), "AssetRegistry", true, registryFields));
             var imports = ReadPackageImports(asset, token);
             if (imports.Length > 0)
                 objects.Add(new("package:references", "package", "包级引用", "Package", true, imports));
@@ -276,7 +276,7 @@ public static class AssetSnapshotReader
         {
             var targets = pin.Links.Select(link =>
                 (link.ObjectId, Pin: pins.GetValueOrDefault((link.ObjectId, link.PinId)))).ToArray();
-            var labels = targets.Select(t => $"{nodes.GetValueOrDefault(t.ObjectId)?.Name ?? "?"} · {t.Pin?.Label ?? "未解析"}");
+            var labels = targets.Select(t => $"{nodes.GetValueOrDefault(t.ObjectId)?.Name ?? "?"} · {t.Pin?.Label ?? AssetText.Tr("assetcore.unresolved", "未解析")}");
             var keys = targets.Select(t => $"{t.ObjectId}\0{t.Pin?.Key}").Order(StringComparer.Ordinal);
             var kind = targets.Any(t => t.Pin == null) ? SnapshotValueKind.Unavailable : SnapshotValueKind.Text;
             return new(pin.Key + ".Links", string.Join("\n", labels.Order(StringComparer.Ordinal)), kind)
@@ -413,9 +413,9 @@ public static class AssetSnapshotReader
             ? ActorTransformReader.Read(metadata) : null;
         if (transform == null)
         {
-            Put(fields, new("World.Translation (cm)", "未解出", SnapshotValueKind.Unavailable));
-            Put(fields, new("World.Rotation (X, Y, Z, W)", "未解出", SnapshotValueKind.Unavailable));
-            Put(fields, new("World.Scale", "未解出", SnapshotValueKind.Unavailable));
+            Put(fields, new("World.Translation (cm)", AssetText.Tr("assetcore.undecoded", "未解出"), SnapshotValueKind.Unavailable));
+            Put(fields, new("World.Rotation (X, Y, Z, W)", AssetText.Tr("assetcore.undecoded", "未解出"), SnapshotValueKind.Unavailable));
+            Put(fields, new("World.Scale", AssetText.Tr("assetcore.undecoded", "未解出"), SnapshotValueKind.Unavailable));
             return;
         }
         var (translation, rotation, scale) = transform;
@@ -552,12 +552,12 @@ public static class AssetSnapshotReader
 
     private static SnapshotField Numeric(string key, SnapshotValueKind kind, params double[] values) => values.All(double.IsFinite)
         ? new(key, "(" + string.Join(", ", values.Select(value => value.ToString("G", CultureInfo.InvariantCulture))) + ")", kind, values)
-        : new(key, "非有限数值", SnapshotValueKind.Unavailable);
+        : new(key, AssetText.Tr("assetcore.nonFinite", "非有限数值"), SnapshotValueKind.Unavailable);
 
     private static void Put(SortedDictionary<string, SnapshotField> fields, SnapshotField field)
     {
         if (!fields.TryAdd(field.Key, field))
-            fields[field.Key] = new(field.Key, "重复属性路径", SnapshotValueKind.Unavailable);
+            fields[field.Key] = new(field.Key, AssetText.Tr("assetcore.duplicatePropertyPath", "重复属性路径"), SnapshotValueKind.Unavailable);
     }
 
     private sealed record ExportEntry(int Index, int Outer, string Name, string Path, string ClassPath,

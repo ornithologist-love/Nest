@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:HeronUAssetDiff"
              x:Class="HeronUAssetDiff.LocalFilesView"
@@ -25,87 +25,87 @@
     <Grid ColumnDefinitions="Auto,Auto,*,Auto,1.1*,Auto,Auto" ColumnSpacing="5" x:Name="Navigation">
       <StackPanel Orientation="Horizontal" Spacing="3">
         <Button x:Name="BackButton" Classes="contentButton buttonQuiet buttonSmall" Content="←"
-                ToolTip.Tip="后退 (Alt+←)" AutomationProperties.Name="后退" Click="OnTravel" />
+                ToolTip.Tip="{i:Localized files.nav.backTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized files.nav.back, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnTravel" />
         <Button x:Name="ForwardButton" Classes="contentButton buttonQuiet buttonSmall" Content="→"
-                ToolTip.Tip="前进 (Alt+→)" AutomationProperties.Name="前进" Click="OnTravel" />
-        <Button x:Name="BookmarkButton" Classes="contentButton buttonQuiet buttonSmall" Content="书签"
-                ToolTip.Tip="当前工作区的文件和目录书签 (Ctrl+B)" Click="OnBookmarks" />
-        <Button x:Name="RootButton" Classes="contentButton buttonQuiet buttonSmall" Content="根目录" Click="OnRoot" />
+                ToolTip.Tip="{i:Localized files.nav.forwardTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized files.nav.forward, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnTravel" />
+        <Button x:Name="BookmarkButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized files.bookmark.menu, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.bookmark.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnBookmarks" />
+        <Button x:Name="RootButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized files.nav.root, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnRoot" />
       </StackPanel>
-      <Button x:Name="UpButton" Grid.Column="1" Classes="contentButton buttonQuiet buttonSmall" Content="上一级"
-              ToolTip.Tip="上一级目录 (Alt+↑)" Click="OnUp" />
+      <Button x:Name="UpButton" Grid.Column="1" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized files.nav.up, Catalog={x:Static l10n:P4L10n.Catalog}}"
+              ToolTip.Tip="{i:Localized files.nav.upTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnUp" />
       <TextBox x:Name="Location" Grid.Column="2" KeyDown="OnLocationKey"
-               AutomationProperties.Name="工作区路径" ToolTip.Tip="粘贴本地路径或 //Depot/文件#版本号，按 Enter 定位 (Ctrl+L)" />
-      <ComboBox x:Name="Filter" Grid.Column="3" MinWidth="112" SelectedIndex="0" AutomationProperties.Name="文件状态筛选">
-        <ComboBoxItem Content="全部状态"/>
-        <ComboBoxItem Content="待拉新"/>
-        <ComboBoxItem Content="我已签出"/>
-        <ComboBoxItem Content="他人签出"/>
-        <ComboBoxItem Content="仅在本地"/>
-        <ComboBoxItem Content="未签出修改"/>
-        <ComboBoxItem Content="待解决"/>
+               AutomationProperties.Name="{i:Localized files.nav.pathName, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized files.nav.pathTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <ComboBox x:Name="Filter" Grid.Column="3" MinWidth="176" SelectedIndex="0" AutomationProperties.Name="{i:Localized files.filter.name, Catalog={x:Static l10n:P4L10n.Catalog}}">
+        <ComboBoxItem Content="{i:Localized files.filter.all, Catalog={x:Static l10n:P4L10n.Catalog}}"/>
+        <ComboBoxItem Content="{i:Localized files.filter.behind, Catalog={x:Static l10n:P4L10n.Catalog}}"/>
+        <ComboBoxItem Content="{i:Localized files.filter.mine, Catalog={x:Static l10n:P4L10n.Catalog}}"/>
+        <ComboBoxItem Content="{i:Localized files.filter.others, Catalog={x:Static l10n:P4L10n.Catalog}}"/>
+        <ComboBoxItem Content="{i:Localized files.filter.localOnly, Catalog={x:Static l10n:P4L10n.Catalog}}"/>
+        <ComboBoxItem Content="{i:Localized files.filter.unopened, Catalog={x:Static l10n:P4L10n.Catalog}}"/>
+        <ComboBoxItem Content="{i:Localized files.unresolved, Catalog={x:Static l10n:P4L10n.Catalog}}"/>
       </ComboBox>
-      <TextBox x:Name="Search" Grid.Column="4" PlaceholderText="搜索此目录及子目录的本地文件，回车查找"
-               KeyDown="OnSearchKey" AutomationProperties.Name="搜索本地文件" />
+      <TextBox x:Name="Search" Grid.Column="4" PlaceholderText="{i:Localized files.search.placeholder, Catalog={x:Static l10n:P4L10n.Catalog}}"
+               KeyDown="OnSearchKey" AutomationProperties.Name="{i:Localized files.search.name, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       <Button x:Name="SearchButton" Grid.Column="5" Classes="contentButton buttonSecondary buttonSmall"
-              Content="搜索" Click="OnSearch" />
+              Content="{i:Localized files.search, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSearch" />
       <Button x:Name="ViewButton" Grid.Column="6" Classes="contentButton buttonSecondary buttonSmall"
-              Content="缩略图" Click="OnToggleThumbnails" ToolTip.Tip="切换列表或大缩略图" />
+              Content="{i:Localized files.view.thumbnails, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnToggleThumbnails" ToolTip.Tip="{i:Localized files.view.toggleTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
     </Grid>
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
       <WrapPanel x:Name="Commands" ItemSpacing="5" LineSpacing="4" VerticalAlignment="Center">
-        <Button x:Name="SyncButton" Classes="contentButton buttonPrimary buttonSmall" Content="拉新…"
-                ToolTip.Tip="预览并获取最新版本 (Ctrl+Shift+G)" Click="OnSync" />
-        <Button x:Name="CheckoutButton" Classes="contentButton buttonSecondary buttonSmall" Content="签出"
-                ToolTip.Tip="签出到右侧选定的 CL (Ctrl+E)" Click="OnCheckout" />
-        <Button x:Name="OccupancyButton" Classes="contentButton buttonQuiet buttonSmall" Content="签出人 / 锁"
-                Click="OnOccupancy" ToolTip.Tip="查看当前签出人、工作区、待提交单和锁" IsVisible="False" />
-        <Button x:Name="AddButton" Classes="contentButton buttonSecondary buttonSmall" Content="添加"
-                ToolTip.Tip="把新文件加入选定的待提交列表" Click="OnAdd" />
-        <Button x:Name="ReconcileButton" Classes="contentButton buttonQuiet buttonSmall" Content="离线改动…"
-                ToolTip.Tip="扫描所选范围的新增、未签出修改、缺失和改名，勾选后加入待提交列表" Click="OnReconcile" />
-        <Button x:Name="RepairButton" Classes="contentButton buttonQuiet buttonSmall" Content="补回缺失…"
-                ToolTip.Tip="找回磁盘上丢失的已同步文件，保留本地新增和修改" Click="OnRepair" />
-        <Button x:Name="RevertButton" Classes="contentButton buttonQuiet buttonSmall" Content="还原…"
-                ToolTip.Tip="还原所选已打开文件 (Ctrl+R)" Click="OnRevert" />
-        <Button x:Name="HistoryButton" Classes="contentButton buttonQuiet buttonSmall" Content="历史 / 取旧版"
-                ToolTip.Tip="查看谁改了什么，可选择一个版本拉到本地 (Ctrl+T)" Click="OnHistory" />
-        <Button x:Name="CompareButton" Classes="contentButton buttonQuiet buttonSmall" Content="对比"
-                ToolTip.Tip="本地文件与已同步版本对比 (Ctrl+D)" Click="OnCompare" />
-        <Button x:Name="ResolveButton" Classes="contentButton buttonPrimary buttonSmall" Content="解决冲突…"
-                ToolTip.Tip="自动合并无冲突的更改，或选择保留哪一份" Click="OnResolve" />
+        <Button x:Name="SyncButton" Classes="contentButton buttonPrimary buttonSmall" Content="{i:Localized common.syncEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.sync.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSync" />
+        <Button x:Name="CheckoutButton" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized files.checkout, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.checkout.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCheckout" />
+        <Button x:Name="OccupancyButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized files.occupancy, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                Click="OnOccupancy" ToolTip.Tip="{i:Localized files.occupancy.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" />
+        <Button x:Name="AddButton" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized files.add, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.add.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnAdd" />
+        <Button x:Name="ReconcileButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized files.reconcile.button, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.reconcile.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnReconcile" />
+        <Button x:Name="RepairButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized files.repair.button, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.repair.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnRepair" />
+        <Button x:Name="RevertButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.revertEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.revert.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnRevert" />
+        <Button x:Name="HistoryButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized files.history.button, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.history.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnHistory" />
+        <Button x:Name="CompareButton" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.compare, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.compare.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCompare" />
+        <Button x:Name="ResolveButton" Classes="contentButton buttonPrimary buttonSmall" Content="{i:Localized common.resolveEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.resolve.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnResolve" />
       </WrapPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-        <TextBlock Text="签出到" Classes="textMeta" VerticalAlignment="Center" />
-        <ComboBox x:Name="Target" MinWidth="112" MaxWidth="196" AutomationProperties.Name="签出或添加到 CL">
+        <TextBlock Text="{i:Localized files.checkoutTo, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="textMeta" VerticalAlignment="Center" />
+        <ComboBox x:Name="Target" MinWidth="140" MaxWidth="240" AutomationProperties.Name="{i:Localized files.target.name, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="local:LocalChangeChoice">
               <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" MaxWidth="260" ToolTip.Tip="{Binding Label}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <Button x:Name="SubmitButton" Classes="contentButton buttonSecondary buttonSmall" Content="打开提交页…"
-                ToolTip.Tip="核对勾选范围，再打开项目提交页 (Ctrl+S)" Click="OnSubmit" />
+        <Button x:Name="SubmitButton" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized common.openSubmit, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized files.submit.tip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSubmit" />
       </StackPanel>
     </Grid>
     <Grid Grid.Row="2" Grid.RowSpan="2" RowDefinitions="Auto,*">
     <Border x:Name="FileHeader" Padding="10,6,10,6" Background="{DynamicResource BgSurfaceSubtleBrush}"
             BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1">
-      <Grid ColumnDefinitions="*,130,104,0.55*,94" ColumnSpacing="8">
-        <TextBlock Classes="textMeta" Text="文件" />
-        <TextBlock Classes="textMeta" Grid.Column="1" Text="状态" />
-        <TextBlock Classes="textMeta" Grid.Column="2" Text="本地 / 最新" />
-        <TextBlock Classes="textMeta" Grid.Column="3" Text="签出人 / 锁" />
-        <TextBlock Classes="textMeta" Grid.Column="4" Text="待提交 CL" />
+      <Grid ColumnDefinitions="*,188,112,0.55*,100" ColumnSpacing="8">
+        <TextBlock Classes="textMeta" Text="{i:Localized files.column.file, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <TextBlock Classes="textMeta" Grid.Column="1" Text="{i:Localized files.column.status, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <TextBlock Classes="textMeta" Grid.Column="2" Text="{i:Localized files.column.versions, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <TextBlock Classes="textMeta" Grid.Column="3" Text="{i:Localized files.occupancy, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+        <TextBlock Classes="textMeta" Grid.Column="4" Text="{i:Localized files.column.pending, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </Grid>
     </Border>
     <ListBox Grid.Row="1" x:Name="Files" Classes="files" Background="Transparent" BorderThickness="0"
              SelectionMode="Multiple" AutoScrollToSelectedItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-             DoubleTapped="OnDoubleTapped" AutomationProperties.Name="工作区文件">
+             DoubleTapped="OnDoubleTapped" AutomationProperties.Name="{i:Localized files.list.name, Catalog={x:Static l10n:P4L10n.Catalog}}">
       <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="local:LocalFileRow">
-          <Grid ColumnDefinitions="*,130,104,0.55*,94" ColumnSpacing="8" VerticalAlignment="Center"
+          <Grid ColumnDefinitions="*,188,112,0.55*,100" ColumnSpacing="8" VerticalAlignment="Center"
                 ToolTip.Placement="Top" ToolTip.VerticalOffset="-4" ToolTip.Tip="{Binding Description}" Background="Transparent">
             <Grid ColumnDefinitions="18,*" ColumnSpacing="6">
               <Image Source="{Binding Icon}" Width="16" Height="16" />
@@ -123,15 +123,15 @@
       </ListBox.ItemTemplate>
     </ListBox>
     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" x:Name="GridHeader" IsVisible="False">
-      <TextBlock Classes="textMeta" Text="仅预览本地图片。多选后按 Ctrl+S 核对提交范围。" VerticalAlignment="Center"
+      <TextBlock Classes="textMeta" Text="{i:Localized files.thumbs.hint, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center"
                  TextTrimming="CharacterEllipsis" />
-      <Button x:Name="PreviousPage" Grid.Column="1" Content="上一页" Classes="contentButton buttonQuiet buttonSmall" Click="OnPage" />
+      <Button x:Name="PreviousPage" Grid.Column="1" Content="{i:Localized files.page.prev, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall" Click="OnPage" />
       <TextBlock x:Name="PageNumber" Grid.Column="2" Classes="textMeta" VerticalAlignment="Center" />
-      <Button x:Name="NextPage" Grid.Column="3" Content="下一页" Classes="contentButton buttonQuiet buttonSmall" Click="OnPage" />
+      <Button x:Name="NextPage" Grid.Column="3" Content="{i:Localized files.page.next, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonQuiet buttonSmall" Click="OnPage" />
     </Grid>
     <ListBox x:Name="Tiles" Grid.Row="1" Classes="files" IsVisible="False" Background="Transparent" BorderThickness="0"
              SelectionMode="Multiple" AutoScrollToSelectedItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-             DoubleTapped="OnDoubleTapped" AutomationProperties.Name="文件缩略图">
+             DoubleTapped="OnDoubleTapped" AutomationProperties.Name="{i:Localized files.thumbs.name, Catalog={x:Static l10n:P4L10n.Catalog}}">
       <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="local:LocalFileRow">
@@ -148,15 +148,15 @@
       </ListBox.ItemTemplate>
     </ListBox>
     <TextBlock x:Name="Empty" Grid.Row="1" Classes="textSecondary" HorizontalAlignment="Center"
-               VerticalAlignment="Center" IsHitTestVisible="False" Text="此目录为空" />
+               VerticalAlignment="Center" IsHitTestVisible="False" Text="{i:Localized files.empty.folder, Catalog={x:Static l10n:P4L10n.Catalog}}" />
     </Grid>
     <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" MinHeight="26">
       <TextBlock x:Name="Message" Classes="textMeta" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                 ToolTip.Tip="{Binding #Message.Text}" AutomationProperties.Name="文件操作结果" />
+                 ToolTip.Tip="{Binding #Message.Text}" AutomationProperties.Name="{i:Localized files.result.name, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       <ProgressBar x:Name="Progress" Grid.Column="1" IsVisible="False" IsIndeterminate="True"
                    VerticalAlignment="Center" Width="100" Height="3" />
       <Button x:Name="Cancel" Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" IsVisible="False"
-              Content="取消" Click="OnCancel" />
+              Content="{i:Localized common.cancel, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCancel" />
       <TextBlock x:Name="Count" Grid.Column="3" Classes="textMeta" VerticalAlignment="Center" />
     </Grid>
   </Grid>

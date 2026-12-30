@@ -8,10 +8,10 @@ internal static class FileTabs
     {
         var scroller = Scroll(tabs, true);
         scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
-        var menu = Tool(IconId.ChevronDown, T("所有标签页", "All tabs"), () => { });
+        var menu = Tool(IconId.ChevronDown, Tr("tabs.allTabs"), () => { });
         menu.Click += (_, _) =>
         {
-            var picker = new ChoicePanel(host, T("搜索已打开的文件", "Search open files"));
+            var picker = new ChoicePanel(host, Tr("tabs.searchOpenFiles"));
             picker.Changed = term => picker.Show(choices().Where(item =>
                 item.Text.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                 item.Detail.Contains(term, StringComparison.OrdinalIgnoreCase)));
@@ -31,7 +31,7 @@ internal static class FileTabs
         return panel;
     }
 
-    public static Control Header(MainWindow host, Button title, string tooltip, Func<Task> close,
+    public static Control Header(Window host, Button title, string tooltip, Func<Task> close,
         Func<Task> closeOthers, Func<string> path, Func<Control[]>? extra = null)
     {
         title.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
@@ -43,8 +43,8 @@ internal static class FileTabs
         MenuFor(title, () =>
         [
             Item(Tr("menu.file.closeTab"), close),
-            Item(T("关闭其他标签", "Close other tabs"), closeOthers),
-            Item(T("复制路径", "Copy path"), () => CopyText(host, path())),
+            Item(Tr("tabs.closeOtherTabs"), closeOthers),
+            Item(Tr("commit.copyPath"), () => CopyText(host, path())),
             .. extra?.Invoke() ?? []
         ]);
         return Line(0, Tip(title, tooltip), Tool(IconId.Close, Tr("menu.file.closeTab") + "   Ctrl+W", close, 12));

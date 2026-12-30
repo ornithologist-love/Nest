@@ -275,7 +275,7 @@ public sealed class P4CLITransport : IP4Transport
         {
             var action = record.TryGetValue($"action{index}", out var value) ? value : "";
             if (!int.TryParse(record.TryGetValue($"rev{index}", out var revisionText) ? revisionText : "", out var revision))
-                return P4Query<P4DescribeSummary>.Fail(P4FailureKind.Unknown, $"无法读取 {depotFile} 在提交中的 revision");
+                return P4Query<P4DescribeSummary>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.describe.missingRevision", "无法读取 {0} 在提交中的 revision", depotFile));
             files.Add(new(depotFile, revision, action));
         }
         return P4Query<P4DescribeSummary>.Ok(new(change, files));
@@ -286,7 +286,7 @@ public sealed class P4CLITransport : IP4Transport
     public async Task<P4Outcome> Sync(P4SyncRequest request, CancellationToken token)
     {
         if (request.RequireExistingFiles)
-            return P4Outcome.Fail(P4FailureKind.Unknown, "精确文件清单需要 P4.NET 批量传输。");
+            return P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.sync.exactNeedsNet", "精确文件清单需要 P4.NET 批量传输。"));
         var arguments = new List<string> { "sync" };
         if (request.Mode == P4SyncMode.Safe) arguments.Add("-s");
         else if (request.Mode == P4SyncMode.Force) arguments.Add("-f");

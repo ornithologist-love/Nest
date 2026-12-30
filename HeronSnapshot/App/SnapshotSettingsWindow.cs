@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Heron.ClientControls.Localization;
 
 namespace Snap;
 
@@ -12,17 +13,18 @@ internal sealed class SnapshotSettingsWindow : Window
     private readonly StackPanel body = new() { Margin = new Thickness(24), Spacing = 12 };
     private readonly StackPanel bindings = new() { Spacing = 12 };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly CheckBox capture = new() { Content = "启用截图" };
-    private readonly CheckBox recording = new() { Content = "启用录屏" };
-    private readonly CheckBox startup = new() { Content = "登录 Windows 后启动托盘，不打开窗口" };
+    private readonly CheckBox capture = new() { Content = Tr("settings.enableCapture") };
+    private readonly CheckBox recording = new() { Content = Tr("settings.enableRecording") };
+    private readonly CheckBox startup = new() { Content = Tr("settings.startup") };
+    private readonly ComboBox language = new() { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left };
     private CaptureSettings settings = CaptureFeatures.Current;
     private bool changing;
 
     internal SnapshotSettingsWindow()
     {
-        Title = "HeronSnapshot 设置";
+        Title = Tr("settings.title");
         Width = 560;
-        Height = 680;
+        Height = 720;
         MinWidth = 420;
         MinHeight = 400;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -37,16 +39,30 @@ internal sealed class SnapshotSettingsWindow : Window
         body.Children.Add(header);
         body.Children.Add(new TextBlock
         {
-            Text = $"版本 {typeof(SnapshotSettingsWindow).Assembly.GetName().Version!.ToString(3)} · 平时只驻留托盘；没有窗口或录屏时，会退出工作进程以释放内存。",
+            Text = Tr("settings.versionHint", typeof(SnapshotSettingsWindow).Assembly.GetName().Version!.ToString(3)),
             TextWrapping = TextWrapping.Wrap
         });
         body.Children.Add(capture);
         body.Children.Add(recording);
         body.Children.Add(startup);
-        body.Children.Add(new TextBlock { Text = "全局快捷键", FontSize = 18, FontWeight = FontWeight.SemiBold });
-        body.Children.Add(new TextBlock { Text = "每个动作可添加多个组合键。功能关闭时，对应动作不会注册。", TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new TextBlock { Text = Tr("settings.language"), FontWeight = FontWeight.SemiBold });
+        language.Items.Add(Tr("settings.language.system"));
+        language.Items.Add("简体中文");
+        language.Items.Add("English");
+        language.SelectedIndex = LanguageIndex(settings.Language);
+        language.SelectionChanged += async (_, _) =>
+        {
+            if (changing || language.SelectedIndex < 0) return;
+            var next = LanguageValue(language.SelectedIndex);
+            if (L10n.NormalizeSetting(settings.Language) == next) return;
+            await SaveAsync(settings with { Language = next });
+            if (!status.IsVisible) ShowStatus(Tr("settings.language.restart"));
+        };
+        body.Children.Add(language);
+        body.Children.Add(new TextBlock { Text = Tr("settings.hotkeys"), FontSize = 18, FontWeight = FontWeight.SemiBold });
+        body.Children.Add(new TextBlock { Text = Tr("settings.hotkeys.hint"), TextWrapping = TextWrapping.Wrap });
         body.Children.Add(status);
-        var reset = new Button { Content = "恢复默认快捷键", HorizontalAlignment = HorizontalAlignment.Left };
+        var reset = new Button { Content = Tr("settings.hotkeys.reset"), HorizontalAlignment = HorizontalAlignment.Left };
         reset.Click += async (_, _) => await SaveAsync(settings with { Hotkeys = SnapshotHotkeys.DefaultConfiguration() });
         body.Children.Add(reset);
         body.Children.Add(bindings);
@@ -57,16 +73,30 @@ internal sealed class SnapshotSettingsWindow : Window
         capture.Click += async (_, _) => await SaveAsync(settings with { Screenshots = capture.IsChecked == true });
         recording.Click += async (_, _) => await SaveAsync(settings with { Recording = recording.IsChecked == true });
         try { startup.IsChecked = SnapshotStartup.IsRegistered(); }
-        catch (Exception error) { ShowStatus("无法读取开机启动状态：" + error.Message); }
+        catch (Exception error) { ShowStatus(Tr("settings.startup.readFailed", error.Message)); }
         startup.Click += (_, _) =>
         {
             var enabled = startup.IsChecked == true;
             try { SnapshotStartup.Set(enabled); ShowStatus(null); }
-            catch (Exception error) { startup.IsChecked = !enabled; ShowStatus("设置开机启动失败：" + error.Message); }
+            catch (Exception error) { startup.IsChecked = !enabled; ShowStatus(Tr("settings.startup.writeFailed", error.Message)); }
         };
         RefreshBindings();
         Opened += async (_, _) => await UpdateTrayAsync();
     }
+
+    private static int LanguageIndex(string? setting) => L10n.NormalizeSetting(setting) switch
+    {
+        TextCatalog.ChineseSimplified => 1,
+        TextCatalog.English => 2,
+        _ => 0
+    };
+
+    private static string LanguageValue(int index) => index switch
+    {
+        1 => TextCatalog.ChineseSimplified,
+        2 => TextCatalog.English,
+        _ => TextCatalog.SystemLanguage
+    };
 
     private void RefreshBindings()
     {
@@ -82,7 +112,7 @@ internal sealed class SnapshotSettingsWindow : Window
             foreach (var gesture in configured[id])
             {
                 var remove = new Button { Content = gesture + "  ×", Margin = new Thickness(0, 0, 6, 6) };
-                Avalonia.Automation.AutomationProperties.SetName(remove, "移除 " + gesture);
+                Avalonia.Automation.AutomationProperties.SetName(remove, Tr("settings.hotkeys.remove", gesture));
                 remove.Click += async (_, _) =>
                 {
                     var updated = SnapshotHotkeys.ResolveConfiguration(settings.Hotkeys);
@@ -91,7 +121,7 @@ internal sealed class SnapshotSettingsWindow : Window
                 };
                 keys.Children.Add(remove);
             }
-            var add = new Button { Content = "添加快捷键…", Margin = new Thickness(0, 0, 6, 6) };
+            var add = new Button { Content = Tr("settings.hotkeys.add"), Margin = new Thickness(0, 0, 6, 6) };
             add.Click += async (_, _) => await AddHotkeyAsync(action);
             keys.Children.Add(add);
             row.Children.Add(keys);
@@ -113,7 +143,7 @@ internal sealed class SnapshotSettingsWindow : Window
             var dialog = new SnapshotHotkeyDialog(action, hotkey =>
             {
                 var canonical = SnapshotHotkeys.Format(hotkey);
-                if (updated[id].Contains(canonical)) return "该动作已使用此快捷键。";
+                if (updated[id].Contains(canonical)) return Tr("settings.hotkeys.duplicate");
                 updated[id].Add(canonical);
                 var valid = SnapshotHotkeys.TryValidate(updated, out var conflict);
                 updated[id].Remove(canonical);
@@ -127,7 +157,7 @@ internal sealed class SnapshotSettingsWindow : Window
             }
             ShowStatus(null);
         }
-        catch (Exception error) { ShowStatus("无法添加快捷键：" + error.Message); }
+        catch (Exception error) { ShowStatus(Tr("settings.hotkeys.addFailed", error.Message)); }
         finally
         {
             await RestoreHotkeysAsync();
@@ -148,7 +178,8 @@ internal sealed class SnapshotSettingsWindow : Window
         {
             capture.IsChecked = settings.Screenshots;
             recording.IsChecked = settings.Recording;
-            ShowStatus("无法保存设置：" + error.Message);
+            language.SelectedIndex = LanguageIndex(settings.Language);
+            ShowStatus(Tr("settings.saveFailed", error.Message));
         }
         finally { SetChanging(false); }
     }
@@ -163,13 +194,13 @@ internal sealed class SnapshotSettingsWindow : Window
     private async Task UpdateTrayAsync()
     {
         try { ShowStatus(await CaptureTray.SendSettingsCommandAsync("reload-settings")); }
-        catch (Exception error) { ShowStatus("无法将设置应用到托盘：" + error.Message); }
+        catch (Exception error) { ShowStatus(Tr("settings.trayApplyFailed", error.Message)); }
     }
 
     private async Task RestoreHotkeysAsync()
     {
         try { if (await CaptureTray.SendSettingsCommandAsync("resume-hotkeys") is { } error) ShowStatus(error); }
-        catch (Exception error) { ShowStatus("无法恢复托盘快捷键：" + error.Message); }
+        catch (Exception error) { ShowStatus(Tr("settings.trayResumeFailed", error.Message)); }
     }
 
     private void SetChanging(bool value)

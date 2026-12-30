@@ -1,0 +1,15 @@
+{
+  "edit.delete": { "zh-Hans": "删除", "en": "Delete" },
+  "edit.cut": { "zh-Hans": "剪切", "en": "Cut" },
+  "edit.copy": { "zh-Hans": "复制", "en": "Copy" },
+  "edit.paste": { "zh-Hans": "粘贴", "en": "Paste" },
+  "edit.duplicate": { "zh-Hans": "创建副本", "en": "Duplicate" },
+  "edit.pasteFailed": { "zh-Hans": "粘贴失败，{0}", "en": "Paste failed. {0}" },
+  "edit.edit": { "zh-Hans": "编辑", "en": "Edit" },
+  "edit.undo": { "zh-Hans": "撤销", "en": "Undo" },
+  "edit.undoTip": { "zh-Hans": "撤销 · Ctrl+Z", "en": "Undo · Ctrl+Z" },
+  "edit.redo": { "zh-Hans": "重做", "en": "Redo" },
+  "edit.redoTip": { "zh-Hans": "重做 · Ctrl+Y", "en": "Redo · Ctrl+Y" },
+  "edit.selectAll": { "zh-Hans": "全选", "en": "Select all" },
+  "edit.copyMarkdown": { "zh-Hans": "复制为 Markdown", "en": "Copy as Markdown" }
+}

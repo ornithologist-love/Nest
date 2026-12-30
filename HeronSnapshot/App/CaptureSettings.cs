@@ -11,6 +11,7 @@ internal sealed record CaptureSettings
     public bool Screenshots { get; init; } = true;
     public bool Recording { get; init; } = true;
     public Dictionary<string, List<string>>? Hotkeys { get; init; }
+    public string? Language { get; init; }
 }
 
 internal static class CaptureSettingsStore

@@ -60,8 +60,8 @@ internal sealed record UnifiedValue(ComparisonValue Value, UnifiedValueRole Role
     public bool IsAfter => Role == UnifiedValueRole.After;
     public string? Caption => Role switch
     {
-        UnifiedValueRole.Before => "旧版",
-        UnifiedValueRole.After => "新版",
+        UnifiedValueRole.Before => Tr("diff.oldRevision"),
+        UnifiedValueRole.After => Tr("diff.newRevision"),
         _ => null,
     };
 }
@@ -135,7 +135,7 @@ internal static class DiffPresentation
         var result = new Dictionary<string, NavigationNode>(Identity);
         var special = new List<NavigationNode>();
         if (diagnostic && issues.Count > 0)
-            AddSpecial(ReadIssues, "解析信息", NavigationKind.ReadIssues, issues.Count);
+            AddSpecial(ReadIssues, Tr("diff.readIssues"), NavigationKind.ReadIssues, issues.Count);
         if (diff == null) return (special, result);
 
         var scope = diagnostic ? DiffImportance.Diagnostic : DiffImportance.Business;
@@ -148,7 +148,7 @@ internal static class DiffPresentation
             if (item.Importance != scope && fields.Length == 0) continue;
             var objectMatch = Matches(query, ObjectLabel(item), item.Name, item.ClassPath, item.Id);
             var visible = fields.Where(field => (!onlyChanges || field.Kind != ComparisonKind.Unchanged || field.OpaqueChanged)
-                && (objectMatch || Matches(query, field.Key, field.Group, field.Left, field.Right,
+                && (objectMatch || Matches(query, field.Key, field.Group, GroupLabel(field.Group), field.Left, field.Right,
                     field.DisplayLeft, field.DisplayRight))).ToArray();
             var changedPresence = item.Importance == scope && item.Kind is ComparisonKind.Added or ComparisonKind.Removed;
             if (visible.Length == 0 && (!objectMatch || (onlyChanges && !changedPresence))) continue;
@@ -173,13 +173,13 @@ internal static class DiffPresentation
         var matchingRefs = References(diff, onlyChanges, query);
         var refChanges = matchingRefs.Count(change => Changed(change.Kind));
         if ((!onlyChanges || refChanges > 0) && (query.Length == 0 || matchingRefs.Length > 0))
-            AddSpecial(AssetSnapshotComparer.ExternalReferencesViewId, diagnostic ? "资产引用与风险" : "外部资产引用总览",
+            AddSpecial(AssetSnapshotComparer.ExternalReferencesViewId, diagnostic ? Tr("diff.referencesAndRisk") : Tr("diff.externalReferencesOverview"),
                 NavigationKind.References, refChanges);
         if (leftAttachments != null && rightAttachments != null && (leftAttachments.Count > 0 || rightAttachments.Count > 0))
         {
             var attachmentView = BuildAttachmentView(leftAttachments, rightAttachments, diff.Attachments.Changes, onlyChanges, query);
             if ((!onlyChanges || attachmentView.ChangedKeys.Count > 0) && (query.Length == 0 || attachmentView.Roots.Count > 0))
-                AddSpecial(Attachments, "挂接层级", NavigationKind.Attachments, attachmentView.ChangedKeys.Count)
+                AddSpecial(Attachments, Tr("diff.attachments"), NavigationKind.Attachments, attachmentView.ChangedKeys.Count)
                     .AttachmentView = attachmentView;
         }
 
@@ -238,7 +238,7 @@ internal static class DiffPresentation
             {
                 Parent = parent,
                 TypeName = bucket.Key,
-                CustomLabel = $"{bucket.Key}s（{members.Count}张，{changes}处变更）",
+                CustomLabel = Tr("diff.groupBucket", bucket.Key, members.Count, changes),
             };
             foreach (var member in members)
             {
@@ -255,12 +255,12 @@ internal static class DiffPresentation
         var ownChanges = parent.Fields.Count(Changed);
         if (groups.Count > 0 && ownChanges > 0)
         {
-            own = new NavigationNode($"{parent.Id}\u001fown", "基础属性", NavigationKind.Object, parent.Source, parent.Diagnostic)
+            own = new NavigationNode($"{parent.Id}\u001fown", Tr("diff.baseProperties"), NavigationKind.Object, parent.Source, parent.Diagnostic)
             {
                 Parent = parent,
                 Fields = parent.Fields,
                 ChangeCount = ownChanges,
-                CustomLabel = $"基础属性  ·  {ownChanges}",
+                CustomLabel = Tr("diff.basePropertiesCount", ownChanges),
             };
             index[own.Id] = own;
             parent.OwnFieldsDelegated = true;
@@ -355,7 +355,7 @@ internal static class DiffPresentation
             {
                 rows.Add(row with
                 {
-                    Note = count == 1 ? null : $"{count} 个对象 · 各对象取值不同",
+                    Note = count == 1 ? null : Tr("diff.objectsDiffer", count),
                     Weight = bucket.Weight,
                 });
                 continue;
@@ -367,10 +367,10 @@ internal static class DiffPresentation
             rows.Add(row with
             {
                 Key = foldId,
-                Label = $"[{count}张 {group.TypeName ?? "对象"}] 共同变更: {label}",
+                Label = Tr("diff.sharedChange", count, group.TypeName ?? Tr("diff.object"), label),
                 Group = foldId,
                 Expanded = expanded,
-                Note = $"{count} 个对象改动一致",
+                Note = Tr("diff.objectsSameChange", count),
                 Weight = bucket.Weight,
             });
             if (!expanded) continue;
@@ -417,8 +417,39 @@ internal static class DiffPresentation
     private static string ObjectLabel(ObjectComparison item)
     {
         var label = item.Fields.FirstOrDefault(field => field.Key == "Actor.Label");
-        return label?.Right ?? label?.Left ?? item.Name;
+        return label?.Right ?? label?.Left ?? DisplayObjectName(item.Name);
     }
+
+    internal static string? GroupLabel(string? group) => group switch
+    {
+        null => null,
+        "属性" => Tr("diff.group.properties"),
+        "外部资产引用" => Tr("diff.group.externalReferences"),
+        "组件挂接" => Tr("diff.group.attachments"),
+        "对象标识" => Tr("diff.group.objectIdentity"),
+        "解析覆盖" => Tr("diff.group.parseCoverage"),
+        "包级引用" => Tr("diff.group.packageReferences"),
+        "包信息" => Tr("diff.group.packageInfo"),
+        "Export 元数据" => Tr("diff.group.exportMetadata"),
+        "蓝图布局" => Tr("diff.group.blueprintLayout"),
+        "组件挂接（序列化）" => Tr("diff.group.serializedAttachments"),
+        "蓝图连线" => Tr("diff.group.blueprintLinks"),
+        "蓝图引脚" => Tr("diff.group.blueprintPins"),
+        "世界 Transform" => Tr("diff.group.worldTransform"),
+        "相对 Transform" => Tr("diff.group.relativeTransform"),
+        "对象信息" => Tr("diff.group.objectInfo"),
+        "网格几何" => Tr("diff.group.meshGeometry"),
+        "材质槽" => Tr("diff.group.materialSlots"),
+        "碰撞" => Tr("diff.group.collision"),
+        "流送" => Tr("diff.group.streaming"),
+        "对象关系" => Tr("diff.group.objectRelations"),
+        _ => group,
+    };
+
+    internal static string DisplayObjectName(string name) => GroupLabel(name) ?? name;
+
+    private static bool IsMissingParentName(string? name) =>
+        name is null or "—" || string.Equals(name, Tr("assetcore.unserialized"), StringComparison.Ordinal);
 
     public static AssetReferenceChange[] References(AssetDiffResult? diff, bool onlyChanges, string query) =>
         (diff?.ExternalReferences ?? []).Where(change => (!onlyChanges || Changed(change.Kind)) &&
@@ -445,7 +476,7 @@ internal static class DiffPresentation
             entry.Row.Label, entry.Row.Note, entry.Row.Path, entry.Row.Left.Label, entry.Row.Right.Label,
             entry.Row.Left.Display, entry.Row.Right.Display))
             .Select(entry => entry.Row).ToArray();
-        return rows.Length == 0 ? null : new(Overview, "改动总览", NavigationKind.Overview)
+        return rows.Length == 0 ? null : new(Overview, Tr("diff.overview"), NavigationKind.Overview)
         {
             OverviewRows = rows,
             ChangeCount = rows.Length,
@@ -458,8 +489,8 @@ internal static class DiffPresentation
         return row with
         {
             Note = row.HasNote ? $"{item.Name} · {row.Note}" : item.Name,
-            Left = row.Left.IsGap ? row.Left with { Display = "未写入" } : row.Left,
-            Right = row.Right.IsGap ? row.Right with { Display = "未写入" } : row.Right,
+            Left = row.Left.IsGap ? row.Left with { Display = Tr("diff.notWritten") } : row.Left,
+            Right = row.Right.IsGap ? row.Right with { Display = Tr("diff.notWritten") } : row.Right,
         };
     }
 
@@ -477,7 +508,7 @@ internal static class DiffPresentation
         var rows = new List<ComparisonRow>();
         foreach (var group in OrderFields(selected.Fields).GroupBy(field => field.Group))
         {
-            var root = new Branch(group.Key ?? "属性", $"group:{group.Key}");
+            var root = new Branch(GroupLabel(group.Key) ?? Tr("diff.properties"), $"group:{group.Key}");
             foreach (var field in group)
             {
                 var branch = root;
@@ -546,30 +577,30 @@ internal static class DiffPresentation
 
     internal static string? MeshFieldLabel(string key) => key switch
     {
-        "Mesh.Geometry.Triangles" or "Mesh.Nanite.Triangles" => "三角形数",
-        "Mesh.Geometry.Vertices" or "Mesh.Nanite.Vertices" => "顶点数",
-        "Mesh.Geometry.UVChannels" => "UV 通道数",
-        "Mesh.Geometry.ApproxSize (cm)" => "尺寸 (cm)",
-        "Mesh.Geometry.HasHiResMesh" => "高精度网格",
-        "Mesh.LOD.Count" => "LOD 数量",
-        "Mesh.LOD.Group" => "LOD 组",
-        "Mesh.LOD.Min" => "最小 LOD",
-        "Mesh.LOD.Max" => "最大 LOD",
-        "Mesh.LOD.QualityLevelMin" => "质量级最小 LOD",
-        "Mesh.Nanite.Enabled" => "启用 Nanite",
-        "Mesh.Nanite.FallbackPercent" => "回退网格百分比",
-        "Mesh.Materials.SlotCount" => "材质槽数量",
-        "Mesh.Collision.Profile" => "碰撞配置",
-        "Mesh.Collision.Complexity" => "碰撞复杂度",
-        "Mesh.Collision.PrimitiveCount" => "碰撞体数量",
-        "Mesh.Collision.SectionCount" => "启用碰撞的区段数",
-        "Mesh.Streaming.NeverStream" => "禁用流送",
+        "Mesh.Geometry.Triangles" or "Mesh.Nanite.Triangles" => Tr("diff.triangles"),
+        "Mesh.Geometry.Vertices" or "Mesh.Nanite.Vertices" => Tr("diff.vertices"),
+        "Mesh.Geometry.UVChannels" => Tr("diff.uvChannels"),
+        "Mesh.Geometry.ApproxSize (cm)" => Tr("diff.sizeCm"),
+        "Mesh.Geometry.HasHiResMesh" => Tr("diff.hiResMesh"),
+        "Mesh.LOD.Count" => Tr("diff.lodCount"),
+        "Mesh.LOD.Group" => Tr("diff.lodGroup"),
+        "Mesh.LOD.Min" => Tr("diff.minLod"),
+        "Mesh.LOD.Max" => Tr("diff.maxLod"),
+        "Mesh.LOD.QualityLevelMin" => Tr("diff.qualityMinLod"),
+        "Mesh.Nanite.Enabled" => Tr("diff.naniteEnabled"),
+        "Mesh.Nanite.FallbackPercent" => Tr("diff.fallbackPercent"),
+        "Mesh.Materials.SlotCount" => Tr("diff.materialSlotCount"),
+        "Mesh.Collision.Profile" => Tr("diff.collisionProfile"),
+        "Mesh.Collision.Complexity" => Tr("diff.collisionComplexity"),
+        "Mesh.Collision.PrimitiveCount" => Tr("diff.collisionPrimitives"),
+        "Mesh.Collision.SectionCount" => Tr("diff.collisionSections"),
+        "Mesh.Streaming.NeverStream" => Tr("diff.neverStream"),
         _ => null,
     };
 
     private static ComparisonRow FieldRow(FieldComparison field, string label, int depth, string? branch, bool expanded)
     {
-        var note = field.OpaqueChanged ? "不透明数据变化" : field.Delta is { } delta ? $"Δ {delta}" : ChangeNote(field.Kind);
+        var note = field.OpaqueChanged ? Tr("diff.opaqueChanged") : field.Delta is { } delta ? $"Δ {delta}" : ChangeNote(field.Kind);
         var left = field.DisplayLeft ?? field.Left;
         var right = field.DisplayRight ?? field.Right;
         var (before, after) = HighlightedValues(left, right, Changed(field));
@@ -588,7 +619,7 @@ internal static class DiffPresentation
         var label = change.Left is { } old && change.Right is { } current && old.SourceLabel != current.SourceLabel
             ? $"{old.SourceLabel} → {current.SourceLabel}" : change.SourceLabel;
         var note = change.RiskLabel ?? (change.Kind == ComparisonKind.Modified && !Identity.Equals(left, right)
-            ? "替换" : ChangeNote(change.Kind));
+            ? Tr("diff.replace") : ChangeNote(change.Kind));
         var sources = new[] { SourcePath(change.Left), SourcePath(change.Right) }.OfType<string>().Distinct(Identity).ToArray();
         return new(change.Id, label, sources.Length == 0 ? label : string.Join("\n", sources), note,
             Side(left, left, before, false, ReferenceLabel(change.Left)),
@@ -736,21 +767,21 @@ internal static class DiffPresentation
         var folderChange = changes.FirstOrDefault(change => change.Kind == AttachmentChangeKind.FolderChanged);
         var rootChange = changes.FirstOrDefault(change => change.Kind == AttachmentChangeKind.RootChanged);
         var values = new List<string>();
-        if (renamed) values.Add($"名称 · {node.Name}");
+        if (renamed) values.Add(Tr("diff.nameValue", node.Name));
 
         var parentName = node.ParentName;
-        if (parentName is null or "—" or "未序列化") parentName = parent?.Name ?? parentName;
+        if (IsMissingParentName(parentName)) parentName = parent?.Name ?? parentName;
         if (ChangeValue(placementChange) is { } changedPlacement)
-            values.Add($"位置 · {changedPlacement}");
-        else if (parent?.Kind != AttachmentNodeKind.Folder && parentName is not (null or "—" or "未序列化"))
-            values.Add($"父级 · {parentName}");
+            values.Add(Tr("diff.locationValue", changedPlacement));
+        else if (parent?.Kind != AttachmentNodeKind.Folder && !IsMissingParentName(parentName))
+            values.Add(Tr("diff.parentValue", parentName));
 
         var folder = ChangeValue(folderChange) ?? (!sharedFolder && parent?.Kind == AttachmentNodeKind.Folder ? parent.ObjectPath : null);
-        if (folder != null) values.Add($"Outliner 文件夹 · {folder}");
+        if (folder != null) values.Add(Tr("diff.outlinerFolderValue", folder));
         var socket = ChangeValue(socketChange) ?? (node.Socket is { Length: > 0 } name ? $"@{name}" : null);
-        if (placementChange == null && socket != null) values.Add($"挂点 · {socket}");
-        if (ChangeValue(rootChange) is { } root) values.Add($"根组件 · {root}");
-        return values.Count == 0 ? (sharedFolder ? "文件夹内" : "顶层") : string.Join("\n", values);
+        if (placementChange == null && socket != null) values.Add(Tr("diff.socketValue", socket));
+        if (ChangeValue(rootChange) is { } root) values.Add(Tr("diff.rootComponentValue", root));
+        return values.Count == 0 ? (sharedFolder ? Tr("diff.inFolder") : Tr("diff.topLevel")) : string.Join("\n", values);
 
         string? ChangeValue(AttachmentChange? change) => right ? change?.Right : change?.Left;
     }
@@ -767,18 +798,18 @@ internal static class DiffPresentation
 
     private static string? AttachmentChangeLabel(AttachmentChangeKind kind, bool paired) => kind switch
     {
-        AttachmentChangeKind.Added when paired => "新增挂接",
-        AttachmentChangeKind.Removed when paired => "解除挂接",
-        AttachmentChangeKind.Reparented => "改挂",
-        AttachmentChangeKind.SocketChanged => "挂点变更",
-        AttachmentChangeKind.FolderChanged => "文件夹变更",
-        AttachmentChangeKind.RootChanged => "根组件变更",
+        AttachmentChangeKind.Added when paired => Tr("diff.attachmentAdded"),
+        AttachmentChangeKind.Removed when paired => Tr("diff.attachmentRemoved"),
+        AttachmentChangeKind.Reparented => Tr("diff.reparented"),
+        AttachmentChangeKind.SocketChanged => Tr("diff.socketChanged"),
+        AttachmentChangeKind.FolderChanged => Tr("diff.folderChanged"),
+        AttachmentChangeKind.RootChanged => Tr("diff.rootChanged"),
         _ => null,
     };
 
     private sealed record AttachmentPlacement(AttachmentTreeNode Node, string? ParentId);
 
-    public static ComparisonRow IssueRow(string issue, int index) => new($"issue:{index}", "解析信息", null, null,
+    public static ComparisonRow IssueRow(string issue, int index) => new($"issue:{index}", Tr("diff.readIssues"), null, null,
         Side(issue, issue, [], false), NotApplicable, ComparisonKind.Unavailable);
 
     private static (IReadOnlyList<InlinePart> Left, IReadOnlyList<InlinePart> Right) HighlightedValues(
@@ -788,18 +819,18 @@ internal static class DiffPresentation
         string? label = null, string? fingerprint = null, bool unavailable = false, bool? booleanValue = null)
     {
         if (display != null || original != null || fingerprint != null)
-            return new(display ?? original ?? "原始字节", original, label, fingerprint, parts, added, ComparisonSideState.Present)
+            return new(display ?? original ?? Tr("diff.rawBytes"), original, label, fingerprint, parts, added, ComparisonSideState.Present)
                 { BooleanValue = booleanValue };
 
         return unavailable
-            ? new("未覆盖", null, null, null, [], added, ComparisonSideState.Unavailable)
+            ? new(Tr("diff.unavailable"), null, null, null, [], added, ComparisonSideState.Unavailable)
             : new("—", null, null, null, [], added, ComparisonSideState.Gap);
     }
 
     private static string? ReferenceKindLabel(AssetReferenceKind? kind) => kind switch
     {
-        AssetReferenceKind.Hard => "[硬引用]",
-        AssetReferenceKind.Soft => "[软引用]",
+        AssetReferenceKind.Hard => Tr("diff.hardRefTag"),
+        AssetReferenceKind.Soft => Tr("diff.softRefTag"),
         _ => null,
     };
 
@@ -808,12 +839,12 @@ internal static class DiffPresentation
 
     internal static string KindLabel(ComparisonKind? kind) => kind switch
     {
-        ComparisonKind.Added => "新增",
-        ComparisonKind.Removed => "删除",
-        ComparisonKind.Modified => "修改",
-        ComparisonKind.Unavailable => "未覆盖",
-        ComparisonKind.Unchanged => "相同",
-        _ => "分组",
+        ComparisonKind.Added => Tr("diff.added"),
+        ComparisonKind.Removed => Tr("common.deleted"),
+        ComparisonKind.Modified => Tr("common.modified"),
+        ComparisonKind.Unavailable => Tr("diff.unavailable"),
+        ComparisonKind.Unchanged => Tr("diff.unchanged"),
+        _ => Tr("diff.group"),
     };
 
     private static readonly ComparisonValue NotApplicable = new("", null, null, null, [], false, ComparisonSideState.NotApplicable);

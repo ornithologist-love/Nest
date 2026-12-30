@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../Source/SkillsManager.Workbench/SkillStore.cs" Link="SkillStore.cs" />
     <Compile Include="../Source/SkillsManager.Workbench/TextDiff.cs" Link="TextDiff.cs" />
+    <EmbeddedResource Include="../Source/SkillsManager.Workbench/I18n/*.json" LogicalName="I18n.%(Filename).json" />
   </ItemGroup>
 </Project>

@@ -34,15 +34,15 @@ internal sealed partial class WorkspaceView
         return Rows("Auto,*", Bar(Columns("*,Auto", Label(Tr("toolwindow.project"), Ink, 13, true),
             Line(1, Tool(IconId.Refresh, Tr("git.action.refresh"), RefreshTree),
                 Tool(IconId.CollapseAll, Tr("tree.collapseAll"), view.CollapseAllAsync),
-                Tool(IconId.Close, T("隐藏", "Hide"), () => Left(null))))), view);
+                Tool(IconId.Close, Tr("ai.hide"), () => Left(null))))), view);
 
         string Relative(WorkspaceFileEntry entry) => entry.FullPath == target.Folder ? "" : Path.GetRelativePath(target.Folder, entry.FullPath).Replace('\\', '/');
         IEnumerable<Control> Menu(WorkspaceFileRow row) =>
         [
-            Item(T("打开", "Open"), () => view.ToggleAsync(row)),
+            Item(Tr("welcome.open"), () => view.ToggleAsync(row)),
             Item(Tr("git.action.showHistory"), () => FileHistory(target, Relative(row.Entry)), !row.Entry.IsDirectory),
-            Item(T("在文件夹中显示", "Reveal in folder"), () => MainWindow.Reveal(row.Entry.FullPath)),
-            Item(T("复制路径", "Copy path"), () => CopyText(this, row.Entry.FullPath)),
+            Item(Tr("commit.revealInFolder"), () => MainWindow.Reveal(row.Entry.FullPath)),
+            Item(Tr("commit.copyPath"), () => CopyText(this, row.Entry.FullPath)),
         ];
     }
 

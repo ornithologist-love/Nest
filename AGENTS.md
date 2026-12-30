@@ -16,6 +16,14 @@ Nest 维护可独立使用和交付的产品。先读[产品索引](README.md)�
 - `HeronSourceControl/AssetCore` 提供通用 Unreal 解析库。ProjectH 规则、流水线 CLI 与宿主分发适配归 Ksf。Perforce 传输、会话池和工作区查询归 `HeronSourceControl/P4/Core`。独立应用的 P4 业务和页面在 `P4/` 下按功能分组，直接引用 Core 项目。嵌入方只消费 `HeronSourceControl.Perforce` NuGet 包。禁止从应用向类库引入 UI、Git 运行时或产品规则。Heron 只提供通用进程、控件和插件机制。
 - 区分独立插件包与宿主受管应用。按插件 ID、实际项目和发布脚本追踪调用方，不能按相近名称合并产品。
 
+## 中英文界面
+
+- 通用机制使用 `Heron.ClientControls.Localization.TextCatalog`，接入示例见 Heron 仓 `Docs/client-controls.md#localization`。语言设置由独立产品保存，取值 `system`、`zh-Hans`、`en`。插件不修改宿主区域设置，禁止在框架中集中维护产品文案。
+- 新资源按产品、功能放入所属 UI 项目的 `I18n/*.json`，以 `HeronText` 声明，由 Heron `Source/ClientControls/Localization.targets` 编译成分语言的嵌入表。各文件使用唯一语义键和 `en`、`zh-Hans` 两列。两种语言的 .NET 占位符索引保持一致。只翻译显示文字，保留标识符、路径、协议、命令和用户输入。
+- HeronSourceControl App 使用 `I18n/Localizable.json` 和 `GitDeck.Common.L10n.Tr`，保留 `.win` 优先级，使用 .NET 占位符。AXAML 可引用 `L10n.Catalog` 的普通键。同一文案只维护一份。
+- HeronSourceControl 的 P4 与资产对比界面使用 `P4/I18n/*.json` 和 `HeronUAssetDiff.P4L10n`，语言由 App 传入。`AssetCore` 与 `P4/Core` 默认保持原有中文输出，只通过 `AssetText.Use`、`P4Text.Use` 接受界面提供的译文；`--report` 导出和作为标识使用的分组名不随语言变化。
+- 只有独立应用在启动时调用 `ControlText.Use` 切换 Heron 控件自带文案，进程内插件不调用。启动独立应用的插件读取该应用保存的语言设置。
+
 ## 构建与验证
 
 - HeronSnapshot 和 HeronSourceControl 的应用入口在各自的 `App/`，插件入口在 `Facade/Heron/`。在目标产品目录运行 `pwsh -File ./Build-Plugin.ps1 -HeronRoot <Heron 仓根>`。HeronSourceControl 的独立程序用 `Build-App.ps1`，Perforce 库用 `dotnet pack`。三个入口独立使用。其他产品按各自 README 构建。禁止写死本机路径。

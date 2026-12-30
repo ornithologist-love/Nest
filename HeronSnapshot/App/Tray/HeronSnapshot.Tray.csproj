@@ -32,6 +32,9 @@
     <Compile Include="../Interop/NativeMethods.cs" Link="Interop/NativeMethods.cs" />
     <Compile Include="../Interop/NativeTray.cs" Link="Interop/NativeTray.cs" />
     <Compile Include="../SnapshotPaths.cs" Link="SnapshotPaths.cs" />
+    <Compile Include="../L10n.cs" Link="L10n.cs" />
+    <Compile Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Localization/TextCatalog.cs" Link="TextCatalog.cs" />
+    <HeronText Include="../I18n/*.json" />
   </ItemGroup>
   <Target Name="ExcludeTrayDevelopmentFilesFromRelease" AfterTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release'">
     <ItemGroup>
@@ -39,4 +42,5 @@
     </ItemGroup>
   </Target>
   <Import Project="$(SnapshotDistributionTargets)" Condition="'$(SnapshotDistributionTargets)' != ''" />
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

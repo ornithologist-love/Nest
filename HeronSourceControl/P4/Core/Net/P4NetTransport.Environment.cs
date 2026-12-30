@@ -25,15 +25,15 @@ public sealed partial class P4NetTransport
     {
         foreach (var value in new[] { user, port, client })
             if (string.IsNullOrWhiteSpace(value) || value.IndexOfAny(['\r', '\n', '\0']) >= 0)
-                throw new ArgumentException("P4 用户、服务器或工作区无效。");
+                throw new ArgumentException(P4Text.Tr("transport.env.invalidIdentity", "P4 用户、服务器或工作区无效。"));
         if (!Path.IsPathFullyQualified(root) || !Directory.Exists(root))
-            throw new IOException("工作区根目录不存在，无法修正环境。");
+            throw new IOException(P4Text.Tr("transport.env.rootMissing", "工作区根目录不存在，无法修正环境。"));
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var targets = directories.Prepend(root).Where(Directory.Exists)
             .Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (targets.Any(path => !InsideRoot(path, root)))
-            throw new IOException("环境修正目录必须位于所选工作区内。");
+            throw new IOException(P4Text.Tr("transport.env.dirOutside", "环境修正目录必须位于所选工作区内。"));
 
         var verificationTargets = (setDefault ? targets.Append(Environment.CurrentDirectory) : targets)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -43,26 +43,26 @@ public sealed partial class P4NetTransport
             if (await current.EnvironmentMatches(verificationTargets, user, port, client, false, token).ConfigureAwait(false))
             {
                 RefreshEnvironmentSessions(root, false);
-                return $"P4 环境正常：{user}，{client}。";
+                return P4Text.Tr("transport.env.ok", "P4 环境正常：{0}，{1}。", user, client);
             }
         }
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("环境自动修正仅支持 Windows。");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(P4Text.Tr("transport.env.windowsOnly", "环境自动修正仅支持 Windows。"));
 
         var expected = new P4CallContext(client, root) { User = user, Port = port };
         using (var probe = new P4NetTransport())
         {
             var ticket = await probe.InspectTicket(expected, token).ConfigureAwait(false);
             if (!ticket.LoggedIn)
-                throw new InvalidOperationException($"无法验证 {user} 在 {port} 的已有登录，未修改环境。请在 P4V 中确认该账号的登录状态。{ticket.Detail}");
-            var facts = (await probe.GetServerFacts(expected, token).ConfigureAwait(false)).Require("验证 P4 身份");
+                throw new InvalidOperationException(P4Text.Tr("transport.env.ticketUnverified", "无法验证 {0} 在 {1} 的已有登录，未修改环境。请在 P4V 中确认该账号的登录状态。{2}", user, port, ticket.Detail));
+            var facts = (await probe.GetServerFacts(expected, token).ConfigureAwait(false)).Require(P4Text.Tr("transport.env.verifyIdentity", "验证 P4 身份"));
             if (!facts.UserName.Equals(user, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("P4 返回的用户与待验证的 P4 连接用户不一致，未修改环境。");
-            var spec = (await probe.ReadClientSpec(expected, client, token).ConfigureAwait(false)).Require("验证工作区根目录");
+                throw new InvalidOperationException(P4Text.Tr("transport.env.userMismatch", "P4 返回的用户与待验证的 P4 连接用户不一致，未修改环境。"));
+            var spec = (await probe.ReadClientSpec(expected, client, token).ConfigureAwait(false)).Require(P4Text.Tr("transport.env.verifyRoot", "验证工作区根目录"));
             var roots = spec.Fields.Where(pair => pair.Key == "Root" || pair.Key.StartsWith("AltRoots", StringComparison.Ordinal))
                 .Select(pair => pair.Value).Where(Path.IsPathFullyQualified);
             if (!roots.Any(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)).Equals(root, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("服务器上的工作区根目录与本地记录不一致，未修改环境。请刷新工作区列表。");
-            (await probe.Where(expected, [$"//{client}/..."], token).ConfigureAwait(false)).Require("验证所选工作区映射");
+                throw new InvalidOperationException(P4Text.Tr("transport.env.rootMismatch", "服务器上的工作区根目录与本地记录不一致，未修改环境。请刷新工作区列表。"));
+            (await probe.Where(expected, [$"//{client}/..."], token).ConfigureAwait(false)).Require(P4Text.Tr("transport.env.verifyMapping", "验证所选工作区映射"));
         }
 
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -76,20 +76,20 @@ public sealed partial class P4NetTransport
         {
             if (configName is "." or ".." || configName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
                 || Path.GetFileName(configName) != configName)
-                throw new IOException("P4CONFIG 不是普通文件名，无法安全自动修正；环境未修改。");
+                throw new IOException(P4Text.Tr("transport.env.badConfigName", "P4CONFIG 不是普通文件名，无法安全自动修正；环境未修改。"));
             files[Path.Combine(root, configName)] = null;
             foreach (var target in targets)
             for (var directory = new DirectoryInfo(target); directory != null && InsideRoot(directory.FullName, root); directory = directory.Parent)
             {
                 if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("工作区路径包含目录链接，环境未修改。");
+                    throw new IOException(P4Text.Tr("transport.env.dirLink", "工作区路径包含目录链接，环境未修改。"));
                 var path = Path.Combine(directory.FullName, configName);
                 if (File.Exists(path)) files[path] = null;
             }
             foreach (var path in files.Keys.ToArray())
             {
                 if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("P4 配置是文件链接，环境未修改。");
+                    throw new IOException(P4Text.Tr("transport.env.configLink", "P4 配置是文件链接，环境未修改。"));
                 files[path] = File.Exists(path) ? File.ReadAllBytes(path) : null;
             }
         }
@@ -102,7 +102,7 @@ public sealed partial class P4NetTransport
             P4Server.ConnectionInfoFromPath(root, out var currentPort, out _, out _);
             if (!string.Equals(currentPort, port, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(
-                    $"当前默认服务器（{currentPort}）与目标服务器（{port}）不一致，且未启用 P4CONFIG，未修改环境。请设为默认环境或配置 P4CONFIG。");
+                    P4Text.Tr("transport.env.portMismatch", "当前默认服务器（{0}）与目标服务器（{1}）不一致，且未启用 P4CONFIG，未修改环境。请设为默认环境或配置 P4CONFIG。", currentPort, port));
         }
         var globalValues = setDefault ? values : files.Count == 0
             ? new Dictionary<string, string> { ["P4USER"] = user }
@@ -148,9 +148,9 @@ public sealed partial class P4NetTransport
             RefreshEnvironmentSessions(root, globalValues.Count > 0);
             using var verify = new P4NetTransport();
             if (!await verify.EnvironmentMatches(verificationTargets, user, port, client, setDefault, token).ConfigureAwait(false))
-                throw new InvalidOperationException("修正后的用户、服务器、工作区或已有登录验证未通过。");
+                throw new InvalidOperationException(P4Text.Tr("transport.env.verifyFailed", "修正后的用户、服务器、工作区或已有登录验证未通过。"));
             DeleteBackups(backupFiles, rollbackErrors: null);
-            return $"用户 {user}，工作区 {client}；环境和已有登录已验证。";
+            return P4Text.Tr("transport.env.repaired", "用户 {0}，工作区 {1}；环境和已有登录已验证。", user, client);
         }
         catch (Exception failure)
         {
@@ -162,7 +162,7 @@ public sealed partial class P4NetTransport
                     if (files[path] is { } original) File.WriteAllBytes(path, original);
                     else File.Delete(path);
                 }
-                catch (Exception ex) { rollbackErrors.Add(path + "：" + ex.Message); }
+                catch (Exception ex) { rollbackErrors.Add(P4Text.Tr("transport.env.rollbackPath", "{0}：{1}", path, ex.Message)); }
             }
             // The originals are already restored from memory; leftover backups are garbage.
             DeleteBackups(backupFiles, rollbackErrors);
@@ -170,18 +170,20 @@ public sealed partial class P4NetTransport
                 foreach (var (key, old) in previous)
                 {
                     try { P4Server.Set(key, old.Registry); }
-                    catch (Exception ex) { rollbackErrors.Add(key + " 注册表：" + ex.Message); }
+                    catch (Exception ex) { rollbackErrors.Add(P4Text.Tr("transport.env.rollbackRegistry", "{0} 注册表：{1}", key, ex.Message)); }
                     if (old.User != null)
                         try { Environment.SetEnvironmentVariable(key, old.User, EnvironmentVariableTarget.User); }
-                        catch (Exception ex) { rollbackErrors.Add(key + " 用户环境：" + ex.Message); }
+                        catch (Exception ex) { rollbackErrors.Add(P4Text.Tr("transport.env.rollbackUserEnv", "{0} 用户环境：{1}", key, ex.Message)); }
                     if (old.Process != null)
                         try { Environment.SetEnvironmentVariable(key, old.Process); }
-                        catch (Exception ex) { rollbackErrors.Add(key + " 进程环境：" + ex.Message); }
+                        catch (Exception ex) { rollbackErrors.Add(P4Text.Tr("transport.env.rollbackProcessEnv", "{0} 进程环境：{1}", key, ex.Message)); }
                 }
             RefreshEnvironmentSessions(root, globalValues.Count > 0);
-            var rollback = rollbackErrors.Count == 0 ? "原环境已恢复。" : "部分恢复失败：" + string.Join("；", rollbackErrors);
+            var rollback = rollbackErrors.Count == 0
+                ? P4Text.Tr("transport.env.rollbackRestored", "原环境已恢复。")
+                : P4Text.Tr("transport.env.rollbackPartial", "部分恢复失败：{0}", string.Join(P4Text.Tr("transport.env.rollbackSeparator", "；"), rollbackErrors));
             if (failure is OperationCanceledException && rollbackErrors.Count == 0) throw;
-            throw new InvalidOperationException($"环境修正未完成，{rollback} {failure.Message}", failure);
+            throw new InvalidOperationException(P4Text.Tr("transport.env.repairIncomplete", "环境修正未完成，{0} {1}", rollback, failure.Message), failure);
         }
     }
 
@@ -221,7 +223,7 @@ public sealed partial class P4NetTransport
         foreach (var backup in backupFiles)
         {
             try { if (File.Exists(backup)) File.Delete(backup); }
-            catch (Exception ex) { rollbackErrors?.Add(backup + " 备份清理：" + ex.Message); }
+            catch (Exception ex) { rollbackErrors?.Add(P4Text.Tr("transport.env.rollbackBackup", "{0} 备份清理：{1}", backup, ex.Message)); }
         }
     }
 

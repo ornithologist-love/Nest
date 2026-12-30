@@ -1,0 +1,5 @@
+{
+  "controls.timelineAuthors": { "zh-Hans": "时间轴 / 逐行作者", "en": "Timeline / line authors" },
+  "controls.copied": { "zh-Hans": "已复制到剪贴板。", "en": "Copied to the clipboard." },
+  "controls.dropHint": { "zh-Hans": "松开{0}  ·  Esc 取消", "en": "Release to {0}  ·  Esc to cancel" }
+}

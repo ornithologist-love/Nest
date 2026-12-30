@@ -21,7 +21,7 @@ internal sealed class Root : IDisposable
         var file = Path.GetFullPath(path, Folder);
         var relative = Path.GetRelativePath(Folder, file);
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar))
-            throw new IOException(T("文件不在该仓库内", "File is outside the repository"));
+            throw new IOException(Tr("root.fileIsOutsideTheRepository"));
         return file;
     }
 

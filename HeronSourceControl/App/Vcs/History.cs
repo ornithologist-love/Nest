@@ -6,7 +6,7 @@ internal sealed partial class WorkspaceView
     {
         var repo = root.Repo;
         if (await Task.Run(() => hashes.Any(h => !repo.IsAncestor(h, "HEAD"))))
-            throw new InvalidOperationException(T("请选择当前分支历史中的提交。", "Select commits reachable from HEAD."));
+            throw new InvalidOperationException(Tr("history.selectCommitsReachableFromHead"));
         return !await Task.Run(() => hashes.Any(repo.IsPushed)) || await Forms.Confirm(host,
             Tr("pushedWarning.title"), Tr("pushedWarning.message"), Tr("pushedWarning.confirm"));
     }
@@ -30,7 +30,7 @@ internal sealed partial class WorkspaceView
             Wrap(ShortId(commit.Hash) + "   " + commit.Subject), select, help), Tr("reset.confirm"))) return;
         var mode = (ResetMode)select.SelectedItem!;
         if (mode == ResetMode.Hard && !await Forms.Confirm(host, "git reset --hard",
-            T("未提交的已跟踪文件修改将丢失。", "Uncommitted changes in tracked files will be lost."), Tr("reset.confirm"))) return;
+            Tr("history.uncommittedChangesInTrackedFiles"), Tr("reset.confirm"))) return;
         await Change(root, Tr("reset.confirm"), r => r.ResetTo(commit.Hash, mode));
     }
     async Task Undo(Root root, LogCommit commit)
@@ -38,7 +38,7 @@ internal sealed partial class WorkspaceView
         if (!await CheckHistory(root, [commit.Hash]) || !await Forms.Confirm(host, Tr("log.menu.undoCommit"), commit.Subject)) return;
         await Change(root, Tr("log.menu.undoCommit"), r =>
         {
-            if (r.Status().Branch.Oid != commit.Hash) throw new InvalidOperationException(T("HEAD 已改变，请刷新。", "HEAD changed. Refresh first."));
+            if (r.Status().Branch.Oid != commit.Hash) throw new InvalidOperationException(Tr("history.headChangedRefreshFirst"));
             r.UndoLastCommit();
         });
     }
@@ -133,7 +133,7 @@ internal sealed partial class WorkspaceView
             if (first == null) return Tr("rebase.invalid.allDropped");
             if (first.Action is RebaseAction.Fixup or RebaseAction.Squash) return Tr("rebase.invalid.firstSquash");
             if (items.Any(i => i.Action == RebaseAction.Reword && Empty(i.Message) == null))
-                return T("请填写新的提交信息。", "Enter a commit message.");
+                return Tr("history.enterACommitMessage");
             return null;
         }
         if (!await Forms.Show(host, Tr("rebase.title", items.Count, root.Branch),
@@ -141,7 +141,7 @@ internal sealed partial class WorkspaceView
         var steps = items.AsEnumerable().Reverse().Select(i => new RebaseStep(i.Commit.Hash, i.Action, i.Message)).ToArray();
         await Integrate(root, Tr("ops.rebase.name"), repo =>
         {
-            if (repo.Status().Branch.Oid != head) throw new InvalidOperationException(T("HEAD 已改变，请刷新。", "HEAD changed. Refresh first."));
+            if (repo.Status().Branch.Oid != head) throw new InvalidOperationException(Tr("history.headChangedRefreshFirst"));
             return repo.InteractiveRebase(hash, steps);
         }, false);
     }

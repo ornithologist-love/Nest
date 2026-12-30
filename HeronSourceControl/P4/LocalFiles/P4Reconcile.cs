@@ -20,7 +20,7 @@ public sealed partial class P4ChangelistSource
         var selection = paths.Select(path => WorkspacePath(ws, path)).Distinct(LocalPaths).Select(path =>
         {
             var folder = Directory.Exists(path);
-            if (!folder && !File.Exists(path)) throw new IOException($"拖入的文件已不存在：{path}");
+            if (!folder && !File.Exists(path)) throw new IOException(Tr("files.drop.gone", path));
             return new P4LocalFile(path, folder, true);
         }).ToArray();
         var offline = await ReconcileAsync(ws, LocalScope(ws, selection, literal: true), null, "ae", token)
@@ -31,12 +31,12 @@ public sealed partial class P4ChangelistSource
         bool InScope(string path) => files.Contains(path) || folders.Any(dir => path.StartsWith(dir,
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
         if (offline.Any(f => f.Action is not ("add" or "edit") || !InScope(f.Path)))
-            throw new IOException("检测到拖入范围之外的改动，请重新选择。");
+            throw new IOException(Tr("files.drop.outside"));
         var opened = await OpenedInScopeAsync(ws, selection, token).ConfigureAwait(false);
         var movable = opened.Where(f => f.Change != target && f.Exists && !f.Pending.IsRemoved && InScope(f.Path)).ToArray();
         var all = await IncludeMovedFilesAsync(ws, movable, token).ConfigureAwait(false);
         if (offline.Select(f => f.Depot).Intersect(all.Select(f => f.Depot), StringComparer.Ordinal).Any())
-            throw new IOException("文件签出状态已变化，请重新拖入。");
+            throw new IOException(Tr("files.drop.stateChanged"));
         return (offline, all);
     }
 
@@ -75,7 +75,7 @@ public sealed partial class P4ChangelistSource
                 var depot = Value(row, "depotFile");
                 if (action.Length == 0) return;
                 if (!IsDepotPath(depot) || action is not ("add" or "edit" or "delete" or "move/add" or "move/delete"))
-                    throw new IOException("P4 返回了意外的离线操作，请重新预览。");
+                    throw new IOException(Tr("files.reconcile.unexpected"));
                 var path = WorkspacePath(ws, Value(row, "clientFile"));
                 // With -M the initial add/delete rows are superseded by move rows.
                 records[depot] = new(path, depot, action);
@@ -84,10 +84,10 @@ public sealed partial class P4ChangelistSource
         foreach (var (to, from) in moved)
         {
             if (!records.Remove(from, out var old) || old.Action != "move/delete")
-                throw new IOException("无法确认改名前的路径，请选择包含新旧文件的目录。");
+                throw new IOException(Tr("files.reconcile.renameUnknown"));
             records[to] = records[to] with { FromPath = old.Path, FromDepot = from };
         }
-        if (records.Values.Any(f => f.Action == "move/delete")) throw new IOException("改名缺少目标文件。");
+        if (records.Values.Any(f => f.Action == "move/delete")) throw new IOException(Tr("files.reconcile.renameNoTarget"));
         return records.Values.OrderBy(f => f.Action, StringComparer.Ordinal).ThenBy(f => f.Path, LocalPaths).ToArray();
     }
 
@@ -95,12 +95,12 @@ public sealed partial class P4ChangelistSource
         int change, CancellationToken token)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(change);
-        if (files.Count == 0) throw new ArgumentException("请至少勾选一项离线改动。");
+        if (files.Count == 0) throw new ArgumentException(Tr("files.reconcile.needOne"));
         async Task<string[]> VerifyAsync(P4OfflineFile[] items, string flags)
         {
             var paths = items.SelectMany(f => f.Paths).Select(path => WritableSpec(ws, path, literal: true)).ToArray();
             var before = await ReconcileAsync(ws, paths, null, flags, token).ConfigureAwait(false);
-            if (!before.ToHashSet().SetEquals(items)) throw new IOException("离线改动已变化，请重新预览。");
+            if (!before.ToHashSet().SetEquals(items)) throw new IOException(Tr("files.reconcile.changed"));
             return paths;
         }
 
@@ -112,7 +112,7 @@ public sealed partial class P4ChangelistSource
             var flags = group.Key switch
             {
                 "edit" => "e", "add" => "a", "delete" => "d", "move/add" => "ead",
-                _ => throw new ArgumentException("此离线操作不受支持。")
+                _ => throw new ArgumentException(Tr("files.reconcile.unsupported"))
             };
             foreach (var items in group.Chunk(flags == "ead" ? 1 : 4096))
             {
@@ -125,7 +125,7 @@ public sealed partial class P4ChangelistSource
             // Other batches may take minutes. Recheck the path and action immediately before each write.
             var paths = batches.Count == 1 ? previewed : await VerifyAsync(items, flags).ConfigureAwait(false);
             var result = await ReconcileAsync(ws, paths, change, flags, token).ConfigureAwait(false);
-            if (!result.ToHashSet().SetEquals(items)) throw new IOException("部分离线改动未登记，请刷新待提交列表。");
+            if (!result.ToHashSet().SetEquals(items)) throw new IOException(Tr("files.reconcile.partial"));
         }
     }
 }

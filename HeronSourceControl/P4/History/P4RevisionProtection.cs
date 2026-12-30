@@ -72,7 +72,7 @@ public sealed partial class P4ChangelistSource
     {
         var (_, modified) = await ReadRevisionTargetsAsync(ws, batch, token).ConfigureAwait(false);
         if (modified.Count > 0)
-            throw new IOException($"预览后发现未签出的本地改动，请重新核对：{DisplayPath(modified.First())}");
+            throw new IOException(Tr("history.uncheckedLocalChanges", DisplayPath(modified.First())));
     }
 
     private static async Task<(Dictionary<string, P4LocalFile> States, HashSet<string> Modified)> ReadRevisionTargetsAsync(
@@ -88,7 +88,7 @@ public sealed partial class P4ChangelistSource
             if (!states.TryGetValue(item.Depot, out var state) || !LocalPaths.Equals(state.Path, item.Path) ||
                 state.Open || state.Have <= 0 || item.Action == "deleted" && state.Have != item.Revision ||
                 item.ExistedAtPreview.HasValue && (item.Have != state.Have || item.ExistedAtPreview != state.Exists))
-                throw new IOException($"本地版本、签出或映射发生变化，请刷新后重新核对：{item.Path}");
+                throw new IOException(Tr("history.localStateChanged", item.Path));
             if (!state.Exists) continue;
             _ = WritableSpec(ws, item.Path, parents: parents);
             compare.Add(item.Path, item.Depot);
@@ -106,7 +106,7 @@ public sealed partial class P4ChangelistSource
                 modified.Add(mapped);
             else if (local.Length == 0 && states.TryGetValue(depot, out var state) && state.Exists)
                 modified.Add(depot);
-            else throw new IOException("无法确认未签出的改动属于哪个文件，请重新核对。");
+            else throw new IOException(Tr("history.cannotMatchUnchecked"));
         }
         return (states, modified);
     }

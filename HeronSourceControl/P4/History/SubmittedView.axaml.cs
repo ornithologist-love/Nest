@@ -53,7 +53,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         };
         P4PairDrag.Attach<P4Submission>(Changes,
             (a, b) => workspace == null || updating || CompareRequested == null || a.Change == b.Change ? null :
-                $"对比 CL {Math.Min(a.Change, b.Change)} → CL {Math.Max(a.Change, b.Change)}",
+                Tr("history.compareClRange", Math.Min(a.Change, b.Change), Math.Max(a.Change, b.Change)),
             (a, b) => CompareChanges([a, b]));
         UpdateButtons();
     }
@@ -140,7 +140,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         }
         catch (OperationCanceledException) when (next.IsCancellationRequested)
         {
-            if (request == next) Result.Text = "已停止读取。";
+            if (request == next) Result.Text = Tr("history.stopped");
         }
         catch (Exception error)
         {
@@ -184,18 +184,18 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         MoreChangeActions.IsVisible = compactActions && !pair;
         WorkspaceVersions.IsVisible = !pair;
         WorkspaceVersions.IsEnabled = DetailReady && detail!.Files.Count > 0;
-        WorkspaceVersions.Content = ShowingWorkspaceVersions ? "隐藏本机版本" : "显示本机版本";
+        WorkspaceVersions.Content = ShowingWorkspaceVersions ? Tr("history.hideLocalVersions") : Tr("history.showLocalVersions");
         UpdatesOnly.IsVisible = !pair && (ShowingWorkspaceVersions || OnlyUpdates && detail != null);
         UpdatesOnly.IsEnabled = DetailReady && (ShowingWorkspaceVersions || OnlyUpdates);
-        UpdatesOnly.Content = ShowingWorkspaceVersions ? $"只看待更新 ({updateCount})" : "只看待更新";
-        ReviewChange.Content = pair ? "对比两次提交中的文件…" : "整单对比";
-        ToolTip.SetTip(ReviewChange, pair ? "对比两次提交中路径相同的文件 (Ctrl+D)" : "在整单对比中定位所选文件 (Ctrl+D)");
+        UpdatesOnly.Content = ShowingWorkspaceVersions ? Tr("history.updatesOnlyCount", updateCount) : Tr("history.updatesOnly");
+        ReviewChange.Content = pair ? Tr("history.compareTwoChangesEllipsis") : Tr("history.diffWhole");
+        ToolTip.SetTip(ReviewChange, pair ? Tr("history.compareSharedTooltip") : Tr("history.locateInDiffTooltip"));
         FileFilter.IsEnabled = detail != null || pair && !busy;
-        FileFilter.PlaceholderText = pair ? "筛选两次提交中共同的文件名、路径或操作" : "筛选此单的文件名、路径或操作";
+        FileFilter.PlaceholderText = pair ? Tr("history.filterShared") : Tr("history.filterThisChange");
         if (pair && SelectedChanges() is [var a, var b])
         {
             Header.Text = $"CL {Math.Min(a.Change, b.Change)} → CL {Math.Max(a.Change, b.Change)}";
-            Body.Text = "按 Ctrl+D 对比两次提交中路径相同的文件。文件筛选同时作用于两次提交。";
+            Body.Text = Tr("history.pairHint");
         }
         var files = SelectedFiles();
         var count = files.Length;
@@ -209,39 +209,39 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         MoreFileActions.IsVisible = compactActions;
         MoreFileActions.IsEnabled = DetailReady;
         Preview.IsVisible = !compactActions || count <= 1;
-        Preview.Content = compactActions ? "预览" : "提交时版本";
+        Preview.Content = compactActions ? Tr("history.preview") : Tr("history.submittedRevisionButton");
         CompareLocal.IsVisible = FileHistory.IsVisible = GetBeforeFile.IsVisible = UndoFile.IsVisible = !compactActions;
         FileHistory.IsEnabled = ready && file != null;
         LocateRename.IsVisible = file?.Action is "move/add" or "move/delete";
         LocateRename.IsEnabled = ready;
-        LocateRename.Content = file?.Action == "move/add" ? "定位原名" : "定位新名";
-        Diff.Content = count > 1 ? $"所选差异摘要 ({count})" : "和前一版对比";
+        LocateRename.Content = file?.Action == "move/add" ? Tr("history.locateOldName") : Tr("history.locateNewName");
+        Diff.Content = count > 1 ? Tr("history.selectedDiffCount", count) : Tr("history.diffPreviousButton");
         Diff.IsEnabled = ready && files.All(CanDiffSubmitted) && (count == 1 || ShowSelectionSummary != null);
         CompareLocal.IsEnabled = ready && file is { IsPurged: false };
         Preview.IsEnabled = ready && file is { IsAbsent: false, IsPurged: false };
         UndoFile.IsEnabled = canGet && file is { IsAbsent: false, Action: not "move/add" };
-        GetFile.Content = count > 1 ? $"取提交时版本 ({count})…" : file != null ? $"取 #{file.Version.Revision}…" : "取提交时版本…";
+        GetFile.Content = count > 1 ? Tr("history.getSubmittedCount", count) : file != null ? Tr("history.getRevisionShort", file.Version.Revision) : Tr("history.getSubmitted");
         GetFile.IsEnabled = canGet && files.All(f => !f.IsAbsent);
         GetLatestFiles.IsVisible = !pair && ShowingWorkspaceVersions;
         GetLatestFiles.IsEnabled = canGet;
         GetBeforeFile.IsEnabled = canGet;
-        GetBeforeFile.Content = count > 1 ? $"取提交前版本 ({count})…" : "取提交前版本…";
-        FileCount.Text = detail == null ? "" : $"已选 {count} · 显示 {ChangedFiles.ItemCount} / {detail.Files.Count}";
+        GetBeforeFile.Content = count > 1 ? Tr("history.getBeforeCount", count) : Tr("history.getBefore");
+        FileCount.Text = detail == null ? "" : Tr("history.selectedShown", count, ChangedFiles.ItemCount, detail.Files.Count);
         EmptyFiles.IsVisible = !busy && detail != null && ChangedFiles.ItemCount == 0;
         if (EmptyFiles.IsVisible)
         {
             (NoFilesMessage.Text, EmptyFileAction.Content) =
-                OnlyUpdates && !ShowingWorkspaceVersions && detail!.Files.Count > 0 ? ("尚未读到本机版本", "重新读取") :
-                FileQuery.Length > 0 ? ("此单中没有符合筛选条件的文件", "清除单内筛选") :
-                OnlyUpdates && ShowingWorkspaceVersions ? ("此单在当前范围内没有待更新文件", "查看其他状态") :
-                ("当前范围内没有可显示的文件", "");
+                OnlyUpdates && !ShowingWorkspaceVersions && detail!.Files.Count > 0 ? (Tr("history.noLocalVersionsYet"), Tr("history.reread")) :
+                FileQuery.Length > 0 ? (Tr("history.noFilterMatch"), Tr("history.clearChangeFilter")) :
+                OnlyUpdates && ShowingWorkspaceVersions ? (Tr("history.noUpdatesInScope"), Tr("history.viewOtherStates")) :
+                (Tr("history.noFilesInScope"), "");
             EmptyFileAction.IsVisible = !string.IsNullOrEmpty(EmptyFileAction.Content as string);
         }
         EmptyChanges.IsVisible = !busy && emptySearch && Changes.ItemCount == 0 && !direct;
         if (EmptyChanges.IsVisible)
         {
-            EmptyChangeMessage.Text = before != null ? "暂未匹配，可继续加载更早的提交" :
-                client.Length > 0 ? $"工作区 {client} 内没有匹配的提交" : "当前条件下没有找到提交";
+            EmptyChangeMessage.Text = before != null ? Tr("history.noMatchLoadEarlier") :
+                client.Length > 0 ? Tr("history.noMatchInWorkspace", client) : Tr("history.noMatch");
             SearchAllClients.IsVisible = before == null && client.Length > 0;
         }
     }
@@ -251,7 +251,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         detail = null;
         selectionBeforeVersions = null;
         appliedFileFilter = "";
-        Header.Text = "选择一次提交";
+        Header.Text = Tr("history.selectAChange");
         ToolTip.SetTip(Header, null);
         Body.Text = "";
         filteringFiles = true;
@@ -271,7 +271,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         updating = false;
     }
 
-    Task SearchAsync(bool more, bool retain = false, TextBox? confirmed = null) => RunAsync("正在按目录查提交…", async (ws, token) =>
+    Task SearchAsync(bool more, bool retain = false, TextBox? confirmed = null) => RunAsync(Tr("history.searchingByFolder"), async (ws, token) =>
     {
         var same = user == (Author.Text?.Trim() ?? "") && client == (ClientFilter.Text?.Trim() ?? "") &&
             words == (Description.Text?.Trim() ?? "") && fileName == NameQuery;
@@ -325,13 +325,12 @@ public sealed partial class SubmittedView : UserControl, IDisposable
             else if (!more) FocusList();
         }
         Result.Text = items.Count == 0 && before == null && client.Length > 0
-            ? $"提交工作区 {client} 没有匹配结果。点击工作区旁的 ×，保留其他条件查所有工作区。"
-            : $"{items.Count} 条提交 · 本次检查 {scanned} 条" +
-              (before != null ? " · 可加载更早的提交" : " · 已查到最早一条");
+            ? Tr("history.workspaceNoMatch", client)
+            : Tr(before != null ? "history.changeCountCanLoadEarlier" : "history.changeCountReachedOldest", items.Count, scanned);
     });
 
     Task ReadNumberAsync(int number, string? depot = null, TextBox? confirmed = null,
-        P4SubmissionDetails? resolved = null) => RunAsync("正在查找整单…", async (ws, token) =>
+        P4SubmissionDetails? resolved = null) => RunAsync(Tr("history.lookingUpChange"), async (ws, token) =>
     {
         SaveResults();
         UpdatesOnly.IsChecked = false;
@@ -351,12 +350,12 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         if (depot != null && ChangedFiles.SelectedItem == null)
         {
             if (canFocus()) P4ListMenu.FocusSelection(Changes);
-            Result.Text = $"CL {detail.Header.Change} 中找不到 {DisplayPath(depot)}，未选择其他文件。";
+            Result.Text = Tr("history.fileNotInCl", detail.Header.Change, DisplayPath(depot));
             return;
         }
         if (canFocus()) P4ListMenu.FocusSelection(focusFiles || depot != null ? ChangedFiles : Changes);
-        Result.Text = detail.Header.Change == number ? $"CL {number} · 全部文件" :
-            $"原 CL {number} 已提交为 CL {detail.Header.Change}。";
+        Result.Text = detail.Header.Change == number ? Tr("history.clAllFiles", number) :
+            Tr("common.submittedAs", number, detail.Header.Change);
     });
 
     async Task LoadChangeAsync(P4WorkspaceRecord ws, int number, CancellationToken token,
@@ -367,16 +366,16 @@ public sealed partial class SubmittedView : UserControl, IDisposable
             await ReadSubmissionInScopeAsync(ws, number, directory, fileName, token);
         token.ThrowIfCancellationRequested();
         detail = found;
-        var scope = fileName.Length == 0 ? "目录内" : "匹配";
+        var scope = fileName.Length == 0 ? Tr("history.inFolder") : Tr("history.matched");
         var count = found.WholeFileCount is int total && (total != found.Files.Count || fileName.Length > 0)
-            ? $"{scope} {found.Files.Count} / 整单 {total}" : $"{found.Files.Count} 个文件";
+            ? Tr("history.scopeCount", scope, found.Files.Count, total) : Tr("common.fileCount", found.Files.Count);
         Header.Text = $"{found.Header.Label}  ·  {count}";
         ToolTip.SetTip(Header, found.Header.Client);
         Body.Text = found.Header.Description;
         FilterFiles(depot == null ? keep : found.Files.Where(f => f.Version.DepotPath == depot).ToArray());
-        Result.Text = found.WholeFileCount == null ? "这里列出整单文件。按目录取版本时只更新上方范围。"
-            : fileName.Length > 0 ? $"仅显示范围内文件名含「{fileName}」的改动。点击「查看整单」可查看同批其他文件。"
-            : "仅显示当前目录及子目录中的改动。";
+        Result.Text = found.WholeFileCount == null ? Tr("history.wholeListHint")
+            : fileName.Length > 0 ? Tr("history.nameFilterHint", fileName)
+            : Tr("history.folderFilterHint");
     }
 
     // Query only when asked. A CL can touch thousands of files outside the folder being browsed.
@@ -394,8 +393,8 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         {
             Files = original.Files.Select(row => row with
             {
-                WorkspaceStamp = !mapped.TryGetValue(row.Version.DepotPath, out var file) ? new("无本机映射") :
-                    file == null ? new("多个本地映射") : P4SubmissionStamp.ForFile(row, file),
+                WorkspaceStamp = !mapped.TryGetValue(row.Version.DepotPath, out var file) ? new(Tr("history.unmapped")) :
+                    file == null ? new(Tr("history.multipleLocalMappings")) : P4SubmissionStamp.ForFile(row, file),
             }).ToArray(),
         };
     }
@@ -417,8 +416,8 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         if (!DetailReady) return;
         FilterFiles(SelectedFiles());
         Result.Text = OnlyUpdates
-            ? "仅显示本机落后、未同步或缺失的文件。按 Ctrl+A 选中当前结果，Ctrl+Shift+G 核对拉新。"
-            : "已恢复当前查询范围内的文件。";
+            ? Tr("history.updatesHint")
+            : Tr("history.restoredScope");
         FocusFileList();
     }
 
@@ -432,7 +431,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
             showVersions = false;
             UpdatesOnly.IsChecked = false;
             ClearWorkspaceVersions(current);
-            Result.Text = "已隐藏本机版本。";
+            Result.Text = Tr("history.hidLocalVersions");
         }
         else
         {
@@ -463,7 +462,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
     }
 
     Task ReadWorkspaceVersionsAsync(P4SubmissionDetails current, bool showHint = true) =>
-        RunAsync("正在读取本机已同步版本…", (ws, token) => ApplyWorkspaceVersionsAsync(ws, current, token, showHint));
+        RunAsync(Tr("history.readingHave"), (ws, token) => ApplyWorkspaceVersionsAsync(ws, current, token, showHint));
 
     async Task ApplyWorkspaceVersionsAsync(P4WorkspaceRecord ws, P4SubmissionDetails current, CancellationToken token,
         bool showHint = false)
@@ -480,14 +479,14 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         updateCount = result.Files.Count(f => f.WorkspaceStamp?.NeedsUpdate == true);
         FilterFiles(keep);
         if (focusList) FocusFileList();
-        if (showHint) Result.Text = "状态相对此单的版本，数字为本机版本 / 最新版。查看磁盘改动请点「对照本机当前版本」。";
+        if (showHint) Result.Text = Tr("history.stampHint");
     }
 
     void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (updating || workspace == null) return;
         if (SelectedChanges() is [var row])
-            _ = RunAsync($"正在读取 CL {row.Change}…", (ws, token) => LoadChangeAsync(ws, row.Change, token));
+            _ = RunAsync(Tr("history.readingCl", row.Change), (ws, token) => LoadChangeAsync(ws, row.Change, token));
         else
         {
             request?.Cancel();
@@ -495,8 +494,8 @@ public sealed partial class SubmittedView : UserControl, IDisposable
             ClearDetail();
             Result.Text = Changes.SelectedItems?.Count switch
             {
-                2 => "已选两次提交。按 Ctrl+D 对比共同文件，按 Ctrl+C 复制编号。",
-                > 2 => $"已选 {Changes.SelectedItems.Count} 条提交。按 Ctrl+C 复制编号。",
+                2 => Tr("history.twoSelected"),
+                > 2 => Tr("history.nSelected", Changes.SelectedItems.Count),
                 _ => "",
             };
         }
@@ -531,7 +530,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
             before = null;
             SetList(null);
             ClearDetail();
-            Result.Text = "请输入有效的提交编号。";
+            Result.Text = Tr("history.invalidChangeNumber");
         }
     }
 
@@ -601,13 +600,13 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         var toNew = file.Action == "move/delete";
         P4HistoryRevision? match = null;
         P4SubmissionDetails? whole = null;
-        await RunAsync("正在核对改名前后的路径…", async (ws, token) =>
+        await RunAsync(Tr("history.checkingRename"), async (ws, token) =>
         {
             using var source = new P4ChangelistSource();
-            if (toNew && !file.CanFollowNewName) throw new IOException("原路径没有可查的前一版。");
+            if (toNew && !file.CanFollowNewName) throw new IOException(Tr("history.noPreviousOnOldPath"));
             var history = await source.ReadHistoryRevisionAsync(ws.Root, ws.ToConnection(), file.RenameSource, token);
             var other = toNew ? history.MovedInto : history.MovedFrom;
-            if (other == null) throw new IOException("P4 未返回唯一的改名记录，请在文件历史中核对。");
+            if (other == null) throw new IOException(Tr("history.renameNotUnique"));
             var peer = toNew ? other : other with { Revision = checked(other.Revision + 1) };
             var action = toNew ? "move/add" : "move/delete";
             bool IsPeer(P4HistoryRevision row) => row.Change == file.Change && row.Action == action && row.Version == peer;
@@ -617,7 +616,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
             whole = await DescribeSubmissionAsync(ws, file.Change, token);
             token.ThrowIfCancellationRequested();
             match = whole.Files.SingleOrDefault(IsPeer) ??
-                throw new IOException("这次提交中找不到对应的改名记录，已保留当前选择。");
+                throw new IOException(Tr("history.renameNotFound"));
         });
         if (match == null || !ReferenceEquals(current, detail) || !SameSelection([file])) return;
         if (whole != null)
@@ -627,7 +626,7 @@ public sealed partial class SubmittedView : UserControl, IDisposable
         }
         ChangedFiles.SelectedItem = match;
         FocusFileList();
-        Result.Text = $"{(toNew ? "新名" : "原名")} · {match.DisplaySpec}";
+        Result.Text = $"{(toNew ? Tr("common.newName") : Tr("common.oldName"))} · {match.DisplaySpec}";
     }
 
     void OnUndoFile(object? sender, RoutedEventArgs e) => _ = UndoFileAsync(SelectedFiles(), false);

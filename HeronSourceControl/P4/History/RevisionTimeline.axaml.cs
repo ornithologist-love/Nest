@@ -66,8 +66,8 @@ public sealed partial class RevisionTimeline : Window
         current = row;
         UpdatePictureActions();
         ViewCL.IsEnabled = LocateRevision.IsEnabled = row != null;
-        ViewCL.Content = row != null ? $"查看 CL {row.Change}" : "查看整单";
-        Fetch.Content = row != null ? $"获取 #{row.Version.Revision} 到本地…" : "获取此版本到本地…";
+        ViewCL.Content = row != null ? Tr("common.viewChange", row.Change) : Tr("common.viewChangelist");
+        Fetch.Content = row != null ? Tr("common.getRevisionNumber", row.Version.Revision) : Tr("common.getThisRevision");
         var readable = row is { IsAbsent: false, IsPurged: false };
         CopyRevision.IsEnabled = readable && !saving;
         InspectAsset.IsEnabled = readable && row != null && P4ChangelistSource.IsSubmittedAsset(row);
@@ -76,8 +76,8 @@ public sealed partial class RevisionTimeline : Window
     }
 
     string Badge(P4HistoryRevision row) =>
-        (row.Version.Revision == have ? "已同步 · " : "") +
-        (row.Version.Revision == (int)Revisions.Maximum ? "最新 · " : "");
+        (row.Version.Revision == have ? Tr("history.syncedBadge") : "") +
+        (row.Version.Revision == (int)Revisions.Maximum ? Tr("history.headBadge") : "");
 
     private async void OnReadFullThumbnail(object? sender, RoutedEventArgs e)
     {
@@ -96,13 +96,13 @@ public sealed partial class RevisionTimeline : Window
         Previous.IsEnabled = revision > 1;
         Next.IsEnabled = revision < Revisions.Maximum;
         SelectVersion(null);
-        Fetch.Content = $"获取 #{revision} 到本地…";
+        Fetch.Content = Tr("common.getRevisionNumber", revision);
         ReleasePicture();
         Picture.IsVisible = TextContent.IsVisible = ReadFullThumbnail.IsVisible = false;
         Lines.ItemsSource = null;
         lines = [];
-        Status.Text = fullPackage ? $"正在只读下载 #{revision} 的完整包，切换版本或关闭可取消…" : $"正在读取 #{revision}…";
-        Detail.Text = "只读预览 · 本地文件保持不变";
+        Status.Text = fullPackage ? Tr("history.downloadingPackage", revision) : Tr("history.readingRevision", revision);
+        Detail.Text = Tr("history.readOnlyPreview");
         try
         {
             // Debounce scrubbing. A late decode must never replace a newer selection.
@@ -110,14 +110,14 @@ public sealed partial class RevisionTimeline : Window
             var row = await source.ReadHistoryRevisionAsync(root, connection, new(depot, revision), token);
             token.ThrowIfCancellationRequested();
             SelectVersion(row);
-            if (row.IsAbsent || row.IsPurged) { Status.Text = "此版本没有可读内容。"; return; }
+            if (row.IsAbsent || row.IsPurged) { Status.Text = Tr("history.noReadableContent"); return; }
             if (SheetMode.IsVisible)
             {
                 var image = await ReadPictureAsync(row, 1400, token, fullPackage);
                 if (token.IsCancellationRequested) { image?.Dispose(); return; }
                 if (image == null)
                 {
-                    Status.Text = "此版没有可显示的内嵌缩略图，可点「查看属性」核对内容。";
+                    Status.Text = Tr("history.noThumbnailInspect");
                     return;
                 }
                 Picture.Source = image;
@@ -157,27 +157,27 @@ public sealed partial class RevisionTimeline : Window
         Lines.ItemsSource = phrase.Length == 0 ? lines : lines.Where(l =>
             l.Text.Contains(phrase, StringComparison.OrdinalIgnoreCase) || l.User.Contains(phrase, StringComparison.OrdinalIgnoreCase)
             || l.Change.ToString().Contains(phrase, StringComparison.Ordinal)).ToArray();
-        Detail.Text = $"{Lines.ItemCount} / {lines.Count} 行 · 选中一行可查看对应提交";
+        Detail.Text = Tr("history.lineCountHint", Lines.ItemCount, lines.Count);
     }
 
     private void OnSearch(object? sender, TextChangedEventArgs e) => FilterLines();
     private void OnSelect(object? sender, SelectionChangedEventArgs e)
     {
         var selected = Lines.SelectedItem as P4LineOrigin;
-        ViewCL.Content = selected != null ? $"查看此行 CL {selected.Change}" :
-            current != null ? $"查看 CL {current.Change}" : "查看整单";
-        if (selected != null) Detail.Text = $"第 {selected.Number} 行 · {selected.User} · {selected.Time} · CL {selected.Change}";
+        ViewCL.Content = selected != null ? Tr("history.viewLineCl", selected.Change) :
+            current != null ? Tr("common.viewChange", current.Change) : Tr("common.viewChangelist");
+        if (selected != null) Detail.Text = Tr("history.lineDetail", selected.Number, selected.User, selected.Time, selected.Change);
     }
 
     private void BuildLineMenu(P4ListMenu menu)
     {
         if (Lines.SelectedItem is not P4LineOrigin line) return;
         if (ViewCL.IsVisible)
-            menu.Add($"查看此行提交 CL {line.Change}", () => OnChange(null, new()), Key.Enter, KeyModifiers.None);
+            menu.Add(Tr("history.viewLineSubmit", line.Change), () => OnChange(null, new()), Key.Enter, KeyModifiers.None);
         void Copy(string value) => _ = P4ListMenu.CopyAsync(this, value, message => Detail.Text = message);
-        menu.Add("复制本行", () => Copy(line.Text), Key.C);
-        menu.Add("复制 CL 编号", () => Copy(line.Change.ToString()), Key.C, P4ListMenu.CtrlShift);
-        menu.Add("复制提交人", () => Copy(line.User));
+        menu.Add(Tr("history.copyLine"), () => Copy(line.Text), Key.C);
+        menu.Add(Tr("common.copyChangeNumber"), () => Copy(line.Change.ToString()), Key.C, P4ListMenu.CtrlShift);
+        menu.Add(Tr("history.copyAuthor"), () => Copy(line.User));
     }
 
     private void OnTimelineKey(object? sender, KeyEventArgs e)
@@ -218,7 +218,7 @@ public sealed partial class RevisionTimeline : Window
         try
         {
             var result = await LocalFilesView.SaveHistoryCopyAsync(this, root, connection, row.Version, token);
-            if (!token.IsCancellationRequested) Detail.Text = result ?? "已取消另存。";
+            if (!token.IsCancellationRequested) Detail.Text = result ?? Tr("common.saveCancelled");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { if (!token.IsCancellationRequested) Detail.Text = error.GetBaseException().Message; }
@@ -261,7 +261,7 @@ public sealed partial class DiffSessionView
             !ShowTimeline.IsEnabled || !HistoryAddressCurrent || SelectedRevisions() is not [var row] ||
             TopLevel.GetTopLevel(this) is not Window owner) return;
         TimelineResult? result;
-        using var request = BeginHistoryRequest("正在打开版本时间轴…");
+        using var request = BeginHistoryRequest(Tr("history.openingTimeline"));
         try
         {
             var latest = await historySource.ReadHeadRevisionAsync(historyWorkspace, historyConnection, row.Version.DepotPath, request.Token);
@@ -269,7 +269,7 @@ public sealed partial class DiffSessionView
             result = await new RevisionTimeline().OpenAsync(owner, historySource, historyWorkspace, historyConnection, row,
                 latest.Version.Revision, historyHave, GetRevision != null, ViewSubmission != null, pictures);
             if (disposed) return;
-            HistoryStatus.Text = "已关闭只读预览。";
+            HistoryStatus.Text = Tr("history.previewClosed");
         }
         catch (Exception error)
         {
@@ -295,6 +295,6 @@ public sealed partial class DiffSessionView
         else if (result.Start == HistoryStart.Previous)
             await ShowHistoryComparisonAsync(RowChoice(selected, file.DepotPath), null, comparePrevious: true);
         else if (result.Start == HistoryStart.Local)
-            await ShowHistoryComparisonAsync(RowChoice(selected, file.DepotPath), new("本地", Local: file.DepotPath));
+            await ShowHistoryComparisonAsync(RowChoice(selected, file.DepotPath), new(Tr("common.local"), Local: file.DepotPath));
     }
 }

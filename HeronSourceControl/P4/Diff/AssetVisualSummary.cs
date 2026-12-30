@@ -19,8 +19,8 @@ internal sealed record VisualPreviewData(
     bool SingleSideRemoved)
 {
     public bool HasAny => LeftThumbnail != null || RightThumbnail != null || Facts.Count > 0;
-    public string? LeftThumbnailCaption => Caption(LeftThumbnail, SingleSideRemoved ? "删除前" : "旧版");
-    public string? RightThumbnailCaption => Caption(RightThumbnail, SingleSideAdded ? "新增" : "新版");
+    public string? LeftThumbnailCaption => Caption(LeftThumbnail, SingleSideRemoved ? Tr("diff.beforeDelete") : Tr("diff.oldRevision"));
+    public string? RightThumbnailCaption => Caption(RightThumbnail, SingleSideAdded ? Tr("diff.added") : Tr("diff.newRevision"));
     public string? ThumbnailCaption => RightThumbnailCaption ?? LeftThumbnailCaption;
 
     private static string? Caption(Bitmap? bitmap, string side) => bitmap == null
@@ -48,14 +48,14 @@ internal static class AssetVisualSummary
         if (primary != null && mainClass is "/Script/Engine.MaterialInstance" or "/Script/Engine.MaterialInstanceConstant"
             or "/Script/Engine.MaterialInstanceDynamic")
         {
-            title = "材质实例速览";
+            title = Tr("diff.materialInstancePreview");
             CollectMaterialInstanceFacts(primary, previous, current, facts, leftMissing, rightMissing);
         }
         else if (primary != null && mainClass is "/Script/Engine.Texture2D" or "/Script/Engine.Texture2DArray"
             or "/Script/Engine.TextureCube" or "/Script/Engine.TextureCubeArray" or "/Script/Engine.TextureLightProfile"
             or "/Script/Engine.VolumeTexture")
         {
-            title = "贴图速览";
+            title = Tr("diff.texturePreview");
             CollectTextureFacts(primary, previous, current, TextureRegistry(left, previous), TextureRegistry(right, current),
                 facts, leftMissing, rightMissing);
         }
@@ -72,18 +72,18 @@ internal static class AssetVisualSummary
         var fields = primary.Fields;
         var parent = fields.FirstOrDefault(f => f.Key == "Parent");
         if (parent != null)
-            facts.Add(new("父材质", FormatAssetPair(parent, leftMissing, rightMissing), PairTip(parent.Left, parent.Right)));
+            facts.Add(new(Tr("diff.parentMaterial"), FormatAssetPair(parent, leftMissing, rightMissing), PairTip(parent.Left, parent.Right)));
 
-        AddOverride("混合模式", "BlendMode", ShortEnum);
-        AddOverride("透明裁剪", "OpacityMaskClipValue");
-        AddOverride("双面渲染", "TwoSided", FormatBool);
+        AddOverride(Tr("diff.blendMode"), "BlendMode", ShortEnum);
+        AddOverride(Tr("diff.opacityClip"), "OpacityMaskClipValue");
+        AddOverride(Tr("diff.twoSided"), "TwoSided", FormatBool);
 
         foreach (var tex in fields.Where(f => f.Key.StartsWith("TextureParameterValues[", StringComparison.Ordinal)
                                               && f.Key.EndsWith("].ParameterValue", StringComparison.Ordinal)))
         {
             var param = ExtractBracketKey(tex.Key, "TextureParameterValues[");
             if (!string.IsNullOrEmpty(param))
-                facts.Add(new($"贴图 · {param}", FormatAssetPair(tex, leftMissing, rightMissing), PairTip(tex.Left, tex.Right)));
+                facts.Add(new(Tr("diff.textureParam", param), FormatAssetPair(tex, leftMissing, rightMissing), PairTip(tex.Left, tex.Right)));
         }
 
         foreach (var vec in fields.Where(f => f.Key.StartsWith("VectorParameterValues[", StringComparison.Ordinal)
@@ -93,7 +93,7 @@ internal static class AssetVisualSummary
             if (string.IsNullOrEmpty(param)) continue;
             var leftColor = ParseLinearColor(vec.Left);
             var rightColor = ParseLinearColor(vec.Right);
-            facts.Add(new($"颜色 · {param}", FormatSimplePair(vec, leftMissing, rightMissing),
+            facts.Add(new(Tr("diff.colorParam", param), FormatSimplePair(vec, leftMissing, rightMissing),
                 PairTip(vec.Left, vec.Right), leftColor, rightColor));
         }
 
@@ -102,7 +102,7 @@ internal static class AssetVisualSummary
         {
             var param = ExtractBracketKey(scalar.Key, "ScalarParameterValues[");
             if (!string.IsNullOrEmpty(param))
-                facts.Add(new($"标量 · {param}", FormatSimplePair(scalar, leftMissing, rightMissing)));
+                facts.Add(new(Tr("diff.scalarParam", param), FormatSimplePair(scalar, leftMissing, rightMissing)));
         }
 
         void AddOverride(string label, string name, Func<string, string>? formatter = null)
@@ -120,10 +120,10 @@ internal static class AssetVisualSummary
     private static string EffectiveOverride(SnapshotObject? owner, string? flag, string? value, Func<string, string>? formatter)
     {
         if (ReadBool(flag) == true)
-            return value == null ? "已覆盖（值未解析）" : "覆盖 · " + (formatter?.Invoke(value) ?? value);
+            return value == null ? Tr("diff.overriddenUnresolved") : Tr("diff.overrideValue", (formatter?.Invoke(value) ?? value));
         if (ReadBool(flag) == false || flag == null && owner is { PropertiesReadable: true } &&
             !owner.Fields.Any(field => field.Key == "BasePropertyOverrides" && field.Kind == SnapshotValueKind.Unavailable))
-            return "继承父材质";
+            return Tr("diff.inheritParent");
         return "—";
     }
 
@@ -131,14 +131,14 @@ internal static class AssetVisualSummary
         IReadOnlyDictionary<string, string> leftRegistry, IReadOnlyDictionary<string, string> rightRegistry,
         List<VisualFact> facts, bool leftMissing, bool rightMissing)
     {
-        AddField("导入尺寸", null, "Dimensions");
-        AddField("像素格式", null, "Format");
-        AddField("源格式", null, "SourceFormat");
-        AddField("压缩设置", "CompressionSettings", "CompressionSettings", ShortEnum);
-        AddField("贴图分组", "LODGroup", "LODGroup", ShortEnum);
+        AddField(Tr("diff.importedSize"), null, "Dimensions");
+        AddField(Tr("diff.pixelFormat"), null, "Format");
+        AddField(Tr("diff.sourceFormat"), null, "SourceFormat");
+        AddField(Tr("diff.compression"), "CompressionSettings", "CompressionSettings", ShortEnum);
+        AddField(Tr("diff.textureGroup"), "LODGroup", "LODGroup", ShortEnum);
         AddField("sRGB", "SRGB", "SRGB", FormatBool);
-        AddField("Mip 策略", "MipGenSettings", "MipGenSettings", ShortEnum);
-        AddField("最大尺寸", "MaxTextureSize", "MaxTextureSize");
+        AddField(Tr("diff.mipPolicy"), "MipGenSettings", "MipGenSettings", ShortEnum);
+        AddField(Tr("diff.maxSize"), "MaxTextureSize", "MaxTextureSize");
         AddField("LODBias", "LODBias", "LODBias");
 
         void AddField(string label, string? key, string tag, Func<string, string>? formatter = null)
@@ -183,8 +183,8 @@ internal static class AssetVisualSummary
         if (leftMissing) return r;
         if (rightMissing) return l;
         if (!string.Equals(l, r, StringComparison.OrdinalIgnoreCase)) return $"{l}  →  {r}";
-        return r != "无" && !string.Equals(field.Left, field.Right, StringComparison.OrdinalIgnoreCase)
-            ? $"{r} · 路径有变化" : r;
+        return r != Tr("diff.none") && !string.Equals(field.Left, field.Right, StringComparison.OrdinalIgnoreCase)
+            ? Tr("diff.pathChanged", r) : r;
     }
 
     private static string FormatSimplePair(FieldComparison field, bool leftMissing, bool rightMissing) =>
@@ -198,7 +198,7 @@ internal static class AssetVisualSummary
 
     private static string ShortAsset(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path) || path is "None" or "∅") return "无";
+        if (string.IsNullOrWhiteSpace(path) || path is "None" or "∅") return Tr("diff.none");
         var cleaned = path.Trim();
         var dot = cleaned.LastIndexOf('.');
         if (dot >= 0 && dot + 1 < cleaned.Length) return cleaned[(dot + 1)..];
@@ -217,7 +217,7 @@ internal static class AssetVisualSummary
         return value;
     }
 
-    private static string FormatBool(string value) => ReadBool(value) switch { true => "开启", false => "关闭", _ => value };
+    private static string FormatBool(string value) => ReadBool(value) switch { true => Tr("diff.on"), false => Tr("diff.off"), _ => value };
 
     private static bool? ReadBool(string? value) => value switch
     {
@@ -238,7 +238,7 @@ internal static class AssetVisualSummary
         if (string.IsNullOrWhiteSpace(left) && string.IsNullOrWhiteSpace(right)) return null;
         if (string.IsNullOrWhiteSpace(left)) return right;
         if (string.IsNullOrWhiteSpace(right)) return left;
-        return string.Equals(left, right, StringComparison.Ordinal) ? right : $"左：{left}\n右：{right}";
+        return string.Equals(left, right, StringComparison.Ordinal) ? right : Tr("diff.leftRightTip", left, right);
     }
 
     private static Color? ParseLinearColor(string? text)

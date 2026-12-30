@@ -18,7 +18,7 @@ internal sealed partial class WorkspaceView
             var arrow = Icons.Create(IconId.ChevronDown, 11, Dim);
             button.Content = Line(4, label, arrow);
             button.Click += (_, _) => open(button);
-            var remove = Tool(IconId.Close, T("清除", "Clear") + " · " + caption, clear, 11);
+            var remove = Tool(IconId.Close, Tr("console.clear") + " · " + caption, clear, 11);
             var chip = Pad(Line(0, button, remove), 0, 0);
             chip.Margin = new(2, 1);
             filters.Children.Add(chip);
@@ -34,11 +34,11 @@ internal sealed partial class WorkspaceView
             });
         }
         Filter("HEAD", () => logRef.Name == "HEAD" ? null : logRef.Label, SelectLogRef, () => SetRef(new(Target, "HEAD", "HEAD")), 126);
-        Filter(T("作者", "Author"), () => author, SelectAuthor, () => SetAuthor(null));
-        Filter(T("日期", "Date"), () => dateLabel, SelectDate, () => SetDate(null, null, null));
-        Filter(T("路径", "Path"), () => filterPath, SelectLogPath, () => SetPath(null), 137);
-        var reset = Tool(IconId.ClearAll, T("重置筛选", "Reset filters"), ClearLogFilters);
-        var side = Tool(IconId.Branch, T("分支侧栏", "Branches sidebar"), ToggleLogBranches);
+        Filter(Tr("log.filter.author"), () => author, SelectAuthor, () => SetAuthor(null));
+        Filter(Tr("log.filter.date"), () => dateLabel, SelectDate, () => SetDate(null, null, null));
+        Filter(Tr("submodules.path"), () => filterPath, SelectLogPath, () => SetPath(null), 137);
+        var reset = Tool(IconId.ClearAll, Tr("log.filter.resetFilters"), ClearLogFilters);
+        var side = Tool(IconId.Branch, Tr("log.filter.branchesSidebar"), ToggleLogBranches);
         updateFilters = () =>
         {
             foreach (var apply in refresh) apply();
@@ -77,17 +77,17 @@ internal sealed partial class WorkspaceView
     void SelectLogRef(Control anchor)
     {
         var root = Target;
-        var panel = new ChoicePanel(host, T("搜索本地分支、远程分支或标签", "Search branches and tags"));
+        var panel = new ChoicePanel(host, Tr("log.filter.searchBranchesAndTags"));
         var choices = new List<Choice>();
         void Add(string? name, string title, string kind, IconId icon)
         {
             choices.Add(new(title, () => SetRef(new(root, name, title)), kind, logRef.Name == name, icon));
         }
-        Add(null, T("全部分支", "All branches"), "", IconId.Branch);
+        Add(null, Tr("log.filter.allBranches"), "", IconId.Branch);
         Add("HEAD", "HEAD", root.Branch, IconId.Target);
         foreach (var b in root.Branches.OrderByDescending(b => b.IsCurrent).ThenBy(b => b.Kind).ThenBy(b => b.Name, Paths))
-            Add(b.FullRef, b.Name, b.Kind == BranchKind.Local ? T("本地", "Local") : T("远程", "Remote"), IconId.Branch);
-        foreach (var tag in root.Tags) Add("refs/tags/" + tag.Name, tag.Name, T("标签", "Tag"), IconId.Tag);
+            Add(b.FullRef, b.Name, b.Kind == BranchKind.Local ? Tr("branches.section.local") : Tr("branches.section.remote"), IconId.Branch);
+        foreach (var tag in root.Tags) Add("refs/tags/" + tag.Name, tag.Name, Tr("log.filter.tag"), IconId.Tag);
         panel.Changed = text => panel.Show(choices.Where(c => Matches(c.Text, text)));
         panel.Changed("");
         host.ShowDropdown(anchor, panel, panel.Search, 398);
@@ -95,17 +95,17 @@ internal sealed partial class WorkspaceView
 
     void SelectAuthor(Control anchor)
     {
-        var panel = new ChoicePanel(host, T("搜索姓名或邮箱", "Search name or email"));
+        var panel = new ChoicePanel(host, Tr("log.filter.searchNameOrEmail"));
         panel.Changed = text =>
         {
             var results = new List<Choice>();
             if (text.Length == 0)
-                results.Add(new(T("全部作者", "All authors"), () => SetAuthor(null), Current: author == null));
+                results.Add(new(Tr("log.filter.allAuthors"), () => SetAuthor(null), Current: author == null));
             foreach (var (name, email) in authors.OrderBy(a => a.Key, StringComparer.OrdinalIgnoreCase))
                 if (Matches(name, text) || Matches(email, text))
                     results.Add(new(name, () => SetAuthor(name), email, author == name));
             if (text.Length != 0 && !authors.ContainsKey(text))
-                results.Add(new(text, () => SetAuthor(text), T("按输入筛选", "Use typed text"), Icon: IconId.Search));
+                results.Add(new(text, () => SetAuthor(text), Tr("log.filter.useTypedText"), Icon: IconId.Search));
             panel.Show(results);
         };
         panel.Changed("");
@@ -125,7 +125,7 @@ internal sealed partial class WorkspaceView
         Button? selected = null;
         foreach (var (days, key) in new[] { (0, "all"), (1, "day"), (7, "week"), (30, "month"), (365, "year") })
         {
-            var title = days == 0 ? T("不限日期", "All dates") : Tr("log.filter.date." + key);
+            var title = days == 0 ? Tr("log.filter.allDates") : Tr("log.filter.date." + key);
             bool current = days == 0 ? dateLabel == null : dateLabel == title;
             var button = Flat("", () =>
             {
@@ -149,18 +149,18 @@ internal sealed partial class WorkspaceView
         var start = Field(since, today.AddMonths(-1));
         var end = Field(until, today);
         var error = Label("", Red, 12);
-        var apply = Btn(T("应用", "Apply"), () =>
+        var apply = Btn(Tr("merge.apply"), () =>
         {
             if (start.SelectedDate is not { } a || end.SelectedDate is not { } b || a.Date > b.Date)
             {
-                error.Text = T("请检查起止日期", "Check date range");
+                error.Text = Tr("log.filter.checkDateRange");
                 return;
             }
             host.HideDropdown(true);
             SetDate(new DateTimeOffset(a.Date).ToUnixTimeSeconds(), new DateTimeOffset(b.Date.AddDays(1)).ToUnixTimeSeconds() - 1,
                 a.Date == b.Date ? $"{a:yyyy-MM-dd}" : $"{a:yyyy-MM-dd} – {b:yyyy-MM-dd}");
         }, true);
-        var range = Stack(6, Label(T("自定义范围", "Custom range"), Dim, 12),
+        var range = Stack(6, Label(Tr("log.filter.customRange"), Dim, 12),
             Columns("*,24,*", start, Pad(Label("–", Dim), 7, 0), end), Columns("*,Auto", error, apply));
         var content = Stack(5, options, new Border { Height = 1, Background = Rule }, Pad(range, 6, 5));
         host.ShowDropdown(anchor, content, selected ?? apply, 365);
@@ -183,7 +183,7 @@ internal sealed partial class WorkspaceView
     void SelectLogPath(Control anchor)
     {
         var root = Target;
-        var panel = new ChoicePanel(host, T("输入路径，回车筛选，→ 浏览目录", "Enter a path, → to browse"), filterPath);
+        var panel = new ChoicePanel(host, Tr("log.filter.enterAPathToBrowse"), filterPath);
         var cache = new Dictionary<string, (string Name, bool Folder)[]>(Paths);
         int version = 0;
         void Browse(string value)
@@ -199,17 +199,17 @@ internal sealed partial class WorkspaceView
             if (Path.IsPathFullyQualified(text))
             {
                 try { text = Path.GetRelativePath(root.Folder, text).Replace('\\', '/'); }
-                catch (ArgumentException) { panel.Show([], T("无效路径", "Invalid path")); return; }
+                catch (ArgumentException) { panel.Show([], Tr("log.filter.invalidPath")); return; }
             }
             if (text == ".") text = "";
             int split = text.LastIndexOf('/') + 1;
             string prefix = text[..split], part = text[split..];
             var rows = new List<Choice>();
-            if (text == "") rows.Add(new(T("全部路径", "All paths"), () => SetPath(null), Current: filterPath == null));
-            else rows.Add(new(text, () => SetPath(text), T("按路径筛选", "Filter by path"), Icon: IconId.Search));
+            if (text == "") rows.Add(new(Tr("log.filter.allPaths"), () => SetPath(null), Current: filterPath == null));
+            else rows.Add(new(text, () => SetPath(text), Tr("log.filter.filterByPath"), Icon: IconId.Search));
             if (Path.IsPathRooted(text) || text.Split('/').Any(p => p == ".." || p.Equals(".git", StringComparison.OrdinalIgnoreCase)))
             {
-                panel.Show([], T("请输入当前仓库内的路径", "Use a path inside this repository"));
+                panel.Show([], Tr("log.filter.useAPathInsideThis"));
                 return;
             }
             if (!cache.TryGetValue(prefix, out var names))

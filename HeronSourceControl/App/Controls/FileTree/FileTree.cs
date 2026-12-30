@@ -171,7 +171,7 @@ internal static class FileTree
         var code = Label(letter, color, 11.5, true);
         code.HorizontalAlignment = H.Center;
         Control content = name;
-        if (module) content = Columns("*,Auto", name, Pad(Label(T("子模块", "Submodule"), Jade, 11), 5, 1, Hover));
+        if (module) content = Columns("*,Auto", name, Pad(Label(Tr("tree.submodule"), Jade, 11), 5, 1, Hover));
         else if (!string.IsNullOrWhiteSpace(detail)) content = Columns("Auto,*", name, Pad(Label(detail, Dim, 11), 6, 0));
         var line = Columns("21,*,23", FileIcon.For(path, module), content, code);
         line.Height = 26;

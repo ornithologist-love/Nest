@@ -30,8 +30,7 @@ internal sealed partial class CodeView
             Cursor = new Cursor(StandardCursorType.Hand);
             Children.Add(marks = new Surface(DrawMarks));
             Children.Add(thumb = new Surface(DrawViewport));
-            Tip(this, T("改动分布 · 蓝色修改，绿色新增，灰色删除\n点击跳转，拖动查看",
-                "Blue: modified, green: added, gray: deleted\nClick to jump or drag to scroll"));
+            Tip(this, Tr("editor.blueModifiedGreenAddedGray"));
             PointerPressed += (_, e) =>
             {
                 if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Scale <= 0) return;

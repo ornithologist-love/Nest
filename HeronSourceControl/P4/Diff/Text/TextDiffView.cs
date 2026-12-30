@@ -68,8 +68,8 @@ internal sealed class TextDiffView : TextComparisonView
             ResizeBehavior = GridResizeBehavior.PreviousAndNext,
             Cursor = new Cursor(StandardCursorType.SizeWestEast),
         };
-        AutomationProperties.SetName(splitter, "调整左右文本宽度");
-        ToolTip.SetTip(splitter, "拖动调整左右文本宽度");
+        AutomationProperties.SetName(splitter, Tr("diff.resizeText"));
+        ToolTip.SetTip(splitter, Tr("diff.resizeTextTip"));
         splitter.PointerEntered += (_, _) => splitLine.Width = 3;
         splitter.PointerExited += (_, _) => splitLine.Width = 1;
         Grid.SetColumn(splitLine, 1);
@@ -190,7 +190,7 @@ internal sealed class TextDiffView : TextComparisonView
         if (disposed || comparison?.Key == document.Key) return;
         ClearComparison();
         comparison = document;
-        status.Text = "正在计算文本差异…";
+        status.Text = Tr("diff.computingTextDiff");
         status.IsVisible = true;
         if (profileStart != 0 && !profileStarted)
         {
@@ -276,7 +276,7 @@ internal sealed class TextDiffView : TextComparisonView
             if (disposed || request != current) return;
             Trace.WriteLine($"Asset Diff native text error: {error.GetType().Name}");
             panes.IsVisible = false;
-            var message = error is InvalidDataException ? error.Message : "无法显示这两份文本的对比。";
+            var message = error is InvalidDataException ? error.Message : Tr("diff.cannotShowTextDiff");
             status.Text = message;
             status.IsVisible = true;
             ComparisonLoadFailed?.Invoke(message);

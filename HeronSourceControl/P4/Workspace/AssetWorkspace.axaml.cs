@@ -73,6 +73,15 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         DetachedFromVisualTree += (_, _) => CancelTabDrag();
     }
 
+    internal void EmbedPending()
+    {
+        LookupBar.IsVisible = false;
+        pendingHomeView.Embedded = true;
+        KeyDown += (_, e) => HandleShortcut(e);
+    }
+
+    public Task RefreshPendingAsync() => disposed ? Task.CompletedTask : pendingHomeView.RefreshPendingAsync();
+
     public void CancelTabDrag() => Sessions.CancelDrag();
 
     internal Func<IEnumerable<string>>? DraftPaths { set => pendingHomeView.DraftPaths = value; }
@@ -224,8 +233,8 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择一个资产查看，或选择两个资产对比",
-            FileTypeFilter = [new FilePickerFileType("Unreal 资产") { Patterns = ["*.uasset", "*.umap"] }],
+            Title = Tr("workspace.pickAssets"),
+            FileTypeFilter = [new FilePickerFileType(Tr("common.unrealAsset")) { Patterns = ["*.uasset", "*.umap"] }],
             AllowMultiple = true,
         });
         var paths = files.Select(file => file.TryGetLocalPath()).OfType<string>().ToArray();
@@ -244,8 +253,8 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         {
             var leftName = Path.GetFileName(leftPath);
             var rightName = Path.GetFileName(rightPath);
-            var title = leftPath.Length == 0 ? $"新增 · {rightName}"
-                : rightPath.Length == 0 ? $"删除 · {leftName}"
+            var title = leftPath.Length == 0 ? Tr("workspace.addedTitle", rightName)
+                : rightPath.Length == 0 ? Tr("workspace.deletedTitle", leftName)
                 : string.Equals(leftName, rightName, StringComparison.OrdinalIgnoreCase)
                 ? rightName
                 : $"{leftName} ↔ {rightName}";
@@ -254,8 +263,8 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
             header.CloseButton.Content = new PathIcon { Data = CloseTabIcon, Width = 12, Height = 12 };
             tab = new SessionTab(header, key, icon);
             ToolTip.SetTip(header.SelectButton, inspect ? leftPath : $"{leftPath}\n↔ {rightPath}");
-            ToolTip.SetTip(header.CloseButton, "关闭标签（Ctrl+W）");
-            AutomationProperties.SetName(header.CloseButton, "关闭标签");
+            ToolTip.SetTip(header.CloseButton, Tr("workspace.closeTabTooltip"));
+            AutomationProperties.SetName(header.CloseButton, Tr("workspace.closeTab"));
             header.CloseButton.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -346,10 +355,10 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
 
     private SessionTab CreateHomeTab()
     {
-        var header = new WorkspaceTab("工作区");
+        var header = new WorkspaceTab(Tr("workspace.workspace"));
         var icon = AttachTabIcon(header, P4VIcons.DepotFolderIcon);
         header.CloseButton.IsVisible = false;
-        ToolTip.SetTip(header.SelectButton, "本地文件与待提交列表");
+        ToolTip.SetTip(header.SelectButton, Tr("workspace.localAndPending"));
         var tab = SessionTab.CreateHome(header, icon, pendingHomeView);
         sessionsByHeader.Add(header, tab);
         Sessions.Add(header);
@@ -420,7 +429,7 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
     private void OnOpenP4V(object? sender, RoutedEventArgs e)
     {
         try { P4ChangelistSource.OpenP4V(failedP4Target.Workspace, failedP4Target.Connection); }
-        catch (Win32Exception) { P4FailureDetail.Text = "无法打开 P4V，请确认本机已安装 P4V。"; }
+        catch (Win32Exception) { P4FailureDetail.Text = Tr("workspace.cannotOpenP4V"); }
     }
 
     internal static bool MatchesLoginTarget(P4WorkspaceRecord ws, string root, P4WorkspaceConnection connection) =>
@@ -447,16 +456,16 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         promptedLogin = ws;
         var token = closing.Token;
         var password = CreateLoginPasswordBox();
-        var login = P4FileReview.Button("登录", true);
-        var p4v = P4FileReview.Button("打开 P4V / 单点登录");
-        var check = P4FileReview.Button("已登录，检查票据");
-        var cancel = P4FileReview.Button("稍后");
+        var login = P4FileReview.Button(Tr("workspace.login"), true);
+        var p4v = P4FileReview.Button(Tr("workspace.openP4VSso"));
+        var check = P4FileReview.Button(Tr("workspace.checkTicket"));
+        var cancel = P4FileReview.Button(Tr("workspace.later"));
         var status = P4FileReview.Note("");
         var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 10,
             Children = { P4FileReview.Note($"{connection.User} · {ws.Name}\n{connection.Port}"),
-                P4FileReview.Note("登录后刷新原工作区。不会自动重试刚才的操作；请先核对是否已有部分完成。"),
+                P4FileReview.Note(Tr("workspace.loginRefreshHint")),
                 password, P4FileReview.Line(login, p4v), P4FileReview.Line(check, cancel), status } };
-        var dialog = P4FileReview.Dialog(problem == P4LoginProblem.Expired ? "P4 登录票据已过期" : "P4 需要重新登录", panel, 565, 382);
+        var dialog = P4FileReview.Dialog(problem == P4LoginProblem.Expired ? Tr("workspace.ticketExpired") : Tr("workspace.needRelogin"), panel, 565, 382);
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
         dialog.Closed += (_, _) => { password.Clear(); attempt.Cancel(); };
         var pending = false;
@@ -473,14 +482,14 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
                 if (signIn) await P4ChangelistSource.SignInWorkspaceAsync(ws.Root, connection, secret, attempt.Token);
                 else if (await P4ChangelistSource.InspectWorkspaceLoginAsync(ws.Root, connection, attempt.Token) != P4LoginProblem.None)
                 {
-                    status.Text = "当前账号尚未取得有效票据。请完成 P4V 登录后再检查。";
+                    status.Text = Tr("workspace.noValidTicket");
                     return;
                 }
                 if (!attempt.IsCancellationRequested) dialog.Close(true);
             }
             catch (OperationCanceledException) when (attempt.IsCancellationRequested) { }
             catch (Exception error) when (error is IOException or ArgumentException or Win32Exception)
-            { if (!attempt.IsCancellationRequested) status.Text = "未能确认登录。请检查连接、账号和密码，或使用 P4V。"; }
+            { if (!attempt.IsCancellationRequested) status.Text = Tr("workspace.loginUnconfirmed"); }
             finally { pending = false; if (!attempt.IsCancellationRequested) Update(); }
         }
         password.TextChanged += (_, _) => Update();
@@ -488,8 +497,8 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         check.Click += (_, _) => _ = VerifyAsync(false);
         p4v.Click += (_, _) =>
         {
-            try { P4ChangelistSource.OpenP4V(ws.Root, connection); status.Text = "在 P4V 完成登录后，回到此处检查票据。"; }
-            catch (Win32Exception) { status.Text = "无法打开 P4V，请确认已安装。"; }
+            try { P4ChangelistSource.OpenP4V(ws.Root, connection); status.Text = Tr("workspace.loginInP4V"); }
+            catch (Win32Exception) { status.Text = Tr("workspace.cannotOpenP4VShort"); }
         };
         Update();
         try
@@ -513,7 +522,7 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
 
     internal static TextBox CreateLoginPasswordBox() => new()
     {
-        PasswordChar = '●', IsUndoEnabled = false, PlaceholderText = "P4 密码（单点登录请使用 P4V）",
+        PasswordChar = '●', IsUndoEnabled = false, PlaceholderText = Tr("workspace.passwordPlaceholder"),
     };
 
     private void RefreshP4VIntegrationButton()
@@ -521,13 +530,13 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         var status = P4VIntegration.CheckStatus();
         if (status.IsFullyIntegrated)
         {
-            P4VIntegrationButton.Content = status.FileShortcut ? "P4V · Ctrl+D" : "已接入 P4V";
-            ToolTip.SetTip(P4VIntegrationButton, "管理文件对比、Ctrl+D 快捷键及整单右键菜单（先关闭 P4V）。");
+            P4VIntegrationButton.Content = status.FileShortcut ? "P4V · Ctrl+D" : Tr("workspace.integrated");
+            ToolTip.SetTip(P4VIntegrationButton, Tr("workspace.manageIntegrationTooltip"));
         }
         else
         {
-            P4VIntegrationButton.Content = "接入 P4V";
-            ToolTip.SetTip(P4VIntegrationButton, "接入 P4V 文件和整单对比。可启用 Ctrl+D 查看新增和删除文件（先关闭 P4V）。");
+            P4VIntegrationButton.Content = Tr("workspace.integrateP4V");
+            ToolTip.SetTip(P4VIntegrationButton, Tr("workspace.integrateTooltip"));
         }
     }
 
@@ -536,13 +545,13 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         var status = P4VIntegration.CheckStatus();
         var shortcut = new MenuItem
         {
-            Header = status.FileShortcut ? "恢复 P4V 原生 Ctrl+D"
-                : "启用 Ctrl+D 对比新增和删除文件（原生改为 Ctrl+Alt+D）",
+            Header = status.FileShortcut ? Tr("workspace.restoreNativeCtrlD")
+                : Tr("workspace.enableCtrlD"),
         };
         shortcut.Click += (_, _) => ApplyP4VIntegrationResult(P4VIntegration.Install(fileShortcut: !status.FileShortcut));
-        var resync = new MenuItem { Header = status.IsFullyIntegrated ? "重新同步 P4V 配置" : "接入文件和整单菜单（不改快捷键）" };
+        var resync = new MenuItem { Header = status.IsFullyIntegrated ? Tr("workspace.resyncP4V") : Tr("workspace.integrateMenus") };
         resync.Click += (_, _) => ApplyP4VIntegrationResult(P4VIntegration.Install());
-        var uninstall = new MenuItem { Header = "取消 P4V 接入（还原默认）" };
+        var uninstall = new MenuItem { Header = Tr("workspace.uninstallIntegration") };
         uninstall.Click += (_, _) => ApplyP4VIntegrationResult(P4VIntegration.Uninstall());
         var menu = new MenuFlyout { Items = { shortcut, resync } };
         if (status.IsFullyIntegrated || status.FileShortcut) menu.Items.Add(uninstall);
@@ -565,8 +574,8 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         header.CloseButton.Content = new PathIcon { Data = CloseTabIcon, Width = 12, Height = 12 };
         var tab = new SessionTab(header, change, icon) { Saved = saved };
         ToolTip.SetTip(header.SelectButton, title);
-        ToolTip.SetTip(header.CloseButton, "关闭标签（Ctrl+W）");
-        AutomationProperties.SetName(header.CloseButton, "关闭标签");
+        ToolTip.SetTip(header.CloseButton, Tr("workspace.closeTabTooltip"));
+        AutomationProperties.SetName(header.CloseButton, Tr("workspace.closeTab"));
         header.CloseButton.Click += (_, e) =>
         {
             e.Handled = true;
@@ -676,7 +685,7 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
     {
         if (tab.Refreshing || tab.Saved is not { Changelist: int number, Workspace: { } root } saved) return;
         tab.Refreshing = true;
-        view.SetRefreshMessage("正在重新读取文件和差异…");
+        view.SetRefreshMessage(Tr("workspace.refreshingDiff"));
         try
         {
             var change = await changelists.ReadAsync(number, root, closing.Token, saved.Connection);
@@ -692,7 +701,7 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
         catch (Exception error)
         {
             if (!disposed && tab.Content == view)
-                view.SetRefreshMessage("刷新失败，仍显示上次内容。 " + error.GetBaseException().Message);
+                view.SetRefreshMessage(Tr("workspace.refreshFailed", error.GetBaseException().Message));
         }
         finally { tab.Refreshing = false; }
     }

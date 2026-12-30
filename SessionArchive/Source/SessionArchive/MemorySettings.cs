@@ -28,7 +28,7 @@ internal sealed class MemorySettingsFile(string directory)
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            return JsonNode.Parse(reader.ReadToEnd()) as JsonObject ?? throw new JsonException("配置必须是 JSON 对象。");
+            return JsonNode.Parse(reader.ReadToEnd()) as JsonObject ?? throw new JsonException(ArchiveText.Resolve("settings.error.notObject", "配置必须是 JSON 对象。"));
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
@@ -62,21 +62,21 @@ internal sealed class MemorySettingsFile(string directory)
         if (!Uri.TryCreate(settings.EmbedderUrl, UriKind.Absolute, out var endpoint)
             || endpoint.Scheme is not ("http" or "https") || endpoint.UserInfo.Length != 0
             || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
-            throw new ArgumentException("请填写不含账号、密钥或查询参数的 HTTP(S) Embedding 接口地址。");
+            throw new ArgumentException(ArchiveText.Resolve("settings.error.embedderUrl", "请填写不含账号、密钥或查询参数的 HTTP(S) Embedding 接口地址。"));
         if (settings.EmbedderModel.Length == 0 || settings.LlmProvider.Length == 0 || settings.LlmModel.Length == 0)
-            throw new ArgumentException("请填写 Embedding 模型、LLM 渠道和模型。");
+            throw new ArgumentException(ArchiveText.Resolve("settings.error.requiredModels", "请填写 Embedding 模型、LLM 渠道和模型。"));
         if (settings.EmbeddingDims <= 0 || !double.IsFinite(settings.BackfillDays) || settings.BackfillDays < 0)
-            throw new ArgumentException("向量维度必须为正整数，首次回补天数不能为负数。");
+            throw new ArgumentException(ArchiveText.Resolve("settings.error.dimsOrDays", "向量维度必须为正整数，首次回补天数不能为负数。"));
         if (!File.Exists(Path.GetFullPath(settings.EmbedderKeyFile.Length == 0 ? "embedder.key" : settings.EmbedderKeyFile, directory)))
-            throw new ArgumentException("找不到 Embedding 密钥文件。请填写路径，或将文件放在记忆目录下并命名为 embedder.key。");
+            throw new ArgumentException(ArchiveText.Resolve("settings.error.keyFile", "找不到 Embedding 密钥文件。请填写路径，或将文件放在记忆目录下并命名为 embedder.key。"));
 
         var document = Read(FilePath);
         var existed = document != null;
         var current = Decode(document ?? ReadLegacy());
         if (current != original)
-            throw new InvalidOperationException("配置已在别处修改，请重新读取后再保存。");
+            throw new InvalidOperationException(ArchiveText.Resolve("settings.error.conflict", "配置已在别处修改，请重新读取后再保存。"));
         if (HasVectorIndex && (settings.EmbedderModel != current.EmbedderModel || settings.EmbeddingDims != current.EmbeddingDims))
-            throw new InvalidOperationException("已有向量库，不能直接更换 Embedding 模型或维度。请先安排向量索引迁移。");
+            throw new InvalidOperationException(ArchiveText.Resolve("settings.error.vectorLocked", "已有向量库，不能直接更换 Embedding 模型或维度。请先安排向量索引迁移。"));
 
         document ??= new JsonObject();
         document["embedder_url"] = settings.EmbedderUrl;

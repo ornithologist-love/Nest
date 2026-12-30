@@ -11,7 +11,7 @@ internal sealed record FileID(ScopeID Scope, ChangeLayer Version, string Path);
 internal sealed record ChangeProvider(string Name, IconId Icon, string Action, string Menu, bool MultipleScopes = false);
 
 internal sealed record ChangeSource(string ID, string Name, ChangeProvider Provider, string Location, string Detail,
-    ChangeScope[] Scopes, Func<Task> Refresh, Action Manage, Func<Task> Remove, string? Status = null, bool Failed = false,
+    ChangeScope[] Scopes, Func<Task> Refresh, Action? Manage, Func<Task>? Remove, string? Status = null, bool Failed = false,
     string? ParentID = null)
 {
     internal P4WorkspaceRecord? P4Workspace { get; init; }
@@ -64,17 +64,17 @@ internal sealed record ChangeSection(ChangeLayer ID, ReviewFile[] Files, Func<Ta
     public ReviewFile? Find(string path) => Array.Find(Files, f => f.ID.Path == path);
     public string Title => ID switch
     {
-        ChangeLayer.Index => T("暂存的更改", "Staged changes"),
-        ChangeLayer.Conflict => T("冲突", "Conflicts"),
-        ChangeLayer.Opened => T("已打开", "Opened"),
-        ChangeLayer.Shelf => T("已搁置", "Shelved"),
-        _ => T("更改", "Changes")
+        ChangeLayer.Index => Tr("review.layer.stagedChanges"),
+        ChangeLayer.Conflict => Tr("conflicts.title"),
+        ChangeLayer.Opened => Tr("review.layer.opened"),
+        ChangeLayer.Shelf => Tr("review.layer.shelved"),
+        _ => Tr("commit.group.changes")
     };
     public string ShortTitle => ID switch
     {
-        ChangeLayer.Index => T("已暂存", "Staged"),
-        ChangeLayer.Worktree => T("未暂存", "Unstaged"),
-        ChangeLayer.Local => T("本地", "Local"),
+        ChangeLayer.Index => Tr("review.layer.staged"),
+        ChangeLayer.Worktree => Tr("review.layer.unstaged"),
+        ChangeLayer.Local => Tr("branches.section.local"),
         _ => Title
     };
 }

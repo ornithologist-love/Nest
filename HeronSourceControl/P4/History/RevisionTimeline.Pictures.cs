@@ -36,7 +36,7 @@ public sealed partial class RevisionTimeline
                     catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException))
                     {
                         // The thumbnail table or its payload can be outside this bounded read.
-                        throw new InvalidDataException("无法从包头读取缩略图。可读取完整包看图，或按 Ctrl+Enter 查看属性。", e);
+                        throw new InvalidDataException(Tr("history.thumbnailHeaderFailed"), e);
                     }
                 }, token);
             }
@@ -58,7 +58,7 @@ public sealed partial class RevisionTimeline
     void ChangeMode()
     {
         var sheet = SheetMode.IsChecked == true;
-        SheetMode.Content = sheet ? "查看大图" : "按图找版本";
+        SheetMode.Content = sheet ? Tr("history.viewLargeImage") : Tr("history.findByImage");
         TimelineNavigation.IsVisible = !sheet;
         PictureTiles.IsVisible = PageNavigation.IsVisible = sheet;
         if (!sheet)
@@ -101,31 +101,31 @@ public sealed partial class RevisionTimeline
         ClearTiles();
         ReleasePicture();
         Picture.IsVisible = TextContent.IsVisible = ReadFullThumbnail.IsVisible = false;
-        PageNumbers.Text = $"正在读取 #{last} 及之前的版本…";
-        Status.Text = "正在读取图片历史…";
+        PageNumbers.Text = Tr("history.readingBefore", last);
+        Status.Text = Tr("history.readingImageHistory");
         try
         {
             var page = await source.ReadHistoryAsync(root, connection, depot, last, token, PageSize);
             token.ThrowIfCancellationRequested();
-            if (page.Revisions.Count == 0) throw new IOException("未找到这一页的文件版本。");
+            if (page.Revisions.Count == 0) throw new IOException(Tr("history.noRevisionsOnPage"));
             nextOlder = page.NextRevision;
             NewerPage.IsEnabled = last < (int)Revisions.Maximum;
             OlderPage.IsEnabled = nextOlder != null;
             Status.Text = "";
-            PageNumbers.Text = $"#{page.Revisions[0].Version.Revision} – #{page.Revisions[^1].Version.Revision}   /   共 {(int)Revisions.Maximum} 版";
+            PageNumbers.Text = Tr("history.pageRange", page.Revisions[0].Version.Revision, page.Revisions[^1].Version.Revision, (int)Revisions.Maximum);
             var pending = new List<Task>();
             foreach (var row in page.Revisions)
             {
                 var image = new Image { Stretch = Stretch.Uniform };
                 var state = new TextBlock
                 {
-                    Text = row.IsAbsent ? "此版已删除" : row.IsPurged ? "内容已归档" : "正在读取…",
+                    Text = row.IsAbsent ? Tr("history.revisionDeleted") : row.IsPurged ? Tr("history.contentArchived") : Tr("history.reading"),
                     VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
                 };
                 var name = new TextBlock { Text = Badge(row) + row.Caption, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold };
                 var note = new TextBlock
                 {
-                    Text = $"{row.Time?.ToLocalTime():yyyy-MM-dd}   {row.Description.Split('\n', 2)[0].Trim()}",
+                    Text = $"{(row.Time is { } time ? time.ToLocalTime().ToString("yyyy-MM-dd", Catalog.FormatCulture) : "")}   {row.Description.Split('\n', 2)[0].Trim()}",
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 };
                 note.Classes.Add("textMeta");
@@ -156,7 +156,7 @@ public sealed partial class RevisionTimeline
             if (!token.IsCancellationRequested)
             {
                 Status.Text = error.GetBaseException().Message;
-                PageNumbers.Text = "读取失败";
+                PageNumbers.Text = Tr("history.readFailed");
                 NewerPage.IsEnabled = last < (int)Revisions.Maximum;
             }
         }
@@ -171,7 +171,7 @@ public sealed partial class RevisionTimeline
             if (token.IsCancellationRequested) { bitmap?.Dispose(); return; }
             if (bitmap == null)
             {
-                state.Text = "无内嵌缩略图";
+                state.Text = Tr("history.noEmbeddedThumbnail");
                 return;
             }
             image.Source = bitmap;
@@ -182,8 +182,8 @@ public sealed partial class RevisionTimeline
         catch (Exception error)
         {
             if (token.IsCancellationRequested) return;
-            state.Text = error is InvalidDataException && IsPackage ? "回车放大，可读取完整包" :
-                IsPackage ? "未能读取缩略图" : "无法预览此版";
+            state.Text = error is InvalidDataException && IsPackage ? Tr("history.enterToEnlarge") :
+                IsPackage ? Tr("history.thumbnailFailed") : Tr("history.cannotPreviewRevision");
             ToolTip.SetTip(state, error.Message);
         }
     }
@@ -193,7 +193,7 @@ public sealed partial class RevisionTimeline
 
     sealed record PicturePair(P4AssetRevision Older, P4AssetRevision Newer)
     {
-        public string Label => $"对比 #{Older.Revision} → #{Newer.Revision}";
+        public string Label => Tr("common.diffRange", Older.Revision, Newer.Revision);
 
         public static PicturePair? From(P4HistoryRevision? a, P4HistoryRevision? b)
         {
@@ -214,20 +214,20 @@ public sealed partial class RevisionTimeline
         PinPicture.IsVisible = SheetMode.IsVisible && Revisions.Maximum > 1;
         PinPicture.IsEnabled = pinnedPicture != null ||
             current is { IsAbsent: false } && P4ChangelistSource.CanDiffSubmitted(current);
-        PinPicture.Content = pinnedPicture != null ? $"取消固定 #{pinnedPicture.Version.Revision}" :
-            current != null ? $"固定 #{current.Version.Revision} 做对比" : "固定一版做对比";
+        PinPicture.Content = pinnedPicture != null ? Tr("history.unpinRevision", pinnedPicture.Version.Revision) :
+            current != null ? Tr("history.pinRevision", current.Version.Revision) : Tr("history.pinOne");
         var pair = SelectedPair();
         ComparePictures.IsVisible = pair != null;
         ComparePictures.Content = pair?.Label;
         if (!SheetMode.IsVisible) return;
         if (pinnedPicture != null && current != null)
-            Detail.Text = pair == null ? $"已固定 #{pinnedPicture.Version.Revision}，请再选一个不同的可对比版本。"
-                : $"Ctrl+D {pair.Label} · Ctrl+Shift+D 取消固定";
+            Detail.Text = pair == null ? Tr("history.pinnedNeedOther", pinnedPicture.Version.Revision)
+                : Tr("history.pinShortcutHint", pair.Label);
         else if (SheetMode.IsChecked == true)
-            Detail.Text = "双击放大。拖到另一版或按住 Ctrl 选两版后按 Ctrl+D 对比。跨页可先固定一版。";
+            Detail.Text = Tr("history.pictureHelp");
         else
-            Detail.Text = IsPackage ? "包内缩略图 · Ctrl+Enter 查看属性 · Ctrl+D 与前一版对比"
-                : "只读预览 · 本地文件保持不变";
+            Detail.Text = IsPackage ? Tr("history.packageThumbnailHelp")
+                : Tr("history.readOnlyPreview");
     }
 
     void OnPinPicture(object? sender, RoutedEventArgs e)
@@ -255,7 +255,7 @@ public sealed partial class RevisionTimeline
         {
             SelectVersion(null);
             var label = SelectedPair()?.Label;
-            Caption.Text = label == null ? "请选择两个可对比的版本。" : $"{label} · 按 Ctrl+D 查看差异";
+            Caption.Text = label == null ? Tr("history.selectTwoRevisions") : Tr("history.ctrlDToDiff", label);
             return;
         }
         if (PictureTiles.SelectedItem is not ListBoxItem { Tag: P4HistoryRevision row, Content: Grid tile })
@@ -273,27 +273,27 @@ public sealed partial class RevisionTimeline
         if (SelectedPair() is { } pair) menu.Add(pair.Label, CompareSelectedPictures, Key.D);
         if (PictureTiles.SelectedItem is not ListBoxItem { Tag: P4HistoryRevision row } ||
             current?.Version != row.Version) return;
-        menu.Add($"查看大图 #{row.Version.Revision}", () => ShowLarge(row), Key.Enter, KeyModifiers.None,
+        menu.Add(Tr("history.viewLargeRevision", row.Version.Revision), () => ShowLarge(row), Key.Enter, KeyModifiers.None,
             !row.IsAbsent && !row.IsPurged);
         if (InspectAsset.IsVisible)
-            menu.Add("查看资产属性", () => OnInspectAsset(null, new()), Key.Enter, KeyModifiers.Control, InspectAsset.IsEnabled);
+            menu.Add(Tr("history.viewAssetProperties"), () => OnInspectAsset(null, new()), Key.Enter, KeyModifiers.Control, InspectAsset.IsEnabled);
         if (PinPicture.IsVisible)
             menu.Add((string)PinPicture.Content!, () => OnPinPicture(null, new()), Key.D, P4ListMenu.CtrlShift, PinPicture.IsEnabled);
-        menu.Add("与前一版对比", () => Close(new TimelineResult(row.Version, Start: HistoryStart.Previous)),
+        menu.Add(Tr("common.diffWithPrevious"), () => Close(new TimelineResult(row.Version, Start: HistoryStart.Previous)),
             pinnedPicture == null ? Key.D : Key.None, enabled: !row.IsPurged);
-        menu.Add("与本地文件对比", () => Close(new TimelineResult(row.Version, Start: HistoryStart.Local)),
+        menu.Add(Tr("common.diffWithLocal"), () => Close(new TimelineResult(row.Version, Start: HistoryStart.Local)),
             enabled: !row.IsPurged);
-        menu.Add("定位到历史", () => OnLocate(null, new()));
-        if (ViewCL.IsVisible) menu.Add($"查看提交 CL {row.Change}", () => OnChange(null, new()));
+        menu.Add(Tr("history.locateInHistory"), () => OnLocate(null, new()));
+        if (ViewCL.IsVisible) menu.Add(Tr("common.viewSubmittedChange", row.Change), () => OnChange(null, new()));
         if (CopyRevision.IsVisible)
-            menu.Add($"另存 #{row.Version.Revision} 到工作区外…", () => OnSaveCopy(null, new()), Key.S, enabled: CopyRevision.IsEnabled);
+            menu.Add(Tr("common.saveOutside", row.Version.Revision), () => OnSaveCopy(null, new()), Key.S, enabled: CopyRevision.IsEnabled);
         if (Fetch.IsVisible)
-            menu.Add($"获取 #{row.Version.Revision} 到本地…", () => OnFetch(null, new()),
+            menu.Add(Tr("common.getRevisionNumber", row.Version.Revision), () => OnFetch(null, new()),
                 Key.G, KeyModifiers.Control | KeyModifiers.Alt, Fetch.IsEnabled);
         menu.Group();
-        menu.Add("复制 CL 编号", () => _ = P4ListMenu.CopyAsync(this, row.Change.ToString(),
+        menu.Add(Tr("common.copyChangeNumber"), () => _ = P4ListMenu.CopyAsync(this, row.Change.ToString(),
             message => Detail.Text = message), Key.C);
-        menu.Add("复制带版本的路径", () => _ = P4ListMenu.CopyAsync(this, row.Version.Spec,
+        menu.Add(Tr("common.copyRevisionPath"), () => _ = P4ListMenu.CopyAsync(this, row.Version.Spec,
             message => Detail.Text = message), Key.C, P4ListMenu.CtrlShift);
     }
 

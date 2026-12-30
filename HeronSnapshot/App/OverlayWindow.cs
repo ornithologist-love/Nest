@@ -65,8 +65,8 @@ internal sealed class OverlayWindow : Window
     private readonly List<CaptureMark> marks = [];
     private readonly Stack<CaptureMark[]> undoStates = [];
     private Popup? colorPopup, texturePopup;
-    private (string Name, IBrush Ink) color = CaptureUi.Palette[0];
-    private (string Name, IBrush Ink)? renderedColor;
+    private (string Id, IBrush Ink) color = CaptureUi.Palette[0];
+    private (string Id, IBrush Ink)? renderedColor;
     private MosaicTexture mosaicTexture = MosaicTexture.Coarse;
     private MosaicTexture? renderedTexture;
     private string? renderedConfirmMode;
@@ -120,7 +120,7 @@ internal sealed class OverlayWindow : Window
                 p => new Point(selection.X + p.X * sx, selection.Y + p.Y * sy), sx)));
             markTool = MarkKind.Freehand;
         }
-        Title = document == null ? "HeronSnapshot — 选区" : "HeronSnapshot — 编辑贴图";
+        Title = document == null ? Tr("overlay.title") : Tr("overlay.editPinTitle");
         WindowDecorations = WindowDecorations.None;
         CanResize = false;
         ShowInTaskbar = false;
@@ -159,18 +159,18 @@ internal sealed class OverlayWindow : Window
 
         // Top-center floating mode & source bar (Feishu / Lark style)
         var modeSegment = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        photo = AddTop(CaptureIconKind.Photo, "截图", "V", () => SetRecording(false), modeSegment);
-        video = AddTop(CaptureIconKind.Video, "录屏", "V", () => SetRecording(true), modeSegment, ButtonTone.Danger);
+        photo = AddTop(CaptureIconKind.Photo, Tr("overlay.capture"), "V", () => SetRecording(false), modeSegment);
+        video = AddTop(CaptureIconKind.Video, Tr("overlay.record"), "V", () => SetRecording(true), modeSegment, ButtonTone.Danger);
         photo.IsVisible = CaptureFeatures.Screenshots;
         video.IsVisible = CaptureFeatures.Recording;
 
         var topRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         topRow.Children.Add(CaptureUi.SegmentedTrack(modeSegment));
         topRow.Children.Add(CaptureUi.Divider());
-        screens = AddTop(CaptureIconKind.Screen, "整屏", "C", SelectScreen, topRow);
-        windowList = AddTop(CaptureIconKind.WindowList, "窗口列表", "W", ToggleWindowList, topRow);
+        screens = AddTop(CaptureIconKind.Screen, Tr("overlay.fullScreen"), "C", SelectScreen, topRow);
+        windowList = AddTop(CaptureIconKind.WindowList, Tr("overlay.windowList"), "W", ToggleWindowList, topRow);
         topRow.Children.Add(CaptureUi.Divider());
-        var topClose = CaptureUi.IconButton(CaptureIconKind.Close, "取消", "Esc", tone: ButtonTone.Danger);
+        var topClose = CaptureUi.IconButton(CaptureIconKind.Close, Tr("overlay.cancel"), "Esc", tone: ButtonTone.Danger);
         topClose.Click += (_, _) => Close();
         topRow.Children.Add(topClose);
         topBar = CaptureUi.Panel(topRow);
@@ -179,13 +179,13 @@ internal sealed class OverlayWindow : Window
         // Screenshot selection-anchored compact icon toolbar
         var row = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        AddMark(CaptureIconKind.Rectangle, "矩形", MarkKind.Rectangle);
-        AddMark(CaptureIconKind.Ellipse, "椭圆", MarkKind.Ellipse);
-        AddMark(CaptureIconKind.Arrow, "箭头", MarkKind.Arrow);
-        AddMark(CaptureIconKind.Freehand, "手写笔", MarkKind.Freehand);
-        AddMark(CaptureIconKind.Text, "文字", MarkKind.Text);
-        AddMark(CaptureIconKind.Mosaic, "马赛克", MarkKind.Mosaic);
-        palette = CaptureUi.SquareButton(CaptureIcons.ColorSwatch(color.Ink), "颜色");
+        AddMark(CaptureIconKind.Rectangle, Tr("overlay.rectangle"), MarkKind.Rectangle);
+        AddMark(CaptureIconKind.Ellipse, Tr("overlay.ellipse"), MarkKind.Ellipse);
+        AddMark(CaptureIconKind.Arrow, Tr("overlay.arrow"), MarkKind.Arrow);
+        AddMark(CaptureIconKind.Freehand, Tr("overlay.freehand"), MarkKind.Freehand);
+        AddMark(CaptureIconKind.Text, Tr("overlay.text"), MarkKind.Text);
+        AddMark(CaptureIconKind.Mosaic, Tr("overlay.mosaic"), MarkKind.Mosaic);
+        palette = CaptureUi.SquareButton(CaptureIcons.ColorSwatch(color.Ink), Tr("overlay.color"));
         palette.Click += (_, _) => TogglePalette();
         row.Children.Add(palette);
         texture = AddIcon(TextureIcon(mosaicTexture), TextureName(mosaicTexture), null, ToggleTextures);
@@ -193,17 +193,17 @@ internal sealed class OverlayWindow : Window
         divDraw = CaptureUi.Divider();
         row.Children.Add(divDraw);
 
-        undo = AddIcon(CaptureIconKind.Undo, "撤销", "Ctrl+Z", UndoMark);
-        ocr = AddIcon(CaptureIconKind.Ocr, "OCR 取字", null, RecognizeText);
-        pointer = AddIcon(CaptureIconKind.Pointer, "包含光标", null, () => { includePointer = !includePointer; Refresh(); });
+        undo = AddIcon(CaptureIconKind.Undo, Tr("overlay.undo"), "Ctrl+Z", UndoMark);
+        ocr = AddIcon(CaptureIconKind.Ocr, Tr("overlay.ocr"), null, RecognizeText);
+        pointer = AddIcon(CaptureIconKind.Pointer, Tr("overlay.includePointer"), null, () => { includePointer = !includePointer; Refresh(); });
 
         divActions = CaptureUi.Divider();
         row.Children.Add(divActions);
 
-        cancel = AddIcon(CaptureIconKind.Close, "取消", "Esc", Close, tone: ButtonTone.Danger);
-        pin = AddIcon(CaptureIconKind.Pin, "贴图", "Ctrl+T", () => Accept(CaptureAction.PinImage));
-        save = AddIcon(CaptureIconKind.Save, "保存 PNG", null, () => Accept(CaptureAction.SaveImage));
-        confirm = AddIcon(CaptureIconKind.Copy, "复制截图", "Enter", Confirm, tone: ButtonTone.Accent);
+        cancel = AddIcon(CaptureIconKind.Close, Tr("overlay.cancel"), "Esc", Close, tone: ButtonTone.Danger);
+        pin = AddIcon(CaptureIconKind.Pin, Tr("overlay.pin"), "Ctrl+T", () => Accept(CaptureAction.PinImage));
+        save = AddIcon(CaptureIconKind.Save, Tr("overlay.savePng"), null, () => Accept(CaptureAction.SaveImage));
+        confirm = AddIcon(CaptureIconKind.Copy, Tr("overlay.copy"), "Enter", Confirm, tone: ButtonTone.Accent);
 
         toolbar = CaptureUi.Panel(row);
         controls.Children.Add(toolbar);
@@ -231,27 +231,27 @@ internal sealed class OverlayWindow : Window
         recRow.Children.Add(recordSizeLabel);
         recRow.Children.Add(CaptureUi.Divider());
 
-        recordPointerBtn = CaptureUi.TextButton("光标", CaptureIconKind.Pointer, tone: ButtonTone.Accent);
+        recordPointerBtn = CaptureUi.TextButton(Tr("overlay.pointer"), CaptureIconKind.Pointer, tone: ButtonTone.Accent);
         recordPointerBtn.Click += (_, _) => { recordIncludePointer = !recordIncludePointer; Refresh(); };
         recRow.Children.Add(recordPointerBtn);
 
-        recordCountdownBtn = CaptureUi.TextButton("3秒倒计时", CaptureIconKind.Timer, tone: ButtonTone.Accent);
+        recordCountdownBtn = CaptureUi.TextButton(Tr("overlay.countdown"), CaptureIconKind.Timer, tone: ButtonTone.Accent);
         recordCountdownBtn.Click += (_, _) => { useCountdown = !useCountdown; Refresh(); };
         recRow.Children.Add(recordCountdownBtn);
 
         recRow.Children.Add(CaptureUi.Divider());
-        systemAudio = new CheckBox { Content = "系统声音", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-        microphone = new CheckBox { Content = "麦克风", IsChecked = false, VerticalAlignment = VerticalAlignment.Center };
+        systemAudio = new CheckBox { Content = Tr("overlay.systemAudio"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+        microphone = new CheckBox { Content = Tr("overlay.microphone"), IsChecked = false, VerticalAlignment = VerticalAlignment.Center };
         recRow.Children.Add(systemAudio);
         recRow.Children.Add(microphone);
 
         recRow.Children.Add(CaptureUi.Divider());
 
-        var recCancel = CaptureUi.IconButton(CaptureIconKind.Close, "取消", "Esc", tone: ButtonTone.Danger);
+        var recCancel = CaptureUi.IconButton(CaptureIconKind.Close, Tr("overlay.cancel"), "Esc", tone: ButtonTone.Danger);
         recCancel.Click += (_, _) => Close();
         recRow.Children.Add(recCancel);
 
-        recordStartBtn = CaptureUi.TextButton("开始录屏", CaptureIconKind.RecordStart, "Enter", ButtonTone.Danger);
+        recordStartBtn = CaptureUi.TextButton(Tr("overlay.startRecording"), CaptureIconKind.RecordStart, "Enter", ButtonTone.Danger);
         recordStartBtn.Margin = new Thickness(4, 0, 0, 0);
         CaptureUi.Highlight(recordStartBtn, true, primary: true, tone: ButtonTone.Danger);
         recordStartBtn.Click += (_, _) => BeginRecordFlow();
@@ -287,7 +287,7 @@ internal sealed class OverlayWindow : Window
         };
         var countdownHint = CaptureUi.Badge(new TextBlock
         {
-            Text = "即将开始录屏 · 按 Esc 取消",
+            Text = Tr("overlay.countdownHint"),
             Foreground = CaptureUi.Muted,
             FontSize = 11.5
         });
@@ -440,7 +440,7 @@ internal sealed class OverlayWindow : Window
         {
             renderedColor = color;
             palette.Content = CaptureIcons.ColorSwatch(color.Ink);
-            string colorLabel = $"颜色 · {color.Name}";
+            string colorLabel = Tr("overlay.colorNamed", CaptureUi.ColorLabel(color.Id));
             CaptureUi.SetToolTip(palette, colorLabel);
             AutomationProperties.SetName(palette, colorLabel);
         }
@@ -467,7 +467,7 @@ internal sealed class OverlayWindow : Window
         if (renderedRecognizing != recognizing)
         {
             renderedRecognizing = recognizing;
-            string ocrLabel = recognizing ? "正在识别文字…" : "OCR 取字";
+            string ocrLabel = recognizing ? Tr("overlay.ocrBusy") : Tr("overlay.ocr");
             CaptureUi.SetToolTip(ocr, ocrLabel);
             AutomationProperties.SetName(ocr, ocrLabel);
         }
@@ -486,8 +486,8 @@ internal sealed class OverlayWindow : Window
         {
             renderedConfirmMode = confirmMode;
             (CaptureIconKind icon, string label, string shortcut) = confirmMode == "edit"
-                ? (CaptureIconKind.Check, "完成编辑", "Enter")
-                : (CaptureIconKind.Copy, "复制截图", "Enter");
+                ? (CaptureIconKind.Check, Tr("overlay.finishEdit"), "Enter")
+                : (CaptureIconKind.Copy, Tr("overlay.copy"), "Enter");
             confirm.Content = CaptureIcons.Create(icon, 16);
             CaptureUi.SetToolTip(confirm, label, shortcut);
             AutomationProperties.SetName(confirm, label);
@@ -503,12 +503,12 @@ internal sealed class OverlayWindow : Window
         bool showRecordBar = selected && recording && idle && picker == null;
         if (showRecordBar)
         {
-            string prefix = selectedWindow != null ? "窗口  " : "";
+            string prefix = selectedWindow != null ? Tr("overlay.windowPrefix") : "";
             recordSizeLabel.Text = $"{prefix}{selection.Width:0} × {selection.Height:0}";
             CaptureUi.Highlight(recordPointerBtn, recordIncludePointer, tone: ButtonTone.Accent);
-            CaptureUi.SetToolTip(recordPointerBtn, recordIncludePointer ? "录制光标：开启" : "录制光标：关闭");
+            CaptureUi.SetToolTip(recordPointerBtn, recordIncludePointer ? Tr("overlay.pointerOn") : Tr("overlay.pointerOff"));
             CaptureUi.Highlight(recordCountdownBtn, useCountdown, tone: ButtonTone.Accent);
-            CaptureUi.SetToolTip(recordCountdownBtn, useCountdown ? "录屏前 3 秒倒计时：开启" : "录屏前 3 秒倒计时：关闭（立即开录）");
+            CaptureUi.SetToolTip(recordCountdownBtn, useCountdown ? Tr("overlay.countdownOn") : Tr("overlay.countdownOff"));
             recordStartBtn.IsEnabled = selection.Width >= 2 && selection.Height >= 2;
         }
         recordBar.IsVisible = showRecordBar ;
@@ -616,7 +616,7 @@ internal sealed class OverlayWindow : Window
                 return;
             }
 
-            string prefix = editingPin != null ? "编辑贴图  " : selectedWindow != null ? "窗口  " : "";
+            string prefix = editingPin != null ? Tr("overlay.editPinPrefix") : selectedWindow != null ? Tr("overlay.windowPrefix") : "";
             string nextText = $"{prefix}{selection.Width:0} × {selection.Height:0}";
             if (selectionLabel.Text != nextText) selectionLabel.Text = nextText;
             selectionLabel.Foreground = CaptureUi.Text;
@@ -629,8 +629,8 @@ internal sealed class OverlayWindow : Window
         else
         {
             selectionLabel.Text = pickScreen
-                ? (recording ? "单击选择要录制的显示器" : "单击选择显示器")
-                : (recording ? "单击选窗口 · 拖动框选录屏区域" : "单击选窗口 · 拖动框选");
+                ? (recording ? Tr("overlay.pickRecordDisplay") : Tr("overlay.pickDisplay"))
+                : (recording ? Tr("overlay.pickRecordRegion") : Tr("overlay.pickRegion"));
             selectionLabel.Foreground = CaptureUi.Muted;
             selectionLabel.FontFamily = new FontFamily("Segoe UI");
             selectionBadge.IsVisible = true;
@@ -821,8 +821,8 @@ internal sealed class OverlayWindow : Window
         var swatches = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var item in CaptureUi.Palette)
         {
-            bool active = item.Name == color.Name;
-            var swatchBtn = CaptureUi.SquareButton(CaptureIcons.ColorSwatch(item.Ink, selected: active), item.Name);
+            bool active = item.Id == color.Id;
+            var swatchBtn = CaptureUi.SquareButton(CaptureIcons.ColorSwatch(item.Ink, selected: active), CaptureUi.ColorLabel(item.Id));
             var chosen = item;
             swatchBtn.Click += (_, _) =>
             {
@@ -897,16 +897,16 @@ internal sealed class OverlayWindow : Window
 
     private static string TextureShortName(MosaicTexture value) => value switch
     {
-        MosaicTexture.Fine => "细格",
-        MosaicTexture.Grain => "颗粒",
-        _ => "粗格"
+        MosaicTexture.Fine => Tr("overlay.mosaicFine"),
+        MosaicTexture.Grain => Tr("overlay.mosaicGrain"),
+        _ => Tr("overlay.mosaicCoarse")
     };
 
     private static string TextureName(MosaicTexture value) => value switch
     {
-        MosaicTexture.Fine => "细格马赛克",
-        MosaicTexture.Grain => "颗粒马赛克",
-        _ => "粗格马赛克"
+        MosaicTexture.Fine => Tr("overlay.mosaicFineName"),
+        MosaicTexture.Grain => Tr("overlay.mosaicGrainName"),
+        _ => Tr("overlay.mosaicCoarseName")
     };
 
     private void BeginDrag(object? sender, PointerPressedEventArgs e)
@@ -1110,7 +1110,7 @@ internal sealed class OverlayWindow : Window
             FontWeight = FontWeight.SemiBold, AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Left
         };
-        AutomationProperties.SetName(box, "截图文字");
+        AutomationProperties.SetName(box, Tr("overlay.textAutomation"));
         textEditor = box;
         textLayer.Children.Add(box);
         Refresh();
@@ -1238,14 +1238,14 @@ internal sealed class OverlayWindow : Window
             if (closed || recording) return;
             if (string.IsNullOrWhiteSpace(text))
             {
-                CaptureDialog.Show("选区里没有识别到文字。", "OCR 取字", this);
+                CaptureDialog.Show(Tr("overlay.ocrEmpty"), Tr("overlay.ocr"), this);
                 return;
             }
             await new OcrTextWindow(text, activeDisplay.WorkArea).ShowDialog(this);
         }
         catch (Exception ex)
         {
-            if (!closed) CaptureDialog.Show(ex.Message, "OCR 取字", this);
+            if (!closed) CaptureDialog.Show(ex.Message, Tr("overlay.ocr"), this);
         }
         finally
         {
@@ -1292,7 +1292,7 @@ internal sealed class OverlayWindow : Window
 
     private Bitmap Crop(CaptureRect bounds)
     {
-        var pixels = snapshot ?? throw new InvalidOperationException("The screenshot has no frozen desktop image.");
+        var pixels = snapshot ?? throw new InvalidOperationException(Tr("errors.noFrozenDesktop"));
         var sourceBounds = AsRect(desktop);
         var clip = AsRect(bounds).Intersect(sourceBounds);
         var result = new RenderTargetBitmap(new PixelSize(bounds.Width, bounds.Height), new Vector(96, 96));

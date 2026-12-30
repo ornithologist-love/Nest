@@ -28,7 +28,7 @@ internal sealed class VideoPreviewHost(string path) : NativeControlHost
         try
         {
             if (!SetWindowSubclass(window, subclass, 1, 0))
-                throw new InvalidOperationException("Unable to install the video surface paint handler.");
+                throw new InvalidOperationException(Tr("errors.previewPaint"));
             var hr = MFPCreateMediaPlayer(path, false, 0, 0, window, out player);
             CheckPlaybackResult(hr, "Open recording preview");
         }

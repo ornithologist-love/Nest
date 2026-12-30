@@ -118,7 +118,7 @@ internal static class MarkdownBodyRenderer
                     switch (inline)
                     {
                         case LinkInline { IsImage: true } image:
-                            AddText(output, "[图片："); Append(image, output); AddText(output, "]");
+                            AddText(output, Tr("markdown.imageAlt")); Append(image, output); AddText(output, "]");
                             break;
                         case LinkInline or AutolinkInline when links[inline.Span.Start].FirstOrDefault() is { } link:
                             var start = position;

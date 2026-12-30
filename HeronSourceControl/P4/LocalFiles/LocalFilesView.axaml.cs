@@ -18,36 +18,36 @@ internal sealed record LocalFileRow(P4LocalFile File, string Name, bool StatusKn
 {
     public Bitmap Icon => File.IsFolder ? P4VIcons.DepotFolderIcon : P4VIcons.ForAction(File.Action, false, false);
     public string Change => !File.Open ? "" : File.Change == 0 ? "default" : File.Change.ToString();
-    public string Occupied => File.Locked ? $"独占 · {File.Others}" : File.OurLock ? $"我锁定提交  {File.Others}" :
-        File.SubmitLock.Length > 0 ? $"锁定提交 · {File.SubmitLock}" : File.Others.Length != 0 ? File.Others :
-        File.Exclusive ? File.Open ? "我独占" : "独占签出" : "";
+    public string Occupied => File.Locked ? Tr("files.occupied.exclusive", File.Others) : File.OurLock ? Tr("files.occupied.ourLock", File.Others) :
+        File.SubmitLock.Length > 0 ? Tr("files.occupied.submitLock", File.SubmitLock) : File.Others.Length != 0 ? File.Others :
+        File.Exclusive ? File.Open ? Tr("files.occupied.iExclusive") : Tr("common.exclusiveCheckout") : "";
     public bool Alert => File.LocalEdit || File.Unresolved;
     public string Versions => File.Head > 0 ? $"{(File.Have > 0 ? $"#{File.Have}" : "—")} / #{File.Head}" : "";
     public bool Synced => StatusKnown && !File.IsFolder && File.Have > 0 && !File.NeedsSync && !File.Open &&
         !File.LocalEdit && !File.ContentUnchecked;
     public string State => File switch
     {
-        { IsFolder: true } => File.Exists ? "文件夹" : "未拉取的文件夹",
-        _ when !StatusKnown => "状态未知",
-        { Unresolved: true } => "待解决",
-        _ when P4ChangelistSource.IsStructuralConflict(File) => "已签出 · 路径冲突",
-        { CanMergeLatest: true } => "已签出 · 需拉新",
-        { Action: "move/add" } => "改名 · 新名",
-        { Action: "move/delete" } => "改名 · 原名",
-        { Action: "integrate" } => "待提交 · 合入",
-        { Action: "add" } => "待添加",
-        { Action: "delete" } => "待删除",
-        { Action: "edit" } => File.Exists ? "已签出" : "已签出 · 缺失",
+        { IsFolder: true } => File.Exists ? Tr("files.state.folder") : Tr("files.state.unsyncedFolder"),
+        _ when !StatusKnown => Tr("files.state.unknown"),
+        { Unresolved: true } => Tr("files.unresolved"),
+        _ when P4ChangelistSource.IsStructuralConflict(File) => Tr("files.state.pathConflict"),
+        { CanMergeLatest: true } => Tr("files.state.needSync"),
+        { Action: "move/add" } => Tr("files.state.renameNew"),
+        { Action: "move/delete" } => Tr("files.state.renameOld"),
+        { Action: "integrate" } => Tr("files.state.integrate"),
+        { Action: "add" } => Tr("files.state.pendingAdd"),
+        { Action: "delete" } => Tr("common.markedForDelete"),
+        { Action: "edit" } => File.Exists ? Tr("common.checkedOut") : Tr("files.state.checkedOutMissing"),
         { Open: true } => File.Action,
-        { LocalEdit: true } => "本地已改 · 未签出",
-        { Missing: true } => "本地缺失",
-        { Deleted: true } => File.Have > 0 ? "服务器已删除" : "仅在本地",
-        { Depot.Length: 0 } => "仅在本地",
-        { Have: 0 } => File.Exists ? "同名本地文件" : "未拉取",
-        { NeedsSync: true } => $"落后 {File.Head - File.Have} 版",
-        { ContentUnchecked: true } => "版本一致 · 未核对内容",
-        { ReadOnlyMapping: true } => "只读映射",
-        _ => "已同步",
+        { LocalEdit: true } => Tr("files.state.localEdit"),
+        { Missing: true } => Tr("common.localMissing"),
+        { Deleted: true } => File.Have > 0 ? Tr("files.state.depotDeleted") : Tr("files.filter.localOnly"),
+        { Depot.Length: 0 } => Tr("files.filter.localOnly"),
+        { Have: 0 } => File.Exists ? Tr("files.state.sameNameLocal") : Tr("files.state.notRetrieved"),
+        { NeedsSync: true } => Tr("files.state.behind", File.Head - File.Have),
+        { ContentUnchecked: true } => Tr("files.state.unchecked"),
+        { ReadOnlyMapping: true } => Tr("files.state.readOnly"),
+        _ => Tr("common.synced"),
     };
     public string Description => $"{File.Path}\n{State}  {Versions}  {Occupied}  {Change}  {File.FileType}\n{File.Depot}\n{File.Others}".Trim();
 }
@@ -100,7 +100,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         {
             if (updating) return;
             if (query.Length > 0 && string.IsNullOrWhiteSpace(Search.Text)) _ = NavigateAsync(folder);
-            SearchButton.Content = query.Length > 0 && query == Search.Text?.Trim() ? "清除" : "搜索";
+            SearchButton.Content = query.Length > 0 && query == Search.Text?.Trim() ? Tr("common.clear") : Tr("files.search");
         };
         SetChangelists(null);
         UpdateCommands();
@@ -150,7 +150,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         await NavigateAsync(Path.GetDirectoryName(path)!, focus: path);
         if (!IsEffectivelyVisible || disposed || reading != null) return;
         if (listing is { Warning: null } && CurrentList.SelectedItem == null)
-            SetMessage("当前目录没有这个文件，请在文件历史中核对是否已删除或改名。", true);
+            SetMessage(Tr("files.locate.missing"), true);
         FocusList();
     }
 
@@ -176,18 +176,18 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         query = search;
         Location.Text = Path.GetRelativePath(ws.Root, folder);
         Location.CaretIndex = Location.Text.Length;
-        ToolTip.SetTip(Location, $"{folder}\n粘贴本地路径或 //Depot/文件#版本号，按 Enter 定位 (Ctrl+L)");
+        ToolTip.SetTip(Location, Tr("files.nav.pathTipFull", folder));
         updating = true;
         Search.Text = search;
         updating = false;
-        SearchButton.Content = query.Length > 0 ? "清除" : "搜索";
-        SetMessage(search.Length > 0 ? "正在搜索本地文件…" : "正在读取目录和 P4 状态…");
+        SearchButton.Content = query.Length > 0 ? Tr("common.clear") : Tr("files.search");
+        SetMessage(search.Length > 0 ? Tr("files.search.working") : Tr("files.list.reading"));
         UpdateCommands();
         var initialSelectionRevision = selectionRevision;
         try
         {
             var checkWritable = Filter.SelectedIndex == 5;
-            if (checkWritable) SetMessage("正在核对未签出的本地修改…");
+            if (checkWritable) SetMessage(Tr("files.delete.checkingLocal"));
             var result = await P4ChangelistSource.ReadLocalFilesAsync(ws, folder, search, request.Token, checkWritable);
             if (request.IsCancellationRequested || disposed || workspace != ws) return;
             if (selectionRevision != initialSelectionRevision)
@@ -214,22 +214,22 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
                 if (CurrentList.SelectedItem != null) CurrentList.ScrollIntoView(CurrentList.SelectedItem);
             }
             if (refocus && CurrentList.IsEffectivelyEnabled) FocusList();
-            if (result.Warning != null) SetMessage("P4 状态不可用 · " + result.Warning, true);
-            else if (result.Rows.Any(f => f.ContentUnchecked)) SetMessage("可写文件较多，选择「未签出修改」核对内容，或点「离线改动」扫描子目录。");
-            else if (result.Truncated) SetMessage("已显示前 500 个本地匹配项，请增加搜索条件。");
-            else SetMessage(search.Length == 0 ? "双击文件查看历史，双击文件夹进入。右键可查看更多操作。" : $"当前目录及子目录 · {search}");
+            if (result.Warning != null) SetMessage(Tr("files.list.p4UnavailableWarn", result.Warning), true);
+            else if (result.Rows.Any(f => f.ContentUnchecked)) SetMessage(Tr("files.list.manyWritable"));
+            else if (result.Truncated) SetMessage(Tr("files.search.truncated"));
+            else SetMessage(search.Length == 0 ? Tr("files.list.hint") : Tr("files.search.scope", search));
             if (address != null && IsEffectivelyVisible && Location.IsKeyboardFocusWithin)
             {
                 FocusList();
                 if (address.Version is { } version)
                     HistoryRequested?.Invoke(version.DepotPath, HistoryStart.List, version);
                 else if (focus != null && CurrentList.SelectedItem == null && result.Warning == null)
-                    SetMessage("文件状态已变化，当前目录中未找到该文件。", true);
+                    SetMessage(Tr("files.locate.stateChanged"), true);
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            if (reading == request) SetMessage("已取消读取。");
+            if (reading == request) SetMessage(Tr("files.list.canceled"));
         }
         catch (Exception error)
         {
@@ -256,7 +256,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         CurrentList.ItemsSource = null;
         Files.IsVisible = FileHeader.IsVisible = !show;
         Tiles.IsVisible = GridHeader.IsVisible = show;
-        ViewButton.Content = show ? "列表" : "缩略图";
+        ViewButton.Content = show ? Tr("common.list") : Tr("files.view.thumbnails");
         tilePage = 0;
         ApplyFilter(paths.FirstOrDefault());
         P4ListMenu.RestoreSelection<LocalFileRow>(CurrentList, item => paths.Contains(item.File.Path));
@@ -294,7 +294,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
             if (focus != null) tilePage = Math.Max(0, Array.FindIndex(matches, r => P4ChangelistSource.LocalPaths.Equals(focus, r.Path))) / PageSize;
             var pages = Math.Max(1, (matches.Length + PageSize - 1) / PageSize);
             tilePage = Math.Clamp(tilePage, 0, pages - 1);
-            PageNumber.Text = $"共 {matches.Length} 项  ·  第 {tilePage + 1} / {pages} 页";
+            PageNumber.Text = Tr("files.page.status", matches.Length, tilePage + 1, pages);
             PreviousPage.IsEnabled = tilePage > 0;
             NextPage.IsEnabled = tilePage + 1 < pages;
             rows = matches.Skip(tilePage * PageSize).Take(PageSize);
@@ -323,7 +323,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         ForwardButton.IsEnabled = forwards.Count != 0;
         RootButton.IsEnabled = UpButton.IsEnabled = workspace != null &&
             (!P4ChangelistSource.LocalPaths.Equals(Path.TrimEndingDirectorySeparator(workspace.Root), folder) || query.Length > 0);
-        SyncButton.Content = any ? $"拉新所选 ({selected.Length})…" : "拉新当前目录…";
+        SyncButton.Content = any ? Tr("files.sync.selected", selected.Length) : Tr("files.sync.folder");
         SyncButton.IsEnabled = ready && (any ? selected.All(f => f.CanSync) : query.Length == 0 && Filter.SelectedIndex == 0);
         CheckoutButton.IsEnabled = ready && any && selected.All(f => f.IsFolder || f.CanEdit);
         OccupancyButton.IsVisible = single is { Depot.Length: > 0 } && (single.Others.Length > 0 || single.OurLock || single.Locked);
@@ -334,19 +334,19 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         RevertButton.IsEnabled = ready && any && selected.All(f => f.IsFolder || f.CanRevert);
         HistoryButton.IsEnabled = ready && (single is { Head: > 0, Depot.Length: > 0 } or { IsFolder: true } ||
             !any && query.Length == 0);
-        HistoryButton.Content = single?.IsFolder != false ? "目录历史" : "历史 / 取旧版";
+        HistoryButton.Content = single?.IsFolder != false ? Tr("common.folderHistory") : Tr("files.history.button");
         CompareButton.IsEnabled = ready && single is { CanCompare: true };
         var unresolved = selected.Count(f => f.Open && f.Unresolved);
         ResolveButton.IsEnabled = ready && unresolved > 0;
         ResolveButton.IsVisible = unresolved > 0;
-        ResolveButton.Content = unresolved > 1 ? $"逐个解决冲突 ({unresolved})…" : "解决冲突…";
+        ResolveButton.Content = unresolved > 1 ? Tr("files.resolve.each", unresolved) : Tr("common.resolveEllipsis");
         SubmitButton.IsEnabled = ready && any && selected.All(f =>
             f.IsFolder || f.Open || f.CanAdd || f.LocalEdit || f.Missing || f.ContentUnchecked && f.CanEdit);
-        SubmitButton.Content = selected.Any(f => f.IsFolder) ? "提交目录…" :
-            any && selected.Any(f => !f.Open) && SubmitButton.IsEnabled ? "登记并提交…" : "提交所选…";
-        Count.Text = any ? $"已选 {selected.Length} / {CurrentList.ItemCount}" : $"{CurrentList.ItemCount} 项";
+        SubmitButton.Content = selected.Any(f => f.IsFolder) ? Tr("files.folder.submit") :
+            any && selected.Any(f => !f.Open) && SubmitButton.IsEnabled ? Tr("files.submit.register") : Tr("common.submitSelected");
+        Count.Text = any ? Tr("files.selectedCount", selected.Length, CurrentList.ItemCount) : Tr("common.itemCount", CurrentList.ItemCount);
         Empty.IsVisible = CurrentList.ItemCount == 0 && reading == null && listing != null;
-        Empty.Text = query.Length == 0 && Filter.SelectedIndex == 0 ? "此目录为空" : "没有匹配的文件";
+        Empty.Text = query.Length == 0 && Filter.SelectedIndex == 0 ? Tr("files.empty.folder") : Tr("files.empty.noMatch");
     }
 
     internal void SetMessage(string message, bool error = false)
@@ -392,13 +392,13 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         reading?.Cancel();
         using var request = new CancellationTokenSource();
         reading = request;
-        SetMessage("正在定位工作区路径…");
+        SetMessage(Tr("files.locate.working"));
         UpdateCommands();
         try
         {
             var address = await P4ChangelistSource.ResolveWorkspaceLocationAsync(ws, text, request.Token);
             if (disposed || request.IsCancellationRequested || workspace != ws || !IsEffectivelyVisible) return;
-            if (Location.Text != text) { SetMessage("路径已修改，按 Enter 定位。"); return; }
+            if (Location.Text != text) { SetMessage(Tr("files.locate.edited")); return; }
             reading = null;
             await NavigateAsync(address.Folder, focus: address.File, address: address);
         }
@@ -414,7 +414,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
                 reading = null;
                 if (!disposed)
                 {
-                    if (request.IsCancellationRequested) SetMessage("已取消定位。");
+                    if (request.IsCancellationRequested) SetMessage(Tr("files.locate.canceled"));
                     UpdateCommands();
                 }
             }
@@ -467,7 +467,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         var current = listing?.Rows.FirstOrDefault(f => f.Depot == file.Depot && P4ChangelistSource.LocalPaths.Equals(f.Path, file.Path));
         if (listing?.Warning == null && current is { CanEdit: true })
             OpenFiles(false, [current], chooseTarget: true);
-        else SetMessage("文件签出状态有变化，请重新检查签出人和锁。", true);
+        else SetMessage(Tr("files.occupancy.changed"), true);
     }
 
     void OnCompare(object? sender, RoutedEventArgs e)
@@ -517,61 +517,61 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
         var selected = Selected();
         if (selected.Length == 0 || Busy || !Commands.IsEnabled) return;
         var one = selected.Length == 1 ? selected[0] : null;
-        if (one?.IsFolder == true) menu.Add("进入文件夹", OpenSelected, Key.Enter, KeyModifiers.None);
-        menu.Add("拉新…", () => OnSync(null, new()), Key.G, P4ListMenu.CtrlShift, SyncButton.IsEnabled);
+        if (one?.IsFolder == true) menu.Add(Tr("files.folder.enter"), OpenSelected, Key.Enter, KeyModifiers.None);
+        menu.Add(Tr("common.syncEllipsis"), () => OnSync(null, new()), Key.G, P4ListMenu.CtrlShift, SyncButton.IsEnabled);
         if (one != null && (one.IsFolder || one.Head > 0))
-            menu.Add("获取指定版本、CL 或时间…", () => _ = ChooseRevisionAsync(one), enabled: !one.Open);
-        menu.Add("签出", () => OnCheckout(null, new()), Key.E, enabled: CheckoutButton.IsEnabled);
-        if (one is { CanEdit: true }) menu.Add("签出到指定待提交单…", () => OpenFiles(false, chooseTarget: true));
-        if (one is { Depot.Length: > 0 }) menu.Add("查看签出人和锁…", () => OnOccupancy(null, new()));
-        if (AddButton.IsEnabled) menu.Add("添加到待提交列表", () => OnAdd(null, new()));
+            menu.Add(Tr("files.revision.menu"), () => _ = ChooseRevisionAsync(one), enabled: !one.Open);
+        menu.Add(Tr("files.checkout"), () => OnCheckout(null, new()), Key.E, enabled: CheckoutButton.IsEnabled);
+        if (one is { CanEdit: true }) menu.Add(Tr("files.checkout.toChange"), () => OpenFiles(false, chooseTarget: true));
+        if (one is { Depot.Length: > 0 }) menu.Add(Tr("common.viewLocks"), () => OnOccupancy(null, new()));
+        if (AddButton.IsEnabled) menu.Add(Tr("files.add.toPending"), () => OnAdd(null, new()));
         if (one is { IsFolder: false, Have: > 0 } && one.Action is "" or "edit")
-            menu.Add("重命名 / 移动…", () => _ = RenameAsync(one), Key.F2, KeyModifiers.None, one.CanRename);
+            menu.Add(Tr("common.renameMove"), () => _ = RenameAsync(one), Key.F2, KeyModifiers.None, one.CanRename);
         if (selected.All(f => !f.IsFolder && f.Have > 0 && !f.Open))
-            menu.Add("标记删除…", () => MarkDelete(selected), Key.Delete, KeyModifiers.None, selected.All(f => f.CanMarkDelete));
-        menu.Add("登记离线改动…", () => OnReconcile(null, new()), enabled: ReconcileButton.IsEnabled);
-        if (RepairButton.IsEnabled) menu.Add("补回缺失文件…", () => RepairMissing(selected));
+            menu.Add(Tr("files.delete.menu"), () => MarkDelete(selected), Key.Delete, KeyModifiers.None, selected.All(f => f.CanMarkDelete));
+        menu.Add(Tr("files.reconcile.menu"), () => OnReconcile(null, new()), enabled: ReconcileButton.IsEnabled);
+        if (RepairButton.IsEnabled) menu.Add(Tr("files.repair.menu"), () => RepairMissing(selected));
         if (selected.All(f => f.Open && !f.OurLock && f.SubmitLock.Length == 0))
-            menu.Add("锁定提交", () => SetSubmitLock(true));
-        if (selected.All(f => f.Open && f.OurLock)) menu.Add("释放提交锁", () => SetSubmitLock(false), Key.U);
+            menu.Add(Tr("common.lock"), () => SetSubmitLock(true));
+        if (selected.All(f => f.Open && f.OurLock)) menu.Add(Tr("common.unlock"), () => SetSubmitLock(false), Key.U);
         if (ResolveButton.IsEnabled) menu.Add(ResolveButton.Content!.ToString()!, () => OnResolve(null, new()));
-        if (one is { IsFolder: true }) menu.Add("检查待解决文件…", () => ResolveFolder(one));
+        if (one is { IsFolder: true }) menu.Add(Tr("files.resolve.folder"), () => ResolveFolder(one));
         if (one != null)
         {
             menu.Group();
-            menu.Add(one.IsFolder ? "目录历史" : "历史 / 取旧版", () => OnHistory(null, new()), Key.T, enabled: HistoryButton.IsEnabled);
+            menu.Add(one.IsFolder ? Tr("common.folderHistory") : Tr("files.history.button"), () => OnHistory(null, new()), Key.T, enabled: HistoryButton.IsEnabled);
             if (!one.IsFolder)
-                menu.Add("对比本地与已同步版", () => OnCompare(null, new()), Key.D, enabled: CompareButton.IsEnabled);
+                menu.Add(Tr("common.diffLocalHave"), () => OnCompare(null, new()), Key.D, enabled: CompareButton.IsEnabled);
             if (one.Head > 0)
             {
-                menu.Add("选择版本对比…", () => HistoryRequested?.Invoke(one.Depot, HistoryStart.Compare, null), Key.D, P4ListMenu.CtrlShift);
+                menu.Add(Tr("common.chooseRevision"), () => HistoryRequested?.Invoke(one.Depot, HistoryStart.Compare, null), Key.D, P4ListMenu.CtrlShift);
                 if (P4ChangelistSource.HasPictureHistory(one.Depot))
-                    menu.Add("按图找版本…", () => HistoryRequested?.Invoke(one.Depot, HistoryStart.Pictures, null));
+                    menu.Add(Tr("common.findByImage"), () => HistoryRequested?.Invoke(one.Depot, HistoryStart.Pictures, null));
                 menu.Add(P4ListMenu.TimelineLabel(one.Depot), () => HistoryRequested?.Invoke(one.Depot, HistoryStart.Timeline, null),
                     Key.T, P4ListMenu.CtrlShift, one.FileType.Length == 0 || P4ChangelistSource.CanPreview(one.Pending));
-                menu.Add("查改名前的文件", () => HistoryRequested?.Invoke(one.Depot, HistoryStart.PreviousName, null), Key.R, P4ListMenu.CtrlShift);
-                menu.Add("撤销已提交的修改…", () => _ = ChooseUndoAsync(one), enabled: !one.Open && !one.Deleted);
+                menu.Add(Tr("common.findBeforeRename"), () => HistoryRequested?.Invoke(one.Depot, HistoryStart.PreviousName, null), Key.R, P4ListMenu.CtrlShift);
+                menu.Add(Tr("files.undo.menu"), () => _ = ChooseUndoAsync(one), enabled: !one.Open && !one.Deleted);
             }
         }
         menu.Group();
         if (RevertButton.IsEnabled)
         {
-            menu.Add("仅还原未修改的文件", () => _ = RevertAsync(true));
-            menu.Add("还原所选文件…", () => OnRevert(null, new()), Key.R);
+            menu.Add(Tr("common.revertUnchanged"), () => _ = RevertAsync(true));
+            menu.Add(Tr("files.revert.selected"), () => OnRevert(null, new()), Key.R);
         }
         if (SubmitButton.IsEnabled) menu.Add(SubmitButton.Content!.ToString()!, () => OnSubmit(null, new()), Key.S);
         if (SubmitButton.IsEnabled && selected.Any(f => f.IsFolder))
-            menu.Add("检查遗漏并提交…", () => SubmitLocal(selected, checkOffline: true));
+            menu.Add(Tr("files.submit.checkMissed"), () => SubmitLocal(selected, checkOffline: true));
         menu.Group();
         if (one is { Open: true, Depot.Length: > 0 })
-            menu.Add("定位到待提交单", () => PendingRequested?.Invoke(one.Depot));
+            menu.Add(Tr("common.locatePending"), () => PendingRequested?.Invoke(one.Depot));
         if (one != null) AddBookmarkItem(menu, one.Path);
         if (one != null && query.Length > 0)
-            menu.Add("定位到所在文件夹", () => _ = NavigateAsync(Path.GetDirectoryName(one.Path)!, focus: one.Path));
-        if (one?.Exists == true) menu.Add("在资源管理器中显示", () => _ = RevealAsync(one.Path), Key.S, P4ListMenu.CtrlShift);
-        menu.Add("复制本地路径", () => _ = CopyAsync(string.Join(Environment.NewLine, selected.Select(f => f.Path))), Key.C);
+            menu.Add(Tr("files.locate.folder"), () => _ = NavigateAsync(Path.GetDirectoryName(one.Path)!, focus: one.Path));
+        if (one?.Exists == true) menu.Add(Tr("common.showInExplorer"), () => _ = RevealAsync(one.Path), Key.S, P4ListMenu.CtrlShift);
+        menu.Add(Tr("common.copyLocalPath"), () => _ = CopyAsync(string.Join(Environment.NewLine, selected.Select(f => f.Path))), Key.C);
         if (selected.All(f => f.Depot.Length > 0))
-            menu.Add("复制 Depot 路径", () => _ = CopyAsync(string.Join(Environment.NewLine, selected.Select(f => f.Depot))),
+            menu.Add(Tr("common.copyDepotPath"), () => _ = CopyAsync(string.Join(Environment.NewLine, selected.Select(f => f.Depot))),
                 Key.C, P4ListMenu.CtrlShift);
     }
 

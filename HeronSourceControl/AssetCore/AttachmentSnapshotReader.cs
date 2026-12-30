@@ -160,7 +160,7 @@ internal sealed class AttachmentSnapshotReader(UAsset asset, IReadOnlyDictionary
         var path = OptionalName(folder)?.Trim('/');
         if (folderGuid is not { } guid || guid == Guid.Empty) return (path, null);
         if (!folders.TryGetValue(guid, out var initial))
-            return (!string.IsNullOrEmpty(path) ? path : $"文件夹 {guid:D}", $"FolderGuid:{guid:D}");
+            return (!string.IsNullOrEmpty(path) ? path : AssetText.Tr("assetcore.folderGuid", "文件夹 {0:D}", guid), $"FolderGuid:{guid:D}");
 
         var labels = new Stack<string>();
         var seen = new HashSet<Guid>();
@@ -171,7 +171,7 @@ internal sealed class AttachmentSnapshotReader(UAsset asset, IReadOnlyDictionary
             if (entry.Parent is not { } parent || parent == Guid.Empty) break;
             guid = parent;
             if (folders.TryGetValue(parent, out entry)) continue;
-            labels.Push($"文件夹 {parent:D}");
+            labels.Push(AssetText.Tr("assetcore.folderGuid", "文件夹 {0:D}", parent));
             break;
         }
         return (string.Join('/', labels), initial.ObjectPath);

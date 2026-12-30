@@ -26,7 +26,7 @@ public partial class MainWindowViewModel
         private string? _path;
         private bool _isDirty;
 
-        public string Name => FilePath is { } path ? Path.GetFileName(path) : $"未命名 {number}";
+        public string Name => FilePath is { } path ? Path.GetFileName(path) : Tr("defaults.untitledTab", number);
         public string Tooltip => FilePath ?? Name;
         public string? FilePath
         {
@@ -207,7 +207,7 @@ public partial class MainWindowViewModel
         {
             var index = _documentTabs.IndexOf(tab);
             if (_documentTabs.Count == 1)
-                OpenTab(CreateBlankRoot(), "空白脑图", reusePlaceholder: false, placeholder: true);
+                OpenTab(CreateBlankRoot(), Tr("defaults.blankMap"), reusePlaceholder: false, placeholder: true);
             else
                 ActivateTab(_documentTabs[index + (index == _documentTabs.Count - 1 ? -1 : 1)]);
         }
@@ -220,7 +220,7 @@ public partial class MainWindowViewModel
         await RunFileOperationAsync(async () =>
         {
             await _applicationActionService.SetClipboardTextAsync(path);
-            StatusText = "已复制文件路径";
+            StatusText = Tr("status.copiedPath");
         });
     }
 }

@@ -6,11 +6,16 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Abstractions/Heron.ClientFramework.Abstractions.csproj" Private="false" />
+    <ProjectReference Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Heron.ClientControls.csproj" Private="false" />
     <Compile Include="$(HeronSourceRoot)/Source/ClientFramework/PluginSupport/PluginApplication.cs" Link="PluginApplication.cs" />
     <Compile Include="$(HeronSourceRoot)/Source/ClientFramework/PluginSupport/PluginActionPage.cs" Link="PluginActionPage.cs" />
     <Compile Include="../../../App/Capture/CaptureOutputPath.cs" Link="CaptureOutputPath.cs" />
+    <Compile Include="../../../App/SnapshotPaths.cs" Link="SnapshotPaths.cs" />
+    <Compile Include="../../../App/L10n.cs" Link="L10n.cs" />
+    <HeronText Include="../../../App/I18n/*.json" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../App/Assets/navigation.png" Link="navigation.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../App/Assets/HeronSnapshot.png" Link="icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

@@ -14,18 +14,18 @@ internal sealed record P4Submission(int Change, string User, string Client, Date
     }
 
     public string Line => Description.Split('\n', 2)[0].Trim();
-    public string Label => $"CL {Change}  ·  {User}  ·  {Time?.ToLocalTime():yyyy-MM-dd HH:mm}";
+    public string Label => $"CL {Change}  ·  {User}  ·  {(Time is { } time ? time.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Catalog.FormatCulture) : "")}";
 }
 internal sealed record P4SubmissionRange
 {
     internal bool ByDate { get; }
     internal string First { get; }
     internal string Last { get; }
-    internal string Label => (ByDate ? "" : "CL ") + (First == Last ? First : $"{First} 至 {Last}");
+    internal string Label => (ByDate ? "" : "CL ") + (First == Last ? First : Tr("history.rangeTo", First, Last));
 
     internal P4SubmissionRange(DateOnly first, DateOnly last)
     {
-        if (first > last) throw new ArgumentException("结束日期不能早于开始日期。");
+        if (first > last) throw new ArgumentException(Tr("history.endBeforeStart"));
         ByDate = true;
         First = first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         Last = last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -33,7 +33,7 @@ internal sealed record P4SubmissionRange
 
     internal P4SubmissionRange(int first, int last)
     {
-        if (first <= 0 || last < first) throw new ArgumentException("CL 必须为正整数，结束编号不能小于起始编号。");
+        if (first <= 0 || last < first) throw new ArgumentException(Tr("history.invalidClRange"));
         First = first.ToString(CultureInfo.InvariantCulture);
         Last = last.ToString(CultureInfo.InvariantCulture);
     }
@@ -63,22 +63,22 @@ internal sealed record P4SubmissionStamp(string Label, bool NeedsUpdate = false)
         var suffix = file.Have > 0 ? $" #{file.Have}/{file.Head}" : $" –/{file.Head}";
         var state = file.Action switch
         {
-            "move/delete" => "待改名 · 原名",
-            "move/add" => "待改名 · 新名",
-            "delete" => "待删除",
-            "add" => "待新增",
-            _ when file.Open => "已签出",
-            _ when submitted.Action == "move/delete" => "此单改名",
-            _ when submitted.IsAbsent => "此单删除",
-            _ when submitted.IsPurged => "内容已归档",
-            _ when file.HeadAction == "move/delete" => "已改名",
-            _ when file.Deleted => "最新已删除",
-            _ when file.Have == 0 && file.Exists => "本地有文件",
-            _ when file.Have == 0 => "未同步",
-            _ when file.Missing => "本地缺失",
-            _ when file.Have < target => "落后",
-            _ when file.Have > target => "较新",
-            _ => "同版",
+            "move/delete" => Tr("history.pendingRenameOld"),
+            "move/add" => Tr("history.pendingRenameNew"),
+            "delete" => Tr("common.markedForDelete"),
+            "add" => Tr("history.pendingAdd"),
+            _ when file.Open => Tr("common.checkedOut"),
+            _ when submitted.Action == "move/delete" => Tr("history.renamedInChange"),
+            _ when submitted.IsAbsent => Tr("history.deletedInChange"),
+            _ when submitted.IsPurged => Tr("history.contentArchived"),
+            _ when file.HeadAction == "move/delete" => Tr("history.alreadyRenamed"),
+            _ when file.Deleted => Tr("history.headDeleted"),
+            _ when file.Have == 0 && file.Exists => Tr("history.localFilePresent"),
+            _ when file.Have == 0 => Tr("history.notSynced"),
+            _ when file.Missing => Tr("common.localMissing"),
+            _ when file.Have < target => Tr("history.behind"),
+            _ when file.Have > target => Tr("history.newer"),
+            _ => Tr("history.sameRevision"),
         };
         var update = !file.Open && !file.Unresolved && !file.Deleted && !submitted.IsAbsent && !submitted.IsPurged &&
             file.Head >= target && file.Have <= target && (file.Have > 0 || !file.Exists) &&
@@ -100,7 +100,7 @@ public sealed partial class P4ChangelistSource
     private static P4Submission Submission(IReadOnlyDictionary<string, string> row)
     {
         if (!TryRevision(Value(row, "change"), out var number) || Value(row, "status") != "submitted")
-            throw new IOException("请选择已提交的 CL。");
+            throw new IOException(Tr("history.selectSubmittedCl"));
         var time = long.TryParse(Value(row, "time"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
             && seconds <= 253402300799 ? DateTimeOffset.FromUnixTimeSeconds(seconds) : (DateTimeOffset?)null;
         return new(number, Value(row, "user"), Value(row, "client"), time, Value(row, "desc").Trim());
@@ -114,7 +114,7 @@ public sealed partial class P4ChangelistSource
         if (name.Length == 0) return root;
         if (name.Any(char.IsControl) || name.Contains("...", StringComparison.Ordinal) ||
             name.IndexOfAny(['/', '\\', '*', '?', ':', '"', '<', '>', '|']) >= 0)
-            throw new ArgumentException("请输入文件名片段或扩展名，例如 灯笼、.uasset，无需路径或通配符。");
+            throw new ArgumentException(Tr("history.fileNameHint"));
         return root + EscapePathText(name) + "*";
     }
 
@@ -137,8 +137,8 @@ public sealed partial class P4ChangelistSource
         int? before, CancellationToken token, string client = "", P4SubmissionRange? range = null, string fileName = "")
     {
         if (before is <= 1) return new([], null);
-        if (user.Any(char.IsControl) || user.StartsWith('-')) throw new ArgumentException("请输入有效的用户名称。");
-        if (client.Any(char.IsControl) || client.StartsWith('-')) throw new ArgumentException("请输入有效的工作区名称。");
+        if (user.Any(char.IsControl) || user.StartsWith('-')) throw new ArgumentException(Tr("history.invalidUser"));
+        if (client.Any(char.IsControl) || client.StartsWith('-')) throw new ArgumentException(Tr("history.invalidWorkspace"));
         // -e is a *lower* bound. Page towards older changes using an upper
         // revision bound on the path. By default show every client's changes.
         var spec = SubmissionPath(ws, folder, fileName) + (range?.Spec(before) ??
@@ -171,7 +171,7 @@ public sealed partial class P4ChangelistSource
         var row = rows.SingleOrDefault(r => r.ContainsKey("change"));
         if (row == null || !TryRevision(Value(row, "change"), out _) ||
             (renumbered ? Value(row, "oldChange") != id || Value(row, "status") != "submitted" : Value(row, "change") != id))
-            throw new IOException($"找不到 CL {number}。");
+            throw new IOException(Tr("history.clNotFound", number));
         return row;
     }
 
@@ -184,7 +184,7 @@ public sealed partial class P4ChangelistSource
         for (var i = 0; row.TryGetValue($"depotFile{i}", out var path); i++)
         {
             if (!IsDepotPath(path) || !TryRevision(Value(row, $"rev{i}"), out var revision))
-                throw new IOException("提交包含无效的文件版本，请在 P4V 中核对。");
+                throw new IOException(Tr("history.invalidFileRevision"));
             files.Add(new(new(path, revision), header.Change, header.User, header.Time, Value(row, $"action{i}"),
                 header.Description, Value(row, $"type{i}"), null));
         }
@@ -215,7 +215,7 @@ public sealed partial class P4ChangelistSource
     {
         if (revision.IsAbsent || revision.IsPurged || revision.Version.Revision <= 0 ||
             !IsDepotPath(revision.Version.DepotPath) || !HistoryIsText(revision))
-            throw new ArgumentException("逐行作者仅支持已提交的文本文件。");
+            throw new ArgumentException(Tr("history.annotateTextOnly"));
         var lines = new List<P4LineOrigin>();
         var characters = 0L;
         var result = await RunWithPathsAsync(root, ["-ztag", "-Mj", "annotate", "-c", "-u"], [revision.Version.Spec],
@@ -225,7 +225,7 @@ public sealed partial class P4ChangelistSource
                 var text = Value(row, "data").TrimEnd('\r', '\n');
                 characters += text.Length;
                 if (lines.Count == 100000 || characters > 8 * 1024 * 1024)
-                    throw new IOException("文本太大，逐行作者支持 10 万行以内、最多 8M 字符。");
+                    throw new IOException(Tr("history.annotateTooLarge"));
                 lines.Add(new(lines.Count + 1, change, Value(row, "user"), Value(row, "time"), text));
             }).ConfigureAwait(false);
         ThrowIfFailed(result, ReadTagged(result.Output));

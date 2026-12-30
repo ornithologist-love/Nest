@@ -30,14 +30,14 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
     {
         var distinctAssets = left?.PackagePath is { } leftPackage && right?.PackagePath is { } rightPackage
             && !PathComparer.Equals(leftPackage, rightPackage);
-        var title = PairText(AssetTitle(left), AssetTitle(right), distinctAssets ? " / " : " → ") ?? "选择两份文件";
+        var title = PairText(AssetTitle(left), AssetTitle(right), distinctAssets ? " / " : " → ") ?? Tr("diff.pickTwoFiles");
         var context = AssetContext(left, right);
         if (loading)
-            return new(title, context, "正在整理改动…", OverviewState.Loading, [], false);
+            return new(title, context, Tr("diff.buildingOverview"), OverviewState.Loading, [], false);
         if (left == null || right == null || analysis == null)
-            return new(title, context, "打开左右文件，或把文件拖进窗口。", OverviewState.Pending, [], false);
+            return new(title, context, Tr("diff.openOrDrop"), OverviewState.Pending, [], false);
         if (!left.IsReadable || !right.IsReadable)
-            return new(title, context, "有一侧资产暂时无法读取，请重新打开或刷新。", OverviewState.Incomplete, [], true);
+            return new(title, context, Tr("diff.oneSideUnreadable"), OverviewState.Incomplete, [], true);
 
         var placement = new List<(int Priority, OverviewRow Row)>();
         var appearance = AppearanceRows(analysis.ExternalReferences);
@@ -65,11 +65,11 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
                 var objectPath = CanonicalPath(path?.Right ?? path?.Left ?? "");
                 if (!attachmentPaths.Contains(objectPath))
                 {
-                    var label = IsEditorGraph(item.ClassPath) ? "蓝图节点" : "对象";
+                    var label = IsEditorGraph(item.ClassPath) ? Tr("diff.blueprintNode") : Tr("diff.object");
                     var added = item.Kind == ComparisonKind.Added;
                     var row = DiffPresentation.OverviewChange("Object.Name", label, null, path?.Right ?? path?.Left,
                         added ? null : item.Name, added ? item.Name : null);
-                    settings.Add((3, new(label, $"{(added ? "新增" : "移除")} {item.Name}",
+                    settings.Add((3, new(label, $"{(added ? Tr("diff.added") : Tr("diff.removed"))} {item.Name}",
                         PairTip(path?.Left, path?.Right), new(item.Id, null), row)));
                 }
                 continue;
@@ -106,20 +106,20 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
         if (count > 0)
         {
             var facts = HeadlineFacts(orderedPlacement, appearance, hierarchy, settings.Count);
-            var countLabel = distinctAssets ? "处内容差异" : "项实质改动";
-            return new(title, context, $"共 {count} {countLabel}：{string.Join(" · ", facts.Take(3))}",
+            var countLabel = distinctAssets ? Tr("diff.contentDiffs") : Tr("diff.substantiveChanges");
+            return new(title, context, Tr("diff.overviewCount", count, countLabel, string.Join(" · ", facts.Take(3))),
                 OverviewState.Changed, rows, false);
         }
         if (opaqueChanged)
-            return new(title, context, "检测到未解析的底层数据变化，建议由程序在「引擎诊断」中确认。",
+            return new(title, context, Tr("diff.unparsedBytes"),
                 OverviewState.OpaqueChanged, [], true);
         if (left.Issues.Count > 0 || right.Issues.Count > 0 || analysis.Objects.Any(item =>
             item.Fields.Any(field => field.Importance == DiffImportance.Business && field.Kind == ComparisonKind.Unavailable)))
-            return new(title, context, "未发现可确认的内容变化。如需继续核对，可切换到其他视角。",
+            return new(title, context, Tr("diff.noConfirmedChanges"),
                 OverviewState.Incomplete, [], true);
 
         var savedOnly = analysis.Summary.DiagnosticChanges > 0;
-        return new(title, context, savedOnly && !distinctAssets ? "美术与场景内容完全一致（仅底层重新保存，无需关注）" : "美术与场景内容完全一致",
+        return new(title, context, savedOnly && !distinctAssets ? Tr("diff.identicalResave") : Tr("diff.identicalContent"),
             savedOnly ? OverviewState.SavedOnly : OverviewState.Identical, [], true);
     }
 
@@ -128,19 +128,19 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
     {
         if (placement.Count > 0)
         {
-            var move = placement.FirstOrDefault(row => row.Text.StartsWith("移动", StringComparison.Ordinal));
-            var fact = (move ?? placement[0]).Text.Split('（')[0];
-            yield return move != null ? "摆放位置" + fact
-                : fact.StartsWith("旋转 ", StringComparison.Ordinal) || fact.StartsWith("缩放", StringComparison.Ordinal) ? fact : "摆放与空间调整";
+            var move = placement.FirstOrDefault(row => row.Text.StartsWith(Tr("diff.move"), StringComparison.Ordinal));
+            var fact = (move ?? placement[0]).Text.Split(['（', '('])[0];
+            yield return move != null ? Tr("diff.placementMove", fact)
+                : fact.StartsWith(Tr("diff.rotatePrefix"), StringComparison.Ordinal) || fact.StartsWith(Tr("diff.scalePrefix"), StringComparison.Ordinal) ? fact : Tr("diff.placementAdjust");
         }
         if (appearance.Count > 0)
         {
             var replacements = appearance.Where(row => row.Replaced).GroupBy(row => row.Type)
                 .OrderByDescending(group => group.Count()).FirstOrDefault();
-            yield return replacements == null ? $"{appearance.Count} 项引用变化" : $"替换 {replacements.Count()} 个{replacements.Key}";
+            yield return replacements == null ? Tr("diff.refChanges", appearance.Count) : Tr("diff.replaceCount", replacements.Count(), replacements.Key);
         }
-        if (hierarchy.Count > 0) yield return hierarchy.Any(row => row.Label == "DataLayer") ? "DataLayer 变更" : "层级调整";
-        if (settings > 0) yield return $"{settings} 项设置调整";
+        if (hierarchy.Count > 0) yield return hierarchy.Any(row => row.Label == "DataLayer") ? Tr("diff.dataLayerChanged") : Tr("diff.hierarchyAdjust");
+        if (settings > 0) yield return Tr("diff.settingChanges", settings);
     }
 
     private static OverviewAssetContext AssetContext(AssetSnapshot? left, AssetSnapshot? right)
@@ -202,24 +202,24 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
     private static string AppearanceType(string? property, string name)
     {
         if (property?.Contains("Material", StringComparison.OrdinalIgnoreCase) == true || name.StartsWith("MI_", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("M_", StringComparison.OrdinalIgnoreCase)) return "材质";
+            || name.StartsWith("M_", StringComparison.OrdinalIgnoreCase)) return Tr("common.material");
         if (property?.Contains("Mesh", StringComparison.OrdinalIgnoreCase) == true || name.StartsWith("SM_", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("SK_", StringComparison.OrdinalIgnoreCase)) return "模型";
-        if (property?.Contains("Texture", StringComparison.OrdinalIgnoreCase) == true || name.StartsWith("T_", StringComparison.OrdinalIgnoreCase)) return "贴图";
-        return "资产引用";
+            || name.StartsWith("SK_", StringComparison.OrdinalIgnoreCase)) return Tr("common.model");
+        if (property?.Contains("Texture", StringComparison.OrdinalIgnoreCase) == true || name.StartsWith("T_", StringComparison.OrdinalIgnoreCase)) return Tr("common.texture");
+        return Tr("diff.assetReference");
     }
 
     private static OverviewRow AttachmentRow(AttachmentChange change, string name)
     {
         var category = change.Kind switch
         {
-            AttachmentChangeKind.FolderChanged => "Outliner 文件夹",
-            AttachmentChangeKind.SocketChanged => "挂点",
-            _ => "挂接层级",
+            AttachmentChangeKind.FolderChanged => Tr("diff.outlinerFolder"),
+            AttachmentChangeKind.SocketChanged => Tr("diff.socket"),
+            _ => Tr("diff.attachments"),
         };
-        var text = change.Text.Replace("Outliner 文件夹 ", "", StringComparison.Ordinal)
-            .Replace("重新挂接 ", "改挂：", StringComparison.Ordinal).Replace("Socket ", "挂点 ", StringComparison.Ordinal)
-            .Replace("未序列化", "无记录", StringComparison.Ordinal);
+        var text = change.Text.Replace(Tr("diff.outlinerFolderPrefix"), "", StringComparison.Ordinal)
+            .Replace(Tr("diff.reattachPrefix"), Tr("diff.reparentPrefix"), StringComparison.Ordinal).Replace("Socket ", Tr("diff.socketPrefix"), StringComparison.Ordinal)
+            .Replace(Tr("assetcore.unserialized"), Tr("diff.noRecord"), StringComparison.Ordinal);
         return new(category, text, PairTip(change.LeftObjectPath, change.RightObjectPath),
             new(change.NodeId, change.Id, DiffSection.Attachment),
             DiffPresentation.OverviewChange(change.Id, name, category, change.RightObjectPath ?? change.LeftObjectPath,
@@ -247,12 +247,12 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
 
     private static OverviewRow PlacementRow(ObjectComparison item, FieldComparison field, string axis, bool relative, bool basisChanged)
     {
-        var label = axis switch { "location" => "位置", "rotation" => "旋转", _ => "缩放" };
-        var where = relative ? $"{item.Name} 的相对{label}" : label;
+        var label = axis switch { "location" => Tr("diff.location"), "rotation" => Tr("diff.rotation"), _ => Tr("diff.scale") };
+        var where = relative ? Tr("diff.relativeOf", item.Name, label) : label;
         var text = DifferenceText(ReadableValue(field.DisplayLeft ?? field.Left), ReadableValue(field.DisplayRight ?? field.Right));
         if (field.Kind == ComparisonKind.Modified && !basisChanged)
         {
-            if (axis == "rotation" && field.Delta != null) text = $"旋转 {field.Delta}";
+            if (axis == "rotation" && field.Delta != null) text = Tr("diff.rotated", field.Delta);
             if (axis == "location" && Vector(field.Left) is { } before && Vector(field.Right) is { } after)
                 text = Movement(before, after) ?? text;
             if (axis == "scale" && Vector(field.Left) is { } oldScale && Vector(field.Right) is { } newScale)
@@ -280,12 +280,12 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
         if (max == 0 || !double.IsFinite(max)) return null;
         var distance = max * Math.Sqrt(offsets.Sum(offset => (offset / max) * (offset / max)));
         if (!double.IsFinite(distance)) return null;
-        if (distance < 0.01) return "移动不到 0.01 cm";
+        if (distance < 0.01) return Tr("diff.movedTiny");
         var magnitude = distance >= 100 ? $"{(distance / 100).ToString("0.00", CultureInfo.InvariantCulture)} m" : $"{Centimeters(distance)} cm";
         var axes = Axes.Zip(offsets).Where(pair => Math.Abs(pair.Second) >= 0.01)
             .Select(pair => $"{pair.First} {(pair.Second > 0 ? "+" : "−")}{Centimeters(Math.Abs(pair.Second))} cm");
-        var directions = string.Join("，", axes);
-        return directions.Length == 0 ? $"移动 {magnitude}" : $"移动 {magnitude}（{directions}）";
+        var directions = string.Join(Tr("common.comma"), axes);
+        return directions.Length == 0 ? Tr("diff.moved", magnitude) : Tr("diff.movedDirs", magnitude, directions);
     }
 
     private static string Centimeters(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
@@ -298,9 +298,9 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
         {
             var ratios = before.Zip(after, (first, second) => second / first).ToArray();
             if (ratios.All(value => double.IsFinite(value) && Math.Abs(value - ratios[0]) < 1e-5))
-                return $"缩放至 {Number(ratios[0])} 倍";
+                return Tr("diff.scaledTo", Number(ratios[0]));
         }
-        return "缩放 " + string.Join("，", changed.Select(index => $"{Axes[index]} {Number(before[index])} → {Number(after[index])}"));
+        return Tr("diff.scaledAxes", string.Join(Tr("common.comma"), changed.Select(index => $"{Axes[index]} {Number(before[index])} → {Number(after[index])}")));
     }
 
     private static string Number(double value) => value.ToString(Math.Abs(value) is > 0 and < 0.0001 ? "G4" : "0.####", CultureInfo.InvariantCulture);
@@ -389,15 +389,15 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
         var right = SettingValue(field.DisplayRight ?? field.Right, field.RightBoolean);
         var name = PropertyName(field.Key);
         if (name == field.Key) name = DiffPresentation.FieldLabel(field.Key);
-        var label = IsEditorGraph(item.ClassPath) ? $"蓝图节点 · {name}" : name;
+        var label = IsEditorGraph(item.ClassPath) ? Tr("diff.blueprintNodeNamed", name) : name;
         return new(label, $"{left} → {right}", $"{item.Name} · {field.Key}\n{PairTip(field.Left, field.Right)}", new(item.Id, field.Key),
             DiffPresentation.OverviewField(item, field, name));
 
         static string SettingValue(string? value, bool? flag) => flag switch
         {
-            true => "已勾选",
-            false => "未勾选",
-            _ => value == null ? "未写入" : ReadableValue(value) ?? "空值",
+            true => Tr("diff.checked"),
+            false => Tr("diff.unchecked"),
+            _ => value == null ? Tr("diff.notWritten") : ReadableValue(value) ?? Tr("diff.empty"),
         };
     }
 
@@ -405,18 +405,18 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
     {
         if (DiffPresentation.MeshFieldLabel(key) is { } meshField)
             return key.StartsWith("Mesh.Nanite.", StringComparison.Ordinal) && key != "Mesh.Nanite.Enabled" ? $"Nanite {meshField}" : meshField;
-        if (key.StartsWith("OverrideMaterials[", StringComparison.Ordinal)) return "材质槽" + key["OverrideMaterials".Length..];
+        if (key.StartsWith("OverrideMaterials[", StringComparison.Ordinal)) return Tr("diff.materialSlot", key["OverrideMaterials".Length..]);
         if (key.StartsWith("TextureParameterValues[", StringComparison.Ordinal))
-            return "贴图" + key["TextureParameterValues".Length..].Split('.')[0];
-        if (key.EndsWith(".CollisionEnabled", StringComparison.Ordinal)) return "启用碰撞";
-        if (key.EndsWith(".CollisionProfileName", StringComparison.Ordinal)) return "碰撞配置";
+            return Tr("diff.textureSlot", key["TextureParameterValues".Length..].Split('.')[0]);
+        if (key.EndsWith(".CollisionEnabled", StringComparison.Ordinal)) return Tr("diff.collisionEnabled");
+        if (key.EndsWith(".CollisionProfileName", StringComparison.Ordinal)) return Tr("diff.collisionProfile");
         return key switch
         {
-            "StaticMesh" => "静态模型", "SkeletalMesh" => "骨骼模型", "Parent" => "父材质",
-            "Actor.Label" or "Object.Name" => "名称", "Object.Class" => "类型", "Object.Owner" => "所属对象", "Actor.Map" => "地图",
-            "Intensity" or "LightIntensity" => "灯光强度", "LightColor" => "灯光颜色", "CastShadow" or "bCastShadow" => "投射阴影",
-            "bVisible" or "Visibility" => "可见性", "bHidden" or "bHiddenInGame" => "隐藏", "CollisionEnabled" => "启用碰撞",
-            "CollisionProfileName" => "碰撞配置", _ => key,
+            "StaticMesh" => Tr("diff.staticMesh"), "SkeletalMesh" => Tr("diff.skeletalMesh"), "Parent" => Tr("diff.parentMaterial"),
+            "Actor.Label" or "Object.Name" => Tr("diff.name"), "Object.Class" => Tr("diff.type"), "Object.Owner" => Tr("diff.owner"), "Actor.Map" => Tr("diff.map"),
+            "Intensity" or "LightIntensity" => Tr("diff.lightIntensity"), "LightColor" => Tr("diff.lightColor"), "CastShadow" or "bCastShadow" => Tr("diff.castShadow"),
+            "bVisible" or "Visibility" => Tr("diff.visibility"), "bHidden" or "bHiddenInGame" => Tr("diff.hidden"), "CollisionEnabled" => Tr("diff.collisionEnabled"),
+            "CollisionProfileName" => Tr("diff.collisionProfile"), _ => key,
         };
     }
 
@@ -426,8 +426,8 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
         if (value.StartsWith("ECollisionEnabled::", StringComparison.Ordinal))
             return value["ECollisionEnabled::".Length..] switch
             {
-                "NoCollision" => "关闭", "QueryOnly" => "仅查询", "PhysicsOnly" => "仅物理", "QueryAndPhysics" => "查询与物理",
-                "ProbeOnly" => "仅探测", "QueryAndProbe" => "查询与探测", _ => value,
+                "NoCollision" => Tr("diff.off"), "QueryOnly" => Tr("diff.queryOnly"), "PhysicsOnly" => Tr("diff.physicsOnly"), "QueryAndPhysics" => Tr("diff.queryAndPhysics"),
+                "ProbeOnly" => Tr("diff.probeOnly"), "QueryAndProbe" => Tr("diff.queryAndProbe"), _ => value,
             };
         var visible = value.StartsWith('/') ? ShortName(value) ?? value : value;
         return visible.Length > 90 ? visible[..90] + "…" : visible;
@@ -440,14 +440,14 @@ internal sealed record OverviewReport(string Title, OverviewAssetContext Context
         return name.Split('.', ':')[^1];
     }
 
-    private static string DifferenceText(string? before, string? after) => before == null ? $"新增 {after ?? "空值"}"
-        : after == null ? $"移除 {before}" : $"{before} → {after}";
+    private static string DifferenceText(string? before, string? after) => before == null ? Tr("diff.addedValue", after ?? Tr("diff.empty"))
+        : after == null ? Tr("diff.removedValue", before) : $"{before} → {after}";
 
     private static string? PairText(string? before, string? after, string separator = " → ") =>
         before == null || after == null || PathComparer.Equals(before, after) ? after ?? before : before + separator + after;
 
     private static string? PairTip(string? before, string? after) => before == null && after == null ? null
-        : $"旧：{before ?? "—"}\n新：{after ?? "—"}";
+        : Tr("diff.oldNewTip", before ?? "—", after ?? "—");
 
     private static string CanonicalPath(string path) => path.Replace(':', '.');
 

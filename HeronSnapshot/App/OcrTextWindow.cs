@@ -15,7 +15,7 @@ internal sealed class OcrTextWindow : Window
 {
     internal OcrTextWindow(string recognized, CaptureRect workArea)
     {
-        Title = "截图文字";
+        Title = Tr("ocr.title");
         Width = 540;
         Height = 340;
         MinWidth = 320;
@@ -36,11 +36,11 @@ internal sealed class OcrTextWindow : Window
         DockPanel.SetDock(row, Dock.Bottom);
         root.Children.Add(row);
 
-        var selected = CaptureUi.TextButton("复制所选", CaptureIconKind.Copy);
-        var all = CaptureUi.TextButton("复制全文", CaptureIconKind.Copy, tone: ButtonTone.Accent);
+        var selected = CaptureUi.TextButton(Tr("ocr.copySelected"), CaptureIconKind.Copy);
+        var all = CaptureUi.TextButton(Tr("ocr.copyAll"), CaptureIconKind.Copy, tone: ButtonTone.Accent);
         CaptureUi.Highlight(all, true, primary: true, tone: ButtonTone.Accent);
         all.Margin = new Thickness(6, 0, 6, 0);
-        var close = CaptureUi.TextButton("关闭", CaptureIconKind.Close, tone: ButtonTone.Danger);
+        var close = CaptureUi.TextButton(Tr("ocr.close"), CaptureIconKind.Close, tone: ButtonTone.Danger);
         row.Children.Add(selected);
         row.Children.Add(all);
         row.Children.Add(close);
@@ -60,7 +60,7 @@ internal sealed class OcrTextWindow : Window
             Padding = new Thickness(10)
 
         };
-        AutomationProperties.SetName(text, "识别结果");
+        AutomationProperties.SetName(text, Tr("ocr.result"));
         root.Children.Add(new Border
         {
             Background = CaptureUi.Field,
@@ -96,7 +96,7 @@ internal sealed class OcrTextWindow : Window
         async System.Threading.Tasks.Task CopyAsync(string? value)
         {
             if (!await Output.CopyTextAsync(value ?? "") && IsVisible)
-                CaptureDialog.Show("剪贴板繁忙，请重试。", Title ?? "截图文字", this);
+                CaptureDialog.Show(Tr("ocr.clipboardBusy"), Title ?? Tr("ocr.title"), this);
         }
     }
 }

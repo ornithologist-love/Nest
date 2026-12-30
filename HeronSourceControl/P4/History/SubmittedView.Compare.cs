@@ -33,14 +33,14 @@ public sealed partial class SubmittedView
             Math.Max(a.Change, b.Change) == last && query == FileQuery;
         if (first == last || !Current()) return;
 
-        _ = RunAsync($"正在查找 CL {first} 和 CL {last} 中的同一文件…", async (ws, token) =>
+        _ = RunAsync(Tr("history.findingSharedFile", first, last), async (ws, token) =>
         {
             var older = await ReadSubmissionInScopeAsync(ws, first, directory, fileName, token);
             token.ThrowIfCancellationRequested();
             var newer = await ReadSubmissionInScopeAsync(ws, last, directory, fileName, token);
             token.ThrowIfCancellationRequested();
             if (older.Header.Change != first || newer.Header.Change != last)
-                throw new IOException("提交编号已变化，请刷新后重试。");
+                throw new IOException(Tr("history.changeNumberChanged"));
 
             // Compare the exact versions from each describe. Display names, the local
             // mapping, and the latest revision cannot establish a file's identity.
@@ -48,7 +48,7 @@ public sealed partial class SubmittedView
                 (a, b) => (Older: a, Newer: b), StringComparer.Ordinal).ToArray();
             if (common.Length == 0)
             {
-                Result.Text = $"CL {first} 和 CL {last} 没有路径完全相同的文件。";
+                Result.Text = Tr("history.noSharedPath", first, last);
                 return;
             }
             var matches = common.Where(p => MatchesFile(p.Older, query) && MatchesFile(p.Newer, query)).ToArray();
@@ -58,15 +58,15 @@ public sealed partial class SubmittedView
                 .OrderBy(p => p.Older.DepotPath, StringComparer.Ordinal).ToArray();
             if (pairs.Length == 0)
             {
-                Result.Text = matches.Length == 0 ? "共同文件均不符合当前文件筛选，请清除筛选后重试。" :
-                    "共同文件中没有可对比的两版内容，已跳过删除、归档和不支持的格式。";
+                Result.Text = matches.Length == 0 ? Tr("history.sharedFiltered") :
+                    Tr("history.noComparableShared");
                 return;
             }
             var pair = pairs.Length == 1 ? pairs[0] :
                 await ChoosePairAsync(first, last, pairs, token);
             token.ThrowIfCancellationRequested();
             if (!Current() || ws != workspace) return;
-            if (pair == null) { Result.Text = "已取消对比。"; return; }
+            if (pair == null) { Result.Text = Tr("history.compareCancelled"); return; }
             Result.Text = $"CL {first} → CL {last} · {pair.Label}";
             CompareRequested?.Invoke(pair.Older, pair.Newer);
         });
@@ -75,7 +75,7 @@ public sealed partial class SubmittedView
     async Task<RevisionPair?> ChoosePairAsync(int first, int last, RevisionPair[] pairs, CancellationToken token)
     {
         if (TopLevel.GetTopLevel(this) is not Window owner) return null;
-        var query = new TextBox { Name = "PairSearch", PlaceholderText = "搜索共同文件的名称或路径" };
+        var query = new TextBox { Name = "PairSearch", PlaceholderText = Tr("history.searchShared") };
         var list = new ListBox
         {
             Name = "PairFiles", Focusable = true,
@@ -87,10 +87,10 @@ public sealed partial class SubmittedView
                 return label;
             }),
         };
-        AutomationProperties.SetName(list, "两次提交中的共同文件");
+        AutomationProperties.SetName(list, Tr("history.sharedFiles"));
         var count = P4FileReview.Note("");
-        var cancel = P4FileReview.Button("取消");
-        var compare = P4FileReview.Button("对比", true);
+        var cancel = P4FileReview.Button(Tr("common.cancel"));
+        var compare = P4FileReview.Button(Tr("common.compare"), true);
         var buttons = P4FileReview.Line(cancel, compare);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         var panel = new Grid
@@ -99,7 +99,7 @@ public sealed partial class SubmittedView
             Children = { query, list, count, buttons },
         };
         for (var i = 1; i < panel.Children.Count; i++) Grid.SetRow(panel.Children[i], i);
-        var dialog = P4FileReview.Dialog($"对比两次提交中的文件 · CL {first} → CL {last}", panel, 660, 420);
+        var dialog = P4FileReview.Dialog(Tr("history.compareTwoChanges", first, last), panel, 660, 420);
         void Filter()
         {
             var text = query.Text?.Trim() ?? "";
@@ -109,7 +109,7 @@ public sealed partial class SubmittedView
             list.SelectedItem = selected != null && matches.Contains(selected) ? selected : matches.FirstOrDefault();
             if (list.SelectedItem != null) list.ScrollIntoView(list.SelectedItem);
             compare.IsEnabled = list.SelectedItem != null;
-            count.Text = list.ItemCount == 0 ? "没有匹配的文件。" : $"显示 {list.ItemCount} / {pairs.Length} 个可对比文件";
+            count.Text = list.ItemCount == 0 ? Tr("history.noMatchingFiles") : Tr("history.comparableCount", list.ItemCount, pairs.Length);
         }
         void Accept()
         {

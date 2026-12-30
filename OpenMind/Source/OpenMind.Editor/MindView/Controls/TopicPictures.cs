@@ -25,7 +25,7 @@ internal static class TopicPictures
         int count;
         while ((count = stream.Read(block)) > 0)
         {
-            if (buffer.Length + count > PictureAsset.Limit) throw new InvalidDataException("单张图片不能超过 32 MB。");
+            if (buffer.Length + count > PictureAsset.Limit) throw new InvalidDataException(Tr("image.tooLarge"));
             buffer.Write(block, 0, count);
         }
         return Import(buffer.ToArray());
@@ -33,9 +33,9 @@ internal static class TopicPictures
 
     public static PictureAsset Import(byte[] bytes)
     {
-        if (bytes.Length > PictureAsset.Limit) throw new InvalidDataException("单张图片不能超过 32 MB。");
+        if (bytes.Length > PictureAsset.Limit) throw new InvalidDataException(Tr("image.tooLarge"));
         using var stream = new MemoryStream(bytes, writable: false);
-        using var codec = SKCodec.Create(stream) ?? throw new InvalidDataException("无法识别这张图片");
+        using var codec = SKCodec.Create(stream) ?? throw new InvalidDataException(Tr("image.unrecognized"));
         var extension = codec.EncodedFormat switch
         {
             SKEncodedImageFormat.Png => "png", SKEncodedImageFormat.Jpeg => "jpg",
@@ -52,7 +52,7 @@ internal static class TopicPictures
         var width = codec.Info.Width;
         var height = codec.Info.Height;
         if (width < 1 || height < 1 || (long)width * height > 50_000_000)
-            throw new InvalidDataException("图片尺寸过大，请选择 5000 万像素以内的图片");
+            throw new InvalidDataException(Tr("image.tooManyPixels"));
 
         var origin = codec.EncodedOrigin;
         var transpose = (int)origin >= (int)SKEncodedOrigin.LeftTop;
@@ -60,7 +60,7 @@ internal static class TopicPictures
             TopicStyle.MaxPictureHeight / (double)(transpose ? width : height)));
         var requested = codec.GetScaledDimensions((float)scale);
         var info = new SKImageInfo(requested.Width, requested.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var source = SKBitmap.Decode(codec, info) ?? throw new InvalidDataException("无法读取图片内容");
+        using var source = SKBitmap.Decode(codec, info) ?? throw new InvalidDataException(Tr("image.unreadable"));
         var w = Math.Max(1, (int)Math.Round(width * scale));
         var h = Math.Max(1, (int)Math.Round(height * scale));
         using var result = new SKBitmap(transpose ? h : w, transpose ? w : h);

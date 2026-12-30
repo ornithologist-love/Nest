@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:HeronUAssetDiff"
              x:Class="HeronUAssetDiff.SubmittedView"
@@ -21,46 +21,46 @@
   <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Margin="12,6">
     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
       <Panel>
-        <TextBlock x:Name="ScopeLabel" Text="提交范围" Classes="textMeta" VerticalAlignment="Center" />
-        <Button x:Name="ReturnResults" IsVisible="False" Content="← 返回列表" ToolTip.Tip="返回原来的查询结果 (Alt+←)"
+        <TextBlock x:Name="ScopeLabel" Text="{i:Localized history.submitScope, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="textMeta" VerticalAlignment="Center" />
+        <Button x:Name="ReturnResults" IsVisible="False" Content="{i:Localized history.backToList, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized history.backToResultsTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}"
                 Click="OnReturn" Classes="contentButton buttonSecondary buttonSmall" />
       </Panel>
       <TextBlock x:Name="Scope" Grid.Column="1" TextTrimming="PrefixCharacterEllipsis"
                  ToolTip.Tip="{Binding #Scope.Text}" VerticalAlignment="Center" />
       <Button Grid.Column="2" x:Name="RangeButton" Classes="contentButton buttonSecondary buttonSmall" Click="OnRange">
-        <TextBlock x:Name="RangeText" Text="日期 / CL 范围…" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+        <TextBlock x:Name="RangeText" Text="{i:Localized history.dateOrClRange, Catalog={x:Static l10n:P4L10n.Catalog}}" TextTrimming="CharacterEllipsis" MaxWidth="190" />
       </Button>
       <Button Grid.Column="3" x:Name="AllFolders" Classes="contentButton buttonQuiet buttonSmall"
-              Click="OnRoot" Content="整个工作区" />
-      <Button Grid.Column="4" x:Name="Mine" Classes="contentButton buttonQuiet buttonSmall" Click="OnMine" Content="我的提交" />
-      <Button Grid.Column="5" x:Name="ResetFilters" Classes="contentButton buttonQuiet buttonSmall" Click="OnClear" Content="清除筛选" />
+              Click="OnRoot" Content="{i:Localized history.wholeWorkspace, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <Button Grid.Column="4" x:Name="Mine" Classes="contentButton buttonQuiet buttonSmall" Click="OnMine" Content="{i:Localized history.myChanges, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <Button Grid.Column="5" x:Name="ResetFilters" Classes="contentButton buttonQuiet buttonSmall" Click="OnClear" Content="{i:Localized common.clearFilter, Catalog={x:Static l10n:P4L10n.Catalog}}" />
     </Grid>
     <Grid Grid.Row="1" ColumnDefinitions="1*,Auto,1.05*,1.35*,1.55*,Auto,0.85*,Auto" ColumnSpacing="6">
-      <TextBox x:Name="Author" PlaceholderText="提交人" KeyDown="OnSearchKey" AutomationProperties.Name="提交人"
-               ToolTip.Tip="输入 P4 账号，或按 Alt+↓ 按姓名、账号选人" />
-      <Button Grid.Column="1" x:Name="ChooseAuthor" Content="选人" Click="OnChooseAuthor"
-              ToolTip.Tip="按姓名或账号选择提交人" Classes="contentButton buttonSecondary buttonSmall" />
+      <TextBox x:Name="Author" PlaceholderText="{i:Localized history.author, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnSearchKey" AutomationProperties.Name="{i:Localized history.author, Catalog={x:Static l10n:P4L10n.Catalog}}"
+               ToolTip.Tip="{i:Localized history.authorTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <Button Grid.Column="1" x:Name="ChooseAuthor" Content="{i:Localized history.choose, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnChooseAuthor"
+              ToolTip.Tip="{i:Localized history.chooseTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall" />
       <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
-        <TextBox x:Name="ClientFilter" PlaceholderText="提交工作区" KeyDown="OnSearchKey"
-                 TextChanged="OnClientChanged" AutomationProperties.Name="提交工作区" ToolTip.Tip="留空时查所有工作区" />
+        <TextBox x:Name="ClientFilter" PlaceholderText="{i:Localized history.submitWorkspace, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnSearchKey"
+                 TextChanged="OnClientChanged" AutomationProperties.Name="{i:Localized history.submitWorkspace, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized history.workspaceTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         <Button x:Name="ClearClient" Grid.Column="1" IsVisible="False" Content="×" Click="OnClearClient"
-                Classes="contentButton buttonQuiet buttonSmall" AutomationProperties.Name="清除提交工作区条件"
-                ToolTip.Tip="清除提交工作区条件，保留提交人、目录和其他筛选" />
+                Classes="contentButton buttonQuiet buttonSmall" AutomationProperties.Name="{i:Localized history.clearWorkspace, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                ToolTip.Tip="{i:Localized history.clearWorkspaceTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </Grid>
-      <TextBox x:Name="SearchFileName" Grid.Column="3" PlaceholderText="查文件名" KeyDown="OnSearchKey"
-               AutomationProperties.Name="跨提交查文件名" ToolTip.Tip="查找改过这个文件的提交，包含子目录。输入部分文件名或扩展名，按 Enter 搜索 (Ctrl+Shift+F)" />
-      <TextBox x:Name="Description" Grid.Column="4" PlaceholderText="查提交说明" KeyDown="OnSearchKey" ToolTip.Tip="查找提交说明 (Ctrl+F)"
-               AutomationProperties.Name="提交说明关键词" />
-      <Button x:Name="SearchSubmitted" Grid.Column="5" Content="查找" Classes="contentButton buttonPrimary buttonSmall" Click="OnSearch" />
-      <TextBox x:Name="ChangeNumber" Grid.Column="6" PlaceholderText="CL 编号" KeyDown="OnNumberKey"
-               ToolTip.Tip="输入提交编号或原编号，按 Enter 查整单 (Ctrl+G)"
-               AutomationProperties.Name="按 CL 编号查整单" />
-      <Button x:Name="GoToChange" Grid.Column="7" Content="查整单" Classes="contentButton buttonSecondary buttonSmall" Click="OnNumber" />
+      <TextBox x:Name="SearchFileName" Grid.Column="3" PlaceholderText="{i:Localized history.searchFileName, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnSearchKey"
+               AutomationProperties.Name="{i:Localized history.searchFileAcross, Catalog={x:Static l10n:P4L10n.Catalog}}" ToolTip.Tip="{i:Localized history.searchFileTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <TextBox x:Name="Description" Grid.Column="4" PlaceholderText="{i:Localized history.searchDescription, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnSearchKey" ToolTip.Tip="{i:Localized history.searchDescriptionTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+               AutomationProperties.Name="{i:Localized history.descriptionKeywords, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <Button x:Name="SearchSubmitted" Grid.Column="5" Content="{i:Localized history.search, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonPrimary buttonSmall" Click="OnSearch" />
+      <TextBox x:Name="ChangeNumber" Grid.Column="6" PlaceholderText="{i:Localized history.clNumber, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnNumberKey"
+               ToolTip.Tip="{i:Localized history.clLookupTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+               AutomationProperties.Name="{i:Localized history.lookupByCl, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <Button x:Name="GoToChange" Grid.Column="7" Content="{i:Localized history.lookupChange, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall" Click="OnNumber" />
     </Grid>
     <Grid Grid.Row="2" ColumnDefinitions="0.9*,6,1.35*">
       <Grid RowDefinitions="*,Auto" RowSpacing="6" MinWidth="220">
         <ListBox x:Name="Changes" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
-                 DoubleTapped="OnChangeDoubleTapped" AutomationProperties.Name="已提交列表">
+                 DoubleTapped="OnChangeDoubleTapped" AutomationProperties.Name="{i:Localized history.submittedList, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="local:P4Submission">
               <StackPanel Spacing="3" ToolTip.Tip="{Binding Description}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
@@ -73,53 +73,53 @@
         <StackPanel x:Name="EmptyChanges" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="False" Spacing="8">
           <TextBlock x:Name="EmptyChangeMessage" Classes="textMeta" TextWrapping="Wrap" TextAlignment="Center" />
           <Button x:Name="SearchAllClients" HorizontalAlignment="Center" Click="OnClearClient"
-                  Content="查所有提交工作区" Classes="contentButton buttonSecondary buttonSmall" />
+                  Content="{i:Localized history.searchAllWorkspaces, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="contentButton buttonSecondary buttonSmall" />
         </StackPanel>
-        <Button x:Name="Earlier" Grid.Row="1" Classes="contentButton buttonQuiet buttonSmall" Content="加载更早的提交"
+        <Button x:Name="Earlier" Grid.Row="1" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized history.loadEarlier, Catalog={x:Static l10n:P4L10n.Catalog}}"
                 Click="OnEarlier" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
       </Grid>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" HorizontalAlignment="Stretch" />
       <Grid x:Name="FileArea" Grid.Column="2" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="7" Margin="8,0,0,0" MinWidth="320">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-          <TextBlock x:Name="Header" FontWeight="SemiBold" TextWrapping="Wrap" Text="选择一次提交" VerticalAlignment="Center" />
-          <Button x:Name="ShowWholeChange" Grid.Column="1" Content="查看整单" IsVisible="False"
+          <TextBlock x:Name="Header" FontWeight="SemiBold" TextWrapping="Wrap" Text="{i:Localized history.selectAChange, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
+          <Button x:Name="ShowWholeChange" Grid.Column="1" Content="{i:Localized common.viewChangelist, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False"
                   Classes="contentButton buttonSecondary buttonSmall" Click="OnShowWholeChange"
-                  ToolTip.Tip="解除文件名和目录限制，查看本次提交的全部文件。Alt+← 返回筛选结果。" />
+                  ToolTip.Tip="{i:Localized history.showWholeTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
         <ScrollViewer x:Name="DescriptionScroll" Grid.Row="1" MaxHeight="92" HorizontalScrollBarVisibility="Disabled">
           <SelectableTextBlock x:Name="Body" TextWrapping="Wrap" />
         </ScrollViewer>
         <WrapPanel Grid.Row="2" ItemSpacing="6" LineSpacing="5" x:Name="ChangeActions" IsEnabled="False">
-          <Button x:Name="OnlyThisChange" Classes="contentButton buttonSecondary buttonSmall" Content="仅取此单改动…"
-                  Click="OnGetChange" ToolTip.Tip="只取上方目录范围内、这次修改的文件" />
-          <Button x:Name="BeforeThisChange" Classes="contentButton buttonQuiet buttonSmall" Content="取此单提交前版本…"
-                  Click="OnGetChange" ToolTip.Tip="仅将上方目录内本次改动涉及的文件恢复到各自的上一版" />
-          <Button x:Name="Snapshot" Classes="contentButton buttonQuiet buttonSmall" Content="目录回到此时…"
-                  Click="OnGetChange" ToolTip.Tip="把上方目录内全部文件同步到该次提交时的状态" />
-          <Button x:Name="ReviewChange" Classes="contentButton buttonQuiet buttonSmall" Content="整单对比" Click="OnReview" />
-          <Button x:Name="WorkspaceVersions" Classes="contentButton buttonQuiet buttonSmall" Content="显示本机版本"
-                  Click="OnWorkspaceVersions" ToolTip.Tip="比较本机同步版本和此单版本，并列出本机版本 / 服务器最新版 (Ctrl+Shift+V)" />
-          <CheckBox x:Name="UpdatesOnly" Content="只看待更新" VerticalAlignment="Center" Click="OnUpdatesOnly"
-                    IsVisible="False" ToolTip.Tip="只看比此单旧、未同步或缺失的文件。跳过签出、未映射和已删除的文件。同步前仍需核对本地修改。" />
-          <Button x:Name="MoreChangeActions" Content="更多 ▾" IsVisible="False" ToolTip.Tip="查看整单的所有操作"
-                  Classes="contentButton buttonQuiet buttonSmall" AutomationProperties.Name="更多整单操作" />
+          <Button x:Name="OnlyThisChange" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized history.getOnlyThis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnGetChange" ToolTip.Tip="{i:Localized history.getOnlyThisTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="BeforeThisChange" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized history.getBeforeThis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnGetChange" ToolTip.Tip="{i:Localized history.getBeforeThisTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="Snapshot" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized history.folderToThisTime, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnGetChange" ToolTip.Tip="{i:Localized history.snapshotTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="ReviewChange" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized history.diffWhole, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnReview" />
+          <Button x:Name="WorkspaceVersions" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized history.showLocalVersions, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnWorkspaceVersions" ToolTip.Tip="{i:Localized history.showLocalTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <CheckBox x:Name="UpdatesOnly" Content="{i:Localized history.updatesOnly, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" Click="OnUpdatesOnly"
+                    IsVisible="False" ToolTip.Tip="{i:Localized history.updatesOnlyTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="MoreChangeActions" Content="{i:Localized common.more, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" ToolTip.Tip="{i:Localized history.moreChangeTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Classes="contentButton buttonQuiet buttonSmall" AutomationProperties.Name="{i:Localized history.moreChangeActions, Catalog={x:Static l10n:P4L10n.Catalog}}" />
           <TextBlock x:Name="RestrictedScope" Classes="textMeta" IsVisible="False" VerticalAlignment="Center"
-                     Text="筛选或多选时，只能取下方所选文件。" />
+                     Text="{i:Localized history.restrictedScope, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </WrapPanel>
         <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <TextBox x:Name="FileFilter" PlaceholderText="筛选整单内的文件名、路径或操作" TextChanged="OnFilterFiles"
-                   AutomationProperties.Name="筛选已提交的文件" KeyDown="OnFileFilterKey" />
+          <TextBox x:Name="FileFilter" PlaceholderText="{i:Localized history.filterChangeFiles, Catalog={x:Static l10n:P4L10n.Catalog}}" TextChanged="OnFilterFiles"
+                   AutomationProperties.Name="{i:Localized history.filterSubmittedFiles, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnFileFilterKey" />
           <TextBlock x:Name="FileCount" Grid.Column="1" Classes="textMeta" VerticalAlignment="Center" />
         </Grid>
         <ListBox x:Name="ChangedFiles" Grid.Row="4" DoubleTapped="OnDoubleTapped" SelectionChanged="OnFileChanged"
-                 SelectionMode="Multiple" AutomationProperties.Name="本次提交在当前范围内的文件">
+                 SelectionMode="Multiple" AutomationProperties.Name="{i:Localized history.filesInScope, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="local:P4HistoryRevision">
-              <Grid ColumnDefinitions="84,*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding Version.Spec}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
+              <Grid ColumnDefinitions="110,*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding Version.Spec}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
                 <TextBlock Classes="textMeta" Text="{Binding ActionLabel}" ToolTip.Tip="{Binding Action}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding DisplaySpec}" TextTrimming="PrefixCharacterEllipsis" />
                 <TextBlock Grid.Column="2" Classes="textMeta" Text="{Binding WorkspaceVersion}"
-                           ToolTip.Tip="落后、同版和较新均相对本次提交。数字是本机已同步版本 / 服务器最新版。实际内容请对照本地文件。" />
+                           ToolTip.Tip="{i:Localized history.stampTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
@@ -130,24 +130,24 @@
                   Classes="contentButton buttonSecondary buttonSmall" />
         </StackPanel>
         <WrapPanel Grid.Row="5" ItemSpacing="5" LineSpacing="5">
-          <Button x:Name="Preview" Classes="contentButton buttonPrimary buttonSmall" Content="提交时版本" Click="OnPreview"
-                  ToolTip.Tip="只读查看此单版本，可切换到本机当前版本" />
-          <Button x:Name="CompareLocal" Classes="contentButton buttonSecondary buttonSmall" Content="对照本机当前版本" Click="OnPreview"
-                  ToolTip.Tip="只读比较提交时版本和磁盘上的稿件，不会同步或修改文件" />
-          <Button x:Name="Diff" Classes="contentButton buttonSecondary buttonSmall" Content="和前一版对比" Click="OnPreview"
-                  ToolTip.Tip="对比所选文件提交前后的改动，多选查看差异摘要 (Ctrl+D)" />
+          <Button x:Name="Preview" Classes="contentButton buttonPrimary buttonSmall" Content="{i:Localized history.submittedRevisionButton, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnPreview"
+                  ToolTip.Tip="{i:Localized history.previewTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="CompareLocal" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized history.compareLocal, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnPreview"
+                  ToolTip.Tip="{i:Localized history.compareLocalTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="Diff" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized history.diffPreviousButton, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnPreview"
+                  ToolTip.Tip="{i:Localized history.diffTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
           <Button x:Name="LocateRename" IsVisible="False" Classes="contentButton buttonSecondary buttonSmall" Click="OnLocateRename"
-                  ToolTip.Tip="在这次提交中定位改名前后的另一条路径。若被筛掉，将打开整单。只切换选择，不修改本地文件。" />
-          <Button x:Name="FileHistory" Classes="contentButton buttonQuiet buttonSmall" Content="文件历史" Click="OnFileHistory" ToolTip.Tip="查看所有版本 (Ctrl+T)" />
-          <Button x:Name="GetFile" Classes="contentButton buttonSecondary buttonSmall" Content="取提交时版本…" Click="OnGetFile"
-                  ToolTip.Tip="只取选中文件在这次提交中的版本 (Ctrl+Alt+G)" />
-          <Button x:Name="GetLatestFiles" Classes="contentButton buttonSecondary buttonSmall" Content="拉新所选…" Click="OnGetFile"
-                  IsVisible="False" ToolTip.Tip="仅将选中文件更新到最新版本，确认前先核对 (Ctrl+Shift+G)" />
-          <Button x:Name="GetBeforeFile" Classes="contentButton buttonSecondary buttonSmall" Content="取提交前版本…" Click="OnGetFile"
-                  ToolTip.Tip="只将选中文件恢复到各自的上一版。本次新增文件将列为移除项，请先核对预览 (Ctrl+Alt+B)" />
-          <Button x:Name="UndoFile" Classes="contentButton buttonQuiet buttonSmall" Content="撤销本次修改…" Click="OnUndoFile" />
-          <Button x:Name="MoreFileActions" Content="更多 ▾" IsVisible="False" ToolTip.Tip="查看所选文件的所有操作"
-                  Classes="contentButton buttonQuiet buttonSmall" AutomationProperties.Name="更多文件操作" />
+                  ToolTip.Tip="{i:Localized history.locateRenameTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="FileHistory" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.fileHistory, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnFileHistory" ToolTip.Tip="{i:Localized history.fileHistoryTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="GetFile" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized history.getSubmitted, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnGetFile"
+                  ToolTip.Tip="{i:Localized history.getSubmittedTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="GetLatestFiles" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized history.syncSelectedEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnGetFile"
+                  IsVisible="False" ToolTip.Tip="{i:Localized history.syncSelectedTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="GetBeforeFile" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized history.getBefore, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnGetFile"
+                  ToolTip.Tip="{i:Localized history.getBeforeTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="UndoFile" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.undoChange, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnUndoFile" />
+          <Button x:Name="MoreFileActions" Content="{i:Localized common.more, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" ToolTip.Tip="{i:Localized history.moreFileTooltip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Classes="contentButton buttonQuiet buttonSmall" AutomationProperties.Name="{i:Localized history.moreFileActions, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </WrapPanel>
       </Grid>
     </Grid>
@@ -155,7 +155,7 @@
       <TextBlock x:Name="Result" Classes="textMeta" ToolTip.Tip="{Binding #Result.Text}"
                  TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
       <ProgressBar x:Name="Loading" Grid.Column="1" Width="90" Height="3" IsIndeterminate="True" IsVisible="False" />
-      <Button x:Name="Stop" Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" Click="OnStop" Content="停止" IsVisible="False" />
+      <Button x:Name="Stop" Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" Click="OnStop" Content="{i:Localized history.stop, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" />
     </Grid>
   </Grid>
 </UserControl>

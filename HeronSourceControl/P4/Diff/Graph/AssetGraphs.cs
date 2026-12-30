@@ -4,6 +4,25 @@ using HeronUAssetDiff.Core;
 namespace HeronUAssetDiff;
 
 internal enum GraphMode { Blueprint, Dependencies, Shadows }
+
+internal static class AssetGraphWires
+{
+    internal const string SoftWire = "软引用";
+    internal const string HardWire = "硬引用";
+    internal const string MixedWire = "软 / 硬引用";
+
+    internal static string WireType(AssetReferenceKind? kind) =>
+        kind == AssetReferenceKind.Soft ? SoftWire : HardWire;
+
+    internal static string WireLabel(string type) => type switch
+    {
+        SoftWire => Tr("diff.softReference"),
+        HardWire => Tr("diff.hardReference"),
+        MixedWire => Tr("diff.mixedReference"),
+        _ => type,
+    };
+}
+
 internal enum GraphSide { Both, Left, Right }
 internal enum NodeStyle { Event, Call, Variable, Flow, Comment, Source, Asset, Shadow }
 
@@ -114,7 +133,7 @@ internal sealed class AssetGraphs
                     ? new Size(Number("NodeWidth"), Number("NodeHeight")) : null,
                 Warning = !node.PinsReadable || (side == GraphSide.Both &&
                     (a?.Blueprint?.PinsReadable == false || b?.Blueprint?.PinsReadable == false))
-                    ? "引脚数据未能解析，关联连线可能不完整。" : null,
+                    ? Tr("diff.pinsUnresolved") : null,
             };
             nodes.Add(card.Id, card);
             cards.Add(card);
@@ -133,11 +152,11 @@ internal sealed class AssetGraphs
         var connections = wires.Where(w => byGraph[w.Route.From] == byGraph[w.Route.To]).ToLookup(w => byGraph[w.Route.From]);
         foreach (var (id, cards) in groups)
         {
-            string name = Display(before.GetValueOrDefault(id), after.GetValueOrDefault(id))?.Name ?? "未分组节点";
+            string name = Display(before.GetValueOrDefault(id), after.GetValueOrDefault(id))?.Name ?? Tr("diff.ungroupedNode");
             var pageCards = cards.Select(card => nodes[card.Id]).OrderBy(c => c.Position?.X).ThenBy(c => c.Position?.Y).ToArray();
             int incomplete = pageCards.Count(c => c.Warning != null);
             pages.Add(new(GraphMode.Blueprint, id, name, pageCards, connections[id].ToArray(),
-                incomplete > 0 ? $"{incomplete} 个节点的引脚或连线不完整" : "执行线与数据线来自已保存的引脚"));
+                incomplete > 0 ? Tr("diff.incompleteNodes", incomplete) : Tr("diff.wiresFromPins")));
         }
         pages.Sort((x, y) =>
         {
@@ -163,7 +182,7 @@ internal sealed class AssetGraphs
                 string other = left ? Align(link.ObjectId) : link.ObjectId;
                 if (!nodes.ContainsKey(other) || !pins.TryGetValue((other, link.PinId), out var peer) || pin.IsOutput == peer.IsOutput)
                 {
-                    if (host.Warning == null) nodes[id] = host with { Warning = "存在无法匹配的引脚引用，已跳过对应连线。" };
+                    if (host.Warning == null) nodes[id] = host with { Warning = Tr("diff.unmatchedPins") };
                     continue;
                 }
                 var route = pin.IsOutput ? new GraphRoute(id, pin.Key, other, peer.Key) : new GraphRoute(other, peer.Key, id, pin.Key);
@@ -209,10 +228,10 @@ internal sealed class AssetGraphs
         {
             "VariableSet" => (NodeStyle.Variable, "Set " + (member ?? "Variable")),
             "VariableGet" => (NodeStyle.Variable, "Get " + (member ?? "Variable")),
-            "FunctionEntry" => (NodeStyle.Event, member ?? "函数入口"),
-            "FunctionResult" => (NodeStyle.Event, "返回"),
+            "FunctionEntry" => (NodeStyle.Event, member ?? Tr("diff.functionEntry")),
+            "FunctionResult" => (NodeStyle.Event, Tr("diff.returnNode")),
             "Event" or "CustomEvent" or "ComponentBoundEvent" => (NodeStyle.Event, member ?? shortName),
-            "EdGraphNode_Comment" => (NodeStyle.Comment, value("NodeComment") ?? "注释"),
+            "EdGraphNode_Comment" => (NodeStyle.Comment, value("NodeComment") ?? Tr("diff.comment")),
             "MacroInstance" when macro != null => (NodeStyle.Flow, Leaf(macro)),
             "IfThenElse" => (NodeStyle.Flow, "Branch"),
             "ExecutionSequence" => (NodeStyle.Flow, "Sequence"),
@@ -265,7 +284,7 @@ internal sealed class AssetGraphs
                     side == GraphSide.Left ? null : Describe(b), kind, jump);
                 source.Add(item);
                 target.Add(item);
-                MergeRoute(connections, route, edge.KindLabel, kind);
+                MergeRoute(connections, route, AssetGraphWires.WireType(edge.Kind), kind);
             }
         }
         if (connections.Count == 0) return;
@@ -274,7 +293,7 @@ internal sealed class AssetGraphs
         {
             var obj = objects.GetValueOrDefault(id);
             string title = nodes.GetValueOrDefault(id)?.Title ?? obj?.Name ?? id.Replace("source:", "");
-            cards.Add(new(id, title, obj == null ? "包级证据" : Leaf(obj.ClassPath), NodeStyle.Source, Aggregate(fields),
+            cards.Add(new(id, title, obj == null ? Tr("diff.packageEvidence") : Leaf(obj.ClassPath), NodeStyle.Source, Aggregate(fields),
                 fields[0].Target, fields));
         }
         foreach (var (path, fields) in targets)
@@ -282,8 +301,8 @@ internal sealed class AssetGraphs
             string label = Leaf(path[(path.LastIndexOf('/') + 1)..]);
             cards.Add(new(path, label, path, NodeStyle.Asset, Aggregate(fields), fields[0].Target, fields) { Path = path });
         }
-        pages.Add(new(GraphMode.Dependencies, "references", "外部资源", cards, connections.Values.ToArray(),
-            "来源对象 → 引用目标，虚线表示软引用"));
+        pages.Add(new(GraphMode.Dependencies, "references", Tr("diff.externalAssets"), cards, connections.Values.ToArray(),
+            Tr("diff.externalGraphHint")));
     }
 
     private void AddLocalReferences(AssetSnapshot? left, AssetSnapshot? right)
@@ -321,7 +340,7 @@ internal sealed class AssetGraphs
                         if (!details.TryGetValue(id, out var entries)) details.Add(id, entries = []);
                         entries.Add(item);
                     }
-                    MergeRoute(routes, route, reference == AssetReferenceKind.Soft ? "软引用" : "硬引用", kind);
+                    MergeRoute(routes, route, AssetGraphWires.WireType(reference), kind);
                 }
             }
         }
@@ -332,8 +351,8 @@ internal sealed class AssetGraphs
             return new GraphCard(obj.Id, nodes.GetValueOrDefault(obj.Id)?.Title ?? obj.Name,
                 Leaf(obj.ClassPath), NodeStyle.Source, Aggregate(p.Value), new(obj.Id, null), p.Value);
         }).ToArray();
-        pages.Add(new(GraphMode.Dependencies, "local", "包内对象", cards, routes.Values.ToArray(),
-            "包内对象 → 属性引用的对象，仅展示能唯一定位的引用"));
+        pages.Add(new(GraphMode.Dependencies, "local", Tr("diff.localObjects"), cards, routes.Values.ToArray(),
+            Tr("diff.localGraphHint")));
     }
 
     private static void MergeRoute(Dictionary<GraphRoute, GraphWire> routes, GraphRoute route, string type, ComparisonKind kind)
@@ -341,7 +360,7 @@ internal sealed class AssetGraphs
         if (routes.TryGetValue(route, out var previous))
         {
             if (previous.Kind != kind) kind = ComparisonKind.Modified;
-            if (previous.Type != type) type = "软 / 硬引用";
+            if (previous.Type != type) type = AssetGraphWires.MixedWire;
         }
         routes[route] = new(route, type, kind);
     }
@@ -384,8 +403,8 @@ internal sealed class AssetGraphs
         foreach (var wire in related)
             foreach (string id in new[] { wire.Route.From, wire.Route.To })
                 cards.TryAdd(id, nodes.GetValueOrDefault(id) ?? byId[id]);
-        pages.Add(new(GraphMode.Shadows, "shadows", "阴影 / VSM", cards.Values.ToArray(), related,
-            $"{focus.Count} 个阴影或 WPO 匹配项及其直接连接"));
+        pages.Add(new(GraphMode.Shadows, "shadows", Tr("diff.shadowsVsm"), cards.Values.ToArray(), related,
+            Tr("diff.shadowMatches", focus.Count)));
 
         static string ShadowLabel(GraphDetail field)
         {

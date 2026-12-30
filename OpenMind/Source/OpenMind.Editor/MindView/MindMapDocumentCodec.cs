@@ -67,7 +67,7 @@ public static partial class MindMapDocumentCodec
         pending.Push((root, 0));
         while (pending.TryPop(out var item))
         {
-            if (item.Depth > 250) throw new InvalidDataException("粘贴的文本层级过深");
+            if (item.Depth > 250) throw new InvalidDataException(Tr("error.pasteTooDeep"));
             foreach (var child in item.Node.Children) pending.Push((child, item.Depth + 1));
         }
         return root.Children.ToArray();
@@ -245,12 +245,12 @@ public static partial class MindMapDocumentCodec
     {
         var lines = new List<string>
         {
-            string.Format(System.Globalization.CultureInfo.CurrentCulture, "格式：{0}", GetFormatName(format))
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Tr("import.formatNote"), GetFormatName(format))
         };
 
         if (!string.IsNullOrWhiteSpace(filePath))
         {
-            lines.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, "路径：{0}", filePath));
+            lines.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, Tr("import.pathNote"), filePath));
         }
 
         if (!string.IsNullOrWhiteSpace(detail))

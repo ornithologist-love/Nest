@@ -17,16 +17,16 @@ internal sealed class SnapshotHotkeyDialog : Window
     internal SnapshotHotkeyDialog(SnapshotHotkeyAction action, Func<SnapshotHotkey, string?> validate)
     {
         this.validate = validate;
-        Title = $"添加快捷键 · {SnapshotHotkeys.ActionTitle(action)}";
-        Width = 380;
+        Title = Tr("hotkeys.addTitle", SnapshotHotkeys.ActionTitle(action));
+        Width = 420;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _hint = new TextBlock { Text = "按下要绑定的快捷键，例如 Ctrl+Alt+S。Esc 取消。", TextWrapping = TextWrapping.Wrap };
+        _hint = new TextBlock { Text = Tr("hotkeys.addHint"), TextWrapping = TextWrapping.Wrap };
         _error = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         _error.Foreground = Brushes.Salmon;
-        var cancel = new Button { Content = "取消", IsCancel = true };
+        var cancel = new Button { Content = Tr("hotkeys.cancel"), IsCancel = true };
         cancel.Click += (_, _) => Close(null);
         var body = new StackPanel
         {
@@ -45,7 +45,7 @@ internal sealed class SnapshotHotkeyDialog : Window
             }
         };
         Content = body;
-        AutomationProperties.SetName(this, "添加快捷键");
+        AutomationProperties.SetName(this, Tr("hotkeys.addAutomation"));
         AddHandler(KeyDownEvent, OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Opened += (_, _) => cancel.Focus();
     }
@@ -64,7 +64,7 @@ internal sealed class SnapshotHotkeyDialog : Window
         var gesture = SnapshotHotkeyCapture.FromKeyEvent(e);
         if (gesture == null) return;
         e.Handled = true;
-        var error = SnapshotHotkeys.TryParse(gesture, out var hotkey, out var invalid) ? validate(hotkey) : invalid ?? "快捷键无效。";
+        var error = SnapshotHotkeys.TryParse(gesture, out var hotkey, out var invalid) ? validate(hotkey) : invalid ?? Tr("hotkeys.invalid");
         if (error == null)
         {
             Close(SnapshotHotkeys.Format(hotkey));

@@ -212,7 +212,7 @@ public sealed partial class ChangelistSessionView
     private void UpdateStatsHeader()
     {
         ChangeTotalStat.Text = statsAdded == 0 && statsRemoved == 0 ? "" : $"+{statsAdded}  −{statsRemoved}";
-        ChangeStatProgress.Text = statsCounted < statsInFilter.Count ? $"已统计 {statsCounted}/{statsInFilter.Count}" : "";
+        ChangeStatProgress.Text = statsCounted < statsInFilter.Count ? Tr("changelists.statsProgress", statsCounted, statsInFilter.Count) : "";
         ChangeStatProgress.IsVisible = ChangeStatProgress.Text.Length > 0;
     }
 

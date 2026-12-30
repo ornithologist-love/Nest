@@ -85,7 +85,7 @@ public static class DesktopCapture
     {
         var displays = GetDisplays();
         if (displays.Count == 0)
-            throw new InvalidOperationException("Windows did not report an active display.");
+            throw new InvalidOperationException(Tr("errors.noDisplay"));
 
         var left = displays.Min(display => display.Bounds.X);
         var top = displays.Min(display => display.Bounds.Y);
@@ -102,7 +102,7 @@ public static class DesktopCapture
         if (callbackError is not null)
             throw callbackError;
         if (!success)
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to enumerate the displays.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.enumDisplays"));
 
         return displays.OrderByDescending(display => display.IsPrimary)
             .ThenBy(display => display.Bounds.X).ThenBy(display => display.Bounds.Y).ToArray();
@@ -117,7 +117,7 @@ public static class DesktopCapture
             if (!NativeMethods.GetMonitorInfo(monitor, ref info))
             {
                 // Keep managed exceptions on the managed side of the native callback boundary.
-                callbackError = new Win32Exception(Marshal.GetLastWin32Error(), "Unable to read a display's bounds.");
+                callbackError = new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.displayBounds"));
                 return false;
             }
 
@@ -137,7 +137,7 @@ public static class DesktopCapture
         var processId = (uint)Environment.ProcessId;
         var displays = GetDisplays();
         if (!NativeMethods.EnumWindows(EnumerateWindow, 0))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to enumerate desktop windows.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.enumWindows"));
         return windows.AsReadOnly();
 
         bool EnumerateWindow(nint window, nint data)
@@ -193,17 +193,17 @@ public static class DesktopCapture
     {
         var cursor = new NativeMethods.CursorInfo { Size = Marshal.SizeOf<NativeMethods.CursorInfo>() };
         if (!NativeMethods.GetCursorInfo(ref cursor))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to read the pointer.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.readPointer"));
         if ((cursor.Flags & NativeMethods.CursorShowing) == 0 || cursor.Cursor == 0)
             return new CapturedPointer(0, cursor.ScreenPosition.X, cursor.ScreenPosition.Y, 0, 0);
 
         var icon = NativeMethods.CopyIcon(cursor.Cursor);
         if (icon == 0)
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to copy the pointer.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.copyPointer"));
         try
         {
             if (!NativeMethods.GetIconInfo(icon, out var info))
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to read the pointer hotspot.");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.pointerHotspot"));
             try
             {
                 return new CapturedPointer(icon, cursor.ScreenPosition.X, cursor.ScreenPosition.Y,
@@ -234,7 +234,7 @@ public static class DesktopCapture
         ArgumentNullException.ThrowIfNull(pointer);
         ValidateBounds(bounds);
         if (source.PixelSize.Width != bounds.Width || source.PixelSize.Height != bounds.Height)
-            throw new ArgumentException("The image dimensions must exactly match the physical capture bounds.", nameof(source));
+            throw new ArgumentException(Tr("errors.imageSizeMismatch"), nameof(source));
 
         using var bitmap = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
         var data = bitmap.LockBits(new Rectangle(0, 0, bounds.Width, bounds.Height), ImageLockMode.WriteOnly,
@@ -282,25 +282,25 @@ public static class DesktopCapture
 
         var screen = NativeMethods.GetDC(0);
         if (screen == 0)
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to access the desktop.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.desktopAccess"));
         try
         {
             var target = NativeMethods.CreateCompatibleDC(screen);
             if (target == 0)
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to create the capture device context.");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.captureDc"));
             try
             {
                 var bitmap = NativeMethods.CreateDIBSection(target, in header, 0, out var pixels, 0, 0);
                 if (bitmap == 0)
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to allocate desktop pixels.");
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.desktopPixelsAlloc"));
                 var previous = NativeMethods.SelectObject(target, bitmap);
                 try
                 {
                     if (previous == 0 || previous == -1)
-                        throw new InvalidOperationException("Unable to select the desktop capture bitmap.");
+                        throw new InvalidOperationException(Tr("errors.selectBitmap"));
                     if (!NativeMethods.BitBlt(target, 0, 0, bounds.Width, bounds.Height,
                             screen, bounds.X, bounds.Y, NativeMethods.SourceCopyCaptureBlt))
-                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to capture desktop pixels.");
+                        throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.capturePixels"));
                     NativeMethods.GdiFlush();
                     var frame = new DesktopFrame(bitmap, pixels, bounds, stride);
                     bitmap = 0;
@@ -501,7 +501,7 @@ public static class DesktopCapture
         // .NET 8 rejects combined CopyPixelOperation flags, so use its underlying GDI API.
         var screenContext = NativeMethods.GetDC(0);
         if (screenContext == 0)
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to access the desktop.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.desktopAccess"));
         try
         {
             var destinationContext = graphics.GetHdc();
@@ -509,7 +509,7 @@ public static class DesktopCapture
             {
                 if (!NativeMethods.BitBlt(destinationContext, 0, 0, bounds.Width, bounds.Height,
                     screenContext, bounds.X, bounds.Y, NativeMethods.SourceCopyCaptureBlt))
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to capture desktop pixels.");
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.capturePixels"));
             }
             finally
             {
@@ -555,7 +555,7 @@ public static class DesktopCapture
                 var x = checked(pointer.X - bounds.X - pointer.HotspotX);
                 var y = checked(pointer.Y - bounds.Y - pointer.HotspotY);
                 if (!NativeMethods.DrawIconEx(deviceContext, x, y, icon, 0, 0, 0, 0, NativeMethods.DiNormal))
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to draw the pointer.");
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("errors.drawPointer"));
             }
             finally
             {
@@ -578,7 +578,7 @@ public static class DesktopCapture
     private static void ValidateBounds(CaptureRect bounds)
     {
         if (bounds.Width <= 0 || bounds.Height <= 0)
-            throw new ArgumentOutOfRangeException(nameof(bounds), "Capture width and height must be greater than zero.");
+            throw new ArgumentOutOfRangeException(nameof(bounds), Tr("errors.captureSize"));
         _ = bounds.Right;
         _ = bounds.Bottom;
         _ = checked(bounds.Width * 4 * bounds.Height);

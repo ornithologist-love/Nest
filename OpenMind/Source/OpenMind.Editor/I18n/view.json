@@ -1,0 +1,21 @@
+{
+  "view.toOutline": { "zh-Hans": "切换到大纲视图", "en": "Switch to outline view" },
+  "view.toMarkdown": { "zh-Hans": "切换到 Markdown 视图", "en": "Switch to Markdown view" },
+  "view.centerRoot": { "zh-Hans": "定位到中心主题  {0} + L", "en": "Go to central topic  {0} + L" },
+  "view.zoomOutTip": { "zh-Hans": "缩小  {0} + -", "en": "Zoom out  {0} + -" },
+  "view.zoomInTip": { "zh-Hans": "放大  {0} + +", "en": "Zoom in  {0} + +" },
+  "view.resetZoomTip": { "zh-Hans": "重置缩放  {0} + 0", "en": "Reset zoom  {0} + 0" },
+  "view.hideSidebar": { "zh-Hans": "隐藏左侧视图", "en": "Hide left pane" },
+  "view.showSidebar": { "zh-Hans": "显示左侧视图", "en": "Show left pane" },
+  "view.resize": { "zh-Hans": "拖拽调整宽度", "en": "Drag to resize" },
+  "view.blankHint": { "zh-Hans": "Tab  子主题     Enter  同级     F2  编辑     双击空白  独立主题", "en": "Tab  Child     Enter  Sibling     F2  Edit     Double-click empty space  Floating topic" },
+  "view.minimap": { "zh-Hans": "小图", "en": "Mini map" },
+  "view.fit": { "zh-Hans": "适合画布", "en": "Fit canvas" },
+  "view.shortcuts": { "zh-Hans": "脑图快捷键", "en": "Map shortcuts" },
+  "view.shortcutHelp": { "zh-Hans": "主题快捷键\nCtrl+A  全选    Esc  取消选择\nCtrl+X / C / V  剪切、复制、粘贴\nCtrl+D  创建副本    Delete  删除\nCtrl+F  查找    F3  下一个\nCtrl+Z / Y  撤销、重做\n方向键  导航    Shift+↑ / ↓  连选\nF2  编辑主题    Shift+F2  编辑备注\nEnter  新增同级    Tab  新增子主题\nAlt+← / →  调整层级    Alt+↑ / ↓  移动\nCtrl+/  折叠或展开    Ctrl+Shift+B  外框", "en": "Topic shortcuts\nCtrl+A  Select all    Esc  Clear selection\nCtrl+X / C / V  Cut, copy, paste\nCtrl+D  Duplicate    Delete  Delete\nCtrl+F  Find    F3  Next\nCtrl+Z / Y  Undo, redo\nArrow keys  Navigate    Shift+↑ / ↓  Range select\nF2  Edit topic    Shift+F2  Edit note\nEnter  New sibling    Tab  New child\nAlt+← / →  Change level    Alt+↑ / ↓  Move\nCtrl+/  Collapse or expand    Ctrl+Shift+B  Boundary" },
+  "view.title": { "zh-Hans": "视图", "en": "View" },
+  "view.centerRootMenu": { "zh-Hans": "定位到中心主题", "en": "Go to central topic" },
+  "view.zoomOut": { "zh-Hans": "缩小", "en": "Zoom out" },
+  "view.zoomIn": { "zh-Hans": "放大", "en": "Zoom in" },
+  "view.resetZoom": { "zh-Hans": "重置缩放", "en": "Reset zoom" }
+}

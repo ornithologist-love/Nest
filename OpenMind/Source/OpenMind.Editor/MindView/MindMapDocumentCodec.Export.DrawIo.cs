@@ -163,8 +163,8 @@ public static partial class MindMapDocumentCodec
     private static string GetDrawIoFallbackTitle(int level)
     {
         return level <= 1
-            ? "中心主题"
-            : "未命名主题";
+            ? Tr("defaults.center")
+            : Tr("defaults.untitledTopic");
     }
 
     private static string EncodeDrawIoHtml(string value)

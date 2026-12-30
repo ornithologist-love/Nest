@@ -48,11 +48,11 @@ public partial class MindMapEditor
         _topicTools.Children.Clear();
         _formatLabels.Clear();
         var bar = Row(1);
-        bar.Children.Add(FloatingTool("模板", Icon.Grid, TemplatePicker));
-        bar.Children.Add(FloatingTool("版式", Icon.OrganizationHorizontal, DesignPicker));
+        bar.Children.Add(FloatingTool(Tr("toolbar.templates"), Icon.Grid, TemplatePicker));
+        bar.Children.Add(FloatingTool(Tr("toolbar.layout"), Icon.OrganizationHorizontal, DesignPicker));
         bar.Children.Add(Divider());
-        _topicTools.Children.Add(FloatingTool("格式", Icon.PaintBrush, () => TopicInspectorRequested?.Invoke(true)));
-        _topicTools.Children.Add(FloatingTool("更多", Icon.MoreHorizontal, ExtrasPicker, label: false, hint: "更多主题操作"));
+        _topicTools.Children.Add(FloatingTool(Tr("toolbar.format"), Icon.PaintBrush, () => TopicInspectorRequested?.Invoke(true)));
+        _topicTools.Children.Add(FloatingTool(Tr("toolbar.more"), Icon.MoreHorizontal, ExtrasPicker, label: false, hint: Tr("toolbar.moreHint")));
         bar.Children.Add(_topicTools);
         _formatBar.Background = GetResourceBrush("BgSurfaceBrush");
         _formatBar.BorderBrush = GetResourceBrush("DividerBrush");
@@ -110,7 +110,7 @@ public partial class MindMapEditor
 
     private Button FloatingTool(string text, Icon icon, Action action)
     {
-        var button = CreateFloatingTool(text, icon, true, "主题样式 · Ctrl+Shift+I");
+        var button = CreateFloatingTool(text, icon, true, Tr("toolbar.topicStyle"));
         button.Click += (_, _) => { _activeToolsFlyout?.Hide(); action(); };
         return button;
     }
@@ -145,7 +145,7 @@ public partial class MindMapEditor
         var tabs = new TabControl
         {
             MinWidth = 320, SelectedIndex = 0,
-            Items = { InspectorTab("排列", ArrangementPicker(flyout)), InspectorTab("配色", PalettePicker(flyout)), InspectorTab("连线", LinePicker(flyout)) }
+            Items = { InspectorTab(Tr("map.arrange"), ArrangementPicker(flyout)), InspectorTab(Tr("map.palette"), PalettePicker(flyout)), InspectorTab(Tr("map.lines"), LinePicker(flyout)) }
         };
         tabs.Classes.Add("workspaceTabs");
         return tabs;
@@ -156,7 +156,7 @@ public partial class MindMapEditor
         var tabs = new TabControl
         {
             SelectedIndex = 0,
-            Items = { InspectorTab("表情", EmojiPicker(flyout)), InspectorTab("图片", PicturePicker(flyout)), InspectorTab("徽标", BadgePicker(flyout)) }
+            Items = { InspectorTab(Tr("topic.emoji"), EmojiPicker(flyout)), InspectorTab(Tr("topic.picture"), PicturePicker(flyout)), InspectorTab(Tr("topic.badge"), BadgePicker(flyout)) }
         };
         tabs.Classes.Add("workspaceTabs");
         return tabs;
@@ -194,7 +194,7 @@ public partial class MindMapEditor
     private Control PalettePicker(Flyout menu)
     {
         var grid = new UniformGrid { Columns = 2 };
-        string[] names = ["彩虹", "深海", "森林", "落日", "单色", "柔彩", "靛蓝", "陶土"];
+        string[] names = [Tr("map.palette.rainbow"), Tr("map.palette.ocean"), Tr("map.palette.forest"), Tr("map.palette.sunset"), Tr("map.palette.mono"), Tr("map.palette.pastel"), Tr("map.palette.indigo"), Tr("map.palette.clay")];
         foreach (var palette in Enum.GetValues<MapPalette>())
         {
             var name = names[(int)palette];
@@ -212,7 +212,7 @@ public partial class MindMapEditor
     {
         var panel = Section();
         var grid = new UniformGrid { Columns = 3 };
-        string[] names = ["曲线", "直线", "折线", "虚线", "圆角折线", "圆角分支"];
+        string[] names = [Tr("map.line.curve"), Tr("map.line.straight"), Tr("map.line.elbow"), Tr("map.line.dashed"), Tr("map.line.roundedElbow"), Tr("map.line.roundedFold")];
         foreach (var line in Enum.GetValues<BranchLine>())
         {
             var name = names[(int)line];
@@ -225,10 +225,10 @@ public partial class MindMapEditor
             grid.Children.Add(Choice(menu, name, face, line == Design.Line, () => Commands.SetLine(line)));
         }
         panel.Children.Add(grid);
-        panel.Children.Add(Setting("默认线型", Select("整图默认线型", Patterns, Design.Style.Visual?.LinePattern,
-            value => Commands.StyleMap(v => v with { LinePattern = value }, "修改整图默认线型"))));
-        panel.Children.Add(Setting("默认线宽", Select("整图默认线宽", Widths, Design.Style.Visual?.LineWidth,
-            value => Commands.StyleMap(v => v with { LineWidth = value }, "修改整图默认线宽"))));
+        panel.Children.Add(Setting(Tr("map.defaultLine"), Select(Tr("map.defaultLineStyle"), Patterns, Design.Style.Visual?.LinePattern,
+            value => Commands.StyleMap(v => v with { LinePattern = value }, Tr("history.mapLineStyle")))));
+        panel.Children.Add(Setting(Tr("map.defaultWidth"), Select(Tr("map.defaultLineWidth"), Widths, Design.Style.Visual?.LineWidth,
+            value => Commands.StyleMap(v => v with { LineWidth = value }, Tr("history.mapLineWidth")))));
         return panel;
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using global::Avalonia.Controls;
 using global::Avalonia.Input;
 using global::Avalonia.Interactivity;
+using Heron.ClientControls.Localization;
 using OpenMind.ViewModels;
 using NativeMenuItem = global::Avalonia.Controls.MenuItem;
 using OutlineToolTip = global::Avalonia.Controls.ToolTip;
@@ -32,7 +33,27 @@ public partial class TitleBarLeftAddOn : UserControl
         InitializeComponent();
         WireViewActions();
         ApplyPlatformInputGestures();
+        RefreshLanguageChecks();
         DataContextChanged += (_, _) => WireViewModel(DataContext as MainWindowViewModel);
+    }
+
+    private void LanguageSystem_Click(object? sender, RoutedEventArgs e) => ChooseLanguage(TextCatalog.SystemLanguage);
+    private void LanguageChinese_Click(object? sender, RoutedEventArgs e) => ChooseLanguage(TextCatalog.ChineseSimplified);
+    private void LanguageEnglish_Click(object? sender, RoutedEventArgs e) => ChooseLanguage(TextCatalog.English);
+
+    private void ChooseLanguage(string setting)
+    {
+        LanguageSettings.Write(L10n.DataDirectory ?? _viewModel?.DataDirectory, setting);
+        RefreshLanguageChecks();
+        _viewModel?.ShowMessage(Tr("settings.restart"));
+    }
+
+    private void RefreshLanguageChecks()
+    {
+        var setting = LanguageSettings.Read(L10n.DataDirectory ?? _viewModel?.DataDirectory);
+        LanguageSystemItem.IsChecked = setting == TextCatalog.SystemLanguage;
+        LanguageChineseItem.IsChecked = setting == TextCatalog.ChineseSimplified;
+        LanguageEnglishItem.IsChecked = setting == TextCatalog.English;
     }
 
     private void WireViewActions()
@@ -78,7 +99,7 @@ public partial class TitleBarLeftAddOn : UserControl
         {
             RecentFilesMenu.Items.Add(new NativeMenuItem
             {
-                Header = "暂无最近文件",
+                Header = Tr("files.noRecent"),
                 IsEnabled = false
             });
             return;

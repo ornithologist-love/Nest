@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:OpenMind"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 
              xmlns:views="using:OpenMind.Views"
@@ -20,27 +20,27 @@
                              Roots="{Binding Roots}"
                              SelectedNode="{Binding SelectedNode, Mode=TwoWay}"
                              SelectedNodes="{Binding SelectedNodes}"
-                             CenterTopicPlaceholder="中心主题"
-                             TopicPlaceholder="主题"
-                             NotePlaceholder="备注"/>
+                             CenterTopicPlaceholder="{i:Localized defaults.center, Catalog={x:Static l10n:L10n.Catalog}}"
+                             TopicPlaceholder="{i:Localized defaults.topic, Catalog={x:Static l10n:L10n.Catalog}}"
+                             NotePlaceholder="{i:Localized defaults.note, Catalog={x:Static l10n:L10n.Catalog}}"/>
 
         <views:MarkdownDocumentView x:Name="RenderedMarkdown" Grid.Row="1" IsVisible="False" />
 
         <text:RenderAsEdit x:Name="MarkdownEditor" Grid.Row="1" IsVisible="False" Compact="True" ShowSource="True"
                            Text="{Binding MarkdownText, Mode=TwoWay}" IsReadOnly="{Binding IsPreview}"
-                           AutomationProperties.Name="Markdown 源码" />
+                           AutomationProperties.Name="{i:Localized markdown.sourceName, Catalog={x:Static l10n:L10n.Catalog}}" />
 
         <Border Grid.Row="0" BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="0,0,0,1" Padding="9,2,5,2">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                 <TextBlock Classes="workbenchMeta" Text="{Binding OutlineStatus}" IsVisible="{Binding IsOutlineMode}"/>
                 <TextBlock Classes="workbenchMeta" Text="{Binding MarkdownOutlineStatus}" ToolTip.Tip="{Binding MarkdownStatsSummary}" IsVisible="{Binding IsMarkdownMode}"/>
                 <Button Grid.Column="1" x:Name="ToggleMarkdownSource" Classes="workbenchAction"
-                        IsVisible="{Binding IsMarkdownMode}" Content="源码" Click="ToggleMarkdownSource_Click" />
+                        IsVisible="{Binding IsMarkdownMode}" Content="{i:Localized markdown.source, Catalog={x:Static l10n:L10n.Catalog}}" Click="ToggleMarkdownSource_Click" />
                 <Button Grid.Column="2" x:Name="EditorModeToggleButton" Classes="workbenchAction" Command="{Binding ToggleEditorMode}"
                         AutomationProperties.Name="{Binding ToggleEditorToolTip}" ToolTip.Tip="{Binding ToggleEditorToolTip}">
                     <Grid>
                         <TextBlock Text="Markdown" VerticalAlignment="Center" IsVisible="{Binding IsOutlineMode}"/>
-                        <TextBlock Text="返回大纲" VerticalAlignment="Center" IsVisible="{Binding IsMarkdownMode}"/>
+                        <TextBlock Text="{i:Localized outline.back, Catalog={x:Static l10n:L10n.Catalog}}" VerticalAlignment="Center" IsVisible="{Binding IsMarkdownMode}"/>
                     </Grid>
                 </Button>
             </Grid>

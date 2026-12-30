@@ -1,5 +1,5 @@
 <UserControl
-             xmlns="https://github.com/avaloniaui"
+             xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:OpenMind"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 
              xmlns:mind="using:OpenMind.MindView.Controls"
@@ -38,12 +38,12 @@
                     <TabControl Classes="workspaceTabs"
                                      SelectedIndex="{Binding WorkspaceTabIndex, Mode=TwoWay}">
                         <TabItem x:Name="FilesTabItem"
-                                       Header="文件" AutomationProperties.Name="文件">
+                                       Header="{i:Localized files.title, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized files.title, Catalog={x:Static l10n:L10n.Catalog}}">
                             <views:WorkspaceFilesView/>
                         </TabItem>
 
                         <TabItem x:Name="OutlineTabItem"
-                                       Header="大纲" AutomationProperties.Name="大纲">
+                                       Header="{i:Localized outline.title, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized outline.title, Catalog={x:Static l10n:L10n.Catalog}}">
                             <views:WorkspaceOutlineView x:Name="WorkspaceOutlineView"/>
                         </TabItem>
                     </TabControl>
@@ -64,7 +64,7 @@
                               ShowsPreview="False"
                               DragIncrement="1"
                               KeyboardIncrement="16"
-                              ToolTip.Tip="拖拽调整宽度"/>
+                              ToolTip.Tip="{i:Localized view.resize, Catalog={x:Static l10n:L10n.Catalog}}"/>
 
                 <Border x:Name="MindMapPanel"
                         Grid.Column="2"
@@ -73,6 +73,9 @@
                         Padding="0">
                     <Grid ClipToBounds="True">
                         <mind:MindMapEditor x:Name="MindMap"
+                                            CenterTopicPlaceholder="{i:Localized defaults.center, Catalog={x:Static l10n:L10n.Catalog}}"
+                                            TopicPlaceholder="{i:Localized defaults.topic, Catalog={x:Static l10n:L10n.Catalog}}"
+                                            NotePlaceholder="{i:Localized defaults.note, Catalog={x:Static l10n:L10n.Catalog}}"
                                             Roots="{Binding Roots}"
                                             SelectedNode="{Binding SelectedNode, Mode=TwoWay}"
                                             SelectedNodes="{Binding SelectedNodes}"
@@ -83,20 +86,20 @@
                             <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="4">
                                 <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                                     <Button Classes="workbenchAction workbenchAccent" Focusable="False" Click="ShowInsertActions"
-                                            AutomationProperties.Name="添加主题" ToolTip.Tip="添加主题：Tab 子主题 · Enter 同级">
+                                            AutomationProperties.Name="{i:Localized topic.add, Catalog={x:Static l10n:L10n.Catalog}}" ToolTip.Tip="{i:Localized topic.addHint, Catalog={x:Static l10n:L10n.Catalog}}">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
                                             <fi:FluentIcon Icon="Add" IconSize="Size16" Width="16" Height="16"/>
-                                            <TextBlock Text="主题" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{i:Localized defaults.topic, Catalog={x:Static l10n:L10n.Catalog}}" VerticalAlignment="Center"/>
                                             <fi:FluentIcon Icon="ChevronDown" IconSize="Size16" Width="10" Height="10" Opacity="0.7"/>
                                         </StackPanel>
                                     </Button>
                                     <Border Classes="workbenchDivider"/>
                                     <Button Classes="workbenchAction" Focusable="False" Command="{Binding Undo}" IsEnabled="{Binding CanUndo}"
-                                            AutomationProperties.Name="撤销" ToolTip.Tip="撤销 · Ctrl+Z">
+                                            AutomationProperties.Name="{i:Localized edit.undo, Catalog={x:Static l10n:L10n.Catalog}}" ToolTip.Tip="{i:Localized edit.undoTip, Catalog={x:Static l10n:L10n.Catalog}}">
                                         <fi:FluentIcon Icon="ArrowUndo" IconSize="Size16" Width="16" Height="16"/>
                                     </Button>
                                     <Button Classes="workbenchAction" Focusable="False" Command="{Binding Redo}" IsEnabled="{Binding CanRedo}"
-                                            AutomationProperties.Name="重做" ToolTip.Tip="重做 · Ctrl+Y">
+                                            AutomationProperties.Name="{i:Localized edit.redo, Catalog={x:Static l10n:L10n.Catalog}}" ToolTip.Tip="{i:Localized edit.redoTip, Catalog={x:Static l10n:L10n.Catalog}}">
                                         <fi:FluentIcon Icon="ArrowRedo" IconSize="Size16" Width="16" Height="16"/>
                                     </Button>
                                     <Border Classes="workbenchDivider"/>
@@ -107,18 +110,18 @@
                         <Border Classes="workbenchBar" ZIndex="2" HorizontalAlignment="Left" VerticalAlignment="Top"
                                 Margin="10,10,0,0" Padding="8,3" IsVisible="{Binding IsPreview}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Classes="workbenchMeta" Text="只读预览" VerticalAlignment="Center"/>
-                                <Button Classes="workbenchAction" Content="转为 .omind 编辑" Command="{Binding ConvertPreviewAsync}"/>
+                                <TextBlock Classes="workbenchMeta" Text="{i:Localized files.preview, Catalog={x:Static l10n:L10n.Catalog}}" VerticalAlignment="Center"/>
+                                <Button Classes="workbenchAction" Content="{i:Localized files.convert, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding ConvertPreviewAsync}"/>
                             </StackPanel>
                         </Border>
                         <Border Classes="workbenchBar" ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 Margin="0,10,10,0" Padding="3" CornerRadius="5" BorderThickness="1" BoxShadow="0 3 10 0 #24000000"
                                 IsVisible="{Binding !IsVisible, ElementName=FindBar}">
                                 <Button Classes="workbenchAction" Focusable="False" Click="OpenFindClicked"
-                                        AutomationProperties.Name="查找主题或备注" ToolTip.Tip="查找主题或备注 · Ctrl+F">
+                                        AutomationProperties.Name="{i:Localized find.placeholder, Catalog={x:Static l10n:L10n.Catalog}}" ToolTip.Tip="{i:Localized find.tip, Catalog={x:Static l10n:L10n.Catalog}}">
                                     <StackPanel Orientation="Horizontal" Spacing="5">
                                         <fi:FluentIcon Icon="Search" IconSize="Size16" Width="16" Height="16"/>
-                                        <TextBlock Text="查找" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{i:Localized find.title, Catalog={x:Static l10n:L10n.Catalog}}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                         </Border>
@@ -129,24 +132,24 @@
                                 BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
                                 BoxShadow="0 4 12 0 #18000000">
                             <Grid ColumnDefinitions="176,Auto,Auto,Auto,Auto" ColumnSpacing="3">
-                                <TextBox x:Name="FindBox" PlaceholderText="查找主题或备注"
-                                         AutomationProperties.Name="查找主题或备注"
+                                <TextBox x:Name="FindBox" PlaceholderText="{i:Localized find.placeholder, Catalog={x:Static l10n:L10n.Catalog}}"
+                                         AutomationProperties.Name="{i:Localized find.placeholder, Catalog={x:Static l10n:L10n.Catalog}}"
                                          MinHeight="28" Padding="6,3" FontSize="13" VerticalContentAlignment="Center"/>
                                 <TextBlock Grid.Column="1" x:Name="FindCount" Classes="textSecondary"
                                            Margin="6,0" FontSize="12" VerticalAlignment="Center"/>
                                 <Button Grid.Column="2" Classes="buttonQuiet buttonIcon" Width="28" MinWidth="28"
                                         Height="28" MinHeight="28" Padding="6" Focusable="False" Click="FindPrevious"
-                                        ToolTip.Tip="上一个  Shift+F3" AutomationProperties.Name="上一个">
+                                        ToolTip.Tip="{i:Localized find.prevTip, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized find.prev, Catalog={x:Static l10n:L10n.Catalog}}">
                                     <Path Classes="mindMapIcon" Width="12" Height="7" Data="M2,11 L8,5 L14,11"/>
                                 </Button>
                                 <Button Grid.Column="3" Classes="buttonQuiet buttonIcon" Width="28" MinWidth="28"
                                         Height="28" MinHeight="28" Padding="6" Focusable="False" Click="FindNext"
-                                        ToolTip.Tip="下一个  F3" AutomationProperties.Name="下一个">
+                                        ToolTip.Tip="{i:Localized find.nextTip, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized find.next, Catalog={x:Static l10n:L10n.Catalog}}">
                                     <Path Classes="mindMapIcon" Width="12" Height="7" Data="M2,5 L8,11 L14,5"/>
                                 </Button>
                                 <Button Grid.Column="4" Classes="buttonQuiet buttonIcon" Width="28" MinWidth="28"
                                         Height="28" MinHeight="28" Padding="6" Focusable="False" Click="CloseFind"
-                                        ToolTip.Tip="关闭  Esc" AutomationProperties.Name="关闭查找">
+                                        ToolTip.Tip="{i:Localized find.closeTip, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized find.close, Catalog={x:Static l10n:L10n.Catalog}}">
                                     <Path Classes="mindMapIcon" Width="11" Height="11" Data="M3,3 L13,13 M3,13 L13,3"/>
                                 </Button>
                             </Grid>
@@ -154,9 +157,9 @@
                         <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,0,12,19" Padding="9,5" CornerRadius="4"
                                 Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
                                 IsHitTestVisible="False" IsVisible="{Binding IsBlankDocument}">
-                            <TextBlock Classes="workbenchMeta" Text="Tab  子主题     Enter  同级     F2  编辑     双击空白  独立主题"/>
+                            <TextBlock Classes="workbenchMeta" Text="{i:Localized view.blankHint, Catalog={x:Static l10n:L10n.Catalog}}"/>
                         </Border>
-                        <overlays:SidePeek x:Name="TopicInspector" Title="主题检查器" PaneWidth="350" MinPaneWidth="294"
+                        <overlays:SidePeek x:Name="TopicInspector" Title="{i:Localized inspector.titleBar, Catalog={x:Static l10n:L10n.Catalog}}" PaneWidth="350" MinPaneWidth="294"
                                            ReservedHostWidth="160" />
                     </Grid>
                 </Border>
@@ -165,10 +168,10 @@
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="8,0,4,0">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" ToolTip.Tip="{Binding CurrentFilePath}">
                         <Ellipse Fill="{DynamicResource AccentBrush}" Width="6" Height="6" IsVisible="{Binding IsDirty}"/>
-                        <TextBlock Classes="workbenchMeta" Text="未保存" IsVisible="{Binding IsDirty}"/>
-                        <Button Classes="buttonQuiet" Content="版本冲突 · 另存为" Command="{Binding SaveAsAsync}"
-                                IsVisible="{Binding HasSaveConflict}" ToolTip.Tip="原文件已修改，当前编辑未覆盖原文件"/>
-                        <TextBlock Classes="workbenchMeta" Text="本地脑图" IsVisible="{Binding !IsDirty}"/>
+                        <TextBlock Classes="workbenchMeta" Text="{i:Localized status.unsaved, Catalog={x:Static l10n:L10n.Catalog}}" IsVisible="{Binding IsDirty}"/>
+                        <Button Classes="buttonQuiet" Content="{i:Localized files.conflictSaveAs, Catalog={x:Static l10n:L10n.Catalog}}" Command="{Binding SaveAsAsync}"
+                                IsVisible="{Binding HasSaveConflict}" ToolTip.Tip="{i:Localized files.conflictTip, Catalog={x:Static l10n:L10n.Catalog}}"/>
+                        <TextBlock Classes="workbenchMeta" Text="{i:Localized status.localMap, Catalog={x:Static l10n:L10n.Catalog}}" IsVisible="{Binding !IsDirty}"/>
                     </StackPanel>
                     <Grid Grid.Column="1" ClipToBounds="True">
                         <TextBlock x:Name="SelectionStatus" Classes="workbenchMeta" Text="{Binding SelectedNodeSummary}"/>
@@ -181,11 +184,11 @@
                                      Height="24"
                                      Padding="6,3"
                                      Click="ToggleMiniMapClicked"
-                                     AutomationProperties.Name="小图"
-                                     ToolTip.Tip="小图">
+                                     AutomationProperties.Name="{i:Localized view.minimap, Catalog={x:Static l10n:L10n.Catalog}}"
+                                     ToolTip.Tip="{i:Localized view.minimap, Catalog={x:Static l10n:L10n.Catalog}}">
                             <Path Classes="mindMapIcon" Width="14" Height="14" Data="M1,2 L15,2 L15,14 L1,14 Z M3,11 L7,7 L10,10 L12,8 L14,11"/>
                         </Button>
-                        <Button Classes="buttonQuiet workbenchTool" Click="FrameMapClicked" ToolTip.Tip="适合画布" AutomationProperties.Name="适合画布">
+                        <Button Classes="buttonQuiet workbenchTool" Click="FrameMapClicked" ToolTip.Tip="{i:Localized view.fit, Catalog={x:Static l10n:L10n.Catalog}}" AutomationProperties.Name="{i:Localized view.fit, Catalog={x:Static l10n:L10n.Catalog}}">
                             <Path Classes="mindMapIcon" Width="14" Height="14" Data="M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10 M5,5 H11 V11 H5 Z"/>
                         </Button>
                         <Button Classes="buttonQuiet buttonIcon" MinHeight="24" MinWidth="24" Width="28"
@@ -229,10 +232,10 @@
                         <Button Classes="buttonQuiet buttonIcon" MinHeight="24" MinWidth="24" Width="28"
                                      Height="24"
                                      Padding="6,3"
-                                     AutomationProperties.Name="脑图快捷键"
+                                     AutomationProperties.Name="{i:Localized view.shortcuts, Catalog={x:Static l10n:L10n.Catalog}}"
                                      ToolTip.Placement="TopEdgeAlignedRight">
                             <ToolTip.Tip>
-                                <TextBlock Text="主题快捷键&#xA;Ctrl+A  全选    Esc  取消选择&#xA;Ctrl+X / C / V  剪切、复制、粘贴&#xA;Ctrl+D  创建副本    Delete  删除&#xA;Ctrl+F  查找    F3  下一个&#xA;Ctrl+Z / Y  撤销、重做&#xA;方向键  导航    Shift+↑ / ↓  连选&#xA;F2  编辑主题    Shift+F2  编辑备注&#xA;Enter  新增同级    Tab  新增子主题&#xA;Alt+← / →  调整层级    Alt+↑ / ↓  移动&#xA;Ctrl+/  折叠或展开    Ctrl+Shift+B  外框"
+                                <TextBlock Text="{i:Localized view.shortcutHelp, Catalog={x:Static l10n:L10n.Catalog}}"
                                            TextAlignment="Left"
                                            TextWrapping="Wrap"
                                            HorizontalAlignment="Left"/>
@@ -252,7 +255,7 @@
                                 CornerRadius="4"
                                 BoxShadow="0 4 16 0 #24000000">
                             <Grid RowDefinitions="Auto,*" RowSpacing="8">
-                                <TextBlock Text="小图"
+                                <TextBlock Text="{i:Localized view.minimap, Catalog={x:Static l10n:L10n.Catalog}}"
                                            FontSize="12"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                            HorizontalAlignment="Center"/>

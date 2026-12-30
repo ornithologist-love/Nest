@@ -79,7 +79,7 @@ public static partial class MindMapDocumentCodec
 
                     picture = TopicPictures.Import(bytes);
                     remaining -= picture.Bytes.Length;
-                    if (remaining < 0) throw new InvalidDataException("脑图图片总量超出限制。");
+                    if (remaining < 0) throw new InvalidDataException(Tr("error.imageBudget"));
                     images.Add(bytes, picture);
                 }
                 layout = layout with { Style = layout.Style.WithPicture(picture) };

@@ -16,7 +16,7 @@ public sealed partial class P4ChangelistSource
         var connection = identity.Value;
         var info = connection.Server;
         var user = connection.Context.User;
-        if (string.IsNullOrWhiteSpace(user)) throw new IOException("P4 未返回当前用户名。");
+        if (string.IsNullOrWhiteSpace(user)) throw new IOException(Tr("workspace.noUser"));
         var port = connection.Context.Port ?? "";
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(WorkspaceTimeout);
@@ -27,7 +27,7 @@ public sealed partial class P4ChangelistSource
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
         {
-            throw new P4ConnectionException($"P4 操作超过 {WorkspaceTimeout.TotalSeconds:0} 秒，请检查连接后重试。");
+            throw new P4ConnectionException(Tr("common.timeout", WorkspaceTimeout.TotalSeconds));
         }
         if (!result.Success) throw new IOException($"p4 clients: {result.Detail}");
         var local = new List<P4WorkspaceRecord>();

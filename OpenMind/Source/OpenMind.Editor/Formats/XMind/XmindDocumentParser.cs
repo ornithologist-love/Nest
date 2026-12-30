@@ -72,16 +72,16 @@ public static partial class XmindDocumentParser
     {
         var data = JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { MaxDepth = 512 });
         return (data is JsonArray sheets ? sheets.FirstOrDefault() : data) as JsonObject
-            ?? throw new InvalidDataException("XMind 缺少工作表。");
+            ?? throw new InvalidDataException(Tr("xmind.missingSheet"));
     }
 
     private static byte[] Read(ZipArchiveEntry entry, int limit)
     {
-        if (entry.Length <= 0 || entry.Length > limit) throw new InvalidDataException($"XMind 条目大小异常 {entry.FullName}");
+        if (entry.Length <= 0 || entry.Length > limit) throw new InvalidDataException(Tr("xmind.entrySize", entry.FullName));
         using var input = entry.Open();
         var result = new byte[(int)entry.Length];
         input.ReadExactly(result);
-        if (input.ReadByte() >= 0) throw new InvalidDataException("XMind 条目长度异常。");
+        if (input.ReadByte() >= 0) throw new InvalidDataException(Tr("xmind.entryLength"));
         return result;
     }
 
@@ -175,7 +175,7 @@ public static partial class XmindDocumentParser
             }
             return node;
         }
-        return Topic(sheet["rootTopic"] as JsonObject ?? throw new InvalidDataException("XMind 缺少中心主题。"), 0, null);
+        return Topic(sheet["rootTopic"] as JsonObject ?? throw new InvalidDataException(Tr("xmind.missingRoot")), 0, null);
     }
 
     private static double? Coordinate(JsonNode? value) =>

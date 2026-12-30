@@ -11,7 +11,7 @@ public partial class MainWindowViewModel
     public void NewWindow()
     {
         _applicationActionService.OpenNewWindow();
-        StatusText = "已打开新窗口";
+        StatusText = Tr("status.newWindow");
     }
 
     public void Close()
@@ -22,14 +22,14 @@ public partial class MainWindowViewModel
     public void ToggleWorkspacePane()
     {
         IsWorkspacePaneVisible = !IsWorkspacePaneVisible;
-        StatusText = IsWorkspacePaneVisible ? "已显示左侧视图" : "已进入沉浸脑图视图";
+        StatusText = IsWorkspacePaneVisible ? Tr("status.sidebarShown") : Tr("status.immersive");
     }
 
     private static string PrimaryCommandText => OperatingSystem.IsMacOS() ? "⌘" : "Ctrl";
 
     private static string FormatText(string format, params object[] args)
     {
-        return string.Format(CultureInfo.CurrentCulture, format, args);
+        return string.Format(L10n.Catalog.FormatCulture, format, args);
     }
 
     private static int CountMarkdownLines(string value)

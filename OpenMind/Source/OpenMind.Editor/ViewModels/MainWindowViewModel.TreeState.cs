@@ -251,7 +251,7 @@ public partial class MainWindowViewModel
             _isApplyingMarkdown = false;
         }
 
-        RecordHistoryStep("编辑 Markdown", markdownEdit: true);
+        RecordHistoryStep(Tr("history.editMarkdown"), markdownEdit: true);
     }
 
     // 文本和树结构分开记录。撤销时保留备注中的空行、列表和井号，避免把它们重新解析成节点。
@@ -293,7 +293,7 @@ public partial class MainWindowViewModel
         }
         else
         {
-            RecordHistoryStep("编辑主题", editing: node);
+            RecordHistoryStep(Tr("topic.edit"), editing: node);
         }
         _lastEditNode = node;
         _lastEditField = field;

@@ -34,35 +34,35 @@ public partial class MindMapEditor
             emojis.Children.Add(button);
         }
         panel.Children.Add(emojis);
-        panel.Children.Add(CustomInput(menu, "其他表情 · Win + .", 32,
+        panel.Children.Add(CustomInput(menu, Tr("topic.otherEmoji"), 32,
             text => SetEmoji(StringInfo.GetNextTextElement(text))));
-        panel.Children.Add(Choice(menu, "移除表情", Label("移除表情"), false, () => SetEmoji(null)));
+        panel.Children.Add(Choice(menu, Tr("topic.removeEmoji"), Label(Tr("topic.removeEmoji")), false, () => SetEmoji(null)));
         return panel;
     }
 
     private void SetEmoji(string? value) =>
-        Commands.StyleSelection(s => s with { Emoji = value }, value == null ? "移除表情" : "添加表情");
+        Commands.StyleSelection(s => s with { Emoji = value }, value == null ? Tr("topic.removeEmoji") : Tr("history.addEmoji"));
 
     private Control BadgePicker(Flyout menu)
     {
         var panel = new StackPanel { Width = 252, Spacing = 6 };
         var badges = new UniformGrid { Columns = 3 };
-        string[] labels = ["P1", "P2", "P3", "待办", "进行中", "已完成", "重点", "紧急", "待确认"];
+        string[] labels = ["P1", "P2", "P3", Tr("badge.todo"), Tr("badge.doing"), Tr("badge.done"), Tr("badge.key"), Tr("badge.urgent"), Tr("badge.pending")];
         foreach (var label in labels)
         {
             var button = Choice(menu, label, TopicLabels.Badge(label, PaletteColors),
-                CurrentStyle.Badge == label, () => SetBadge(label));
+                DefaultTitles.SameBadge(CurrentStyle.Badge, label), () => SetBadge(label));
             button.Height = 34;
             badges.Children.Add(button);
         }
         panel.Children.Add(badges);
-        panel.Children.Add(CustomInput(menu, "自定义徽标", TopicStyle.MaxBadgeLength, SetBadge));
-        panel.Children.Add(Choice(menu, "移除徽标", Label("移除徽标"), false, () => SetBadge(null)));
+        panel.Children.Add(CustomInput(menu, Tr("topic.customBadge"), TopicStyle.MaxBadgeLength, SetBadge));
+        panel.Children.Add(Choice(menu, Tr("topic.removeBadge"), Label(Tr("topic.removeBadge")), false, () => SetBadge(null)));
         return panel;
     }
 
     private void SetBadge(string? value) =>
-        Commands.StyleSelection(s => s with { Badge = value }, value == null ? "移除徽标" : "添加徽标");
+        Commands.StyleSelection(s => s with { Badge = value }, value == null ? Tr("topic.removeBadge") : Tr("history.addBadge"));
 
     private static Control CustomInput(Flyout menu, string placeholder, int maxLength, Action<string> apply)
     {
@@ -78,7 +78,7 @@ public partial class MindMapEditor
             menu.Hide();
             apply(text);
         }
-        var save = QuietButton("应用");
+        var save = QuietButton(Tr("common.apply"));
         save.Click += (_, e) => { e.Handled = true; Commit(); };
         input.KeyDown += (_, e) =>
         {
@@ -96,11 +96,11 @@ public partial class MindMapEditor
     {
         var panel = new StackPanel { Width = 132, Spacing = 2 };
         if (CurrentStyle.Picture != null)
-            panel.Children.Add(Choice(menu, "原图另存为", Label("原图另存为"), false, () => _ = SavePictureAsync(CurrentStyle)));
-        var label = CurrentStyle.Picture == null ? "插入图片" : "更换图片";
+            panel.Children.Add(Choice(menu, Tr("image.saveOriginal"), Label(Tr("image.saveOriginal")), false, () => _ = SavePictureAsync(CurrentStyle)));
+        var label = CurrentStyle.Picture == null ? Tr("image.insert") : Tr("image.replace");
         panel.Children.Add(Choice(menu, label, Label(label), false, () => _ = ChoosePictureAsync()));
-        if (CurrentStyle.Picture != null) panel.Children.Add(Choice(menu, "移除图片", Label("移除图片"), false,
-            () => Commands.StyleSelection(s => s.WithPicture(null), "移除图片")));
+        if (CurrentStyle.Picture != null) panel.Children.Add(Choice(menu, Tr("image.remove"), Label(Tr("image.remove")), false,
+            () => Commands.StyleSelection(s => s.WithPicture(null), Tr("image.remove"))));
         return panel;
     }
 
@@ -113,17 +113,17 @@ public partial class MindMapEditor
             var ext = System.IO.Path.GetExtension(asset.Path);
             using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "原图另存为", SuggestedFileName = "图片" + ext,
-                FileTypeChoices = [new FilePickerFileType("原图") { Patterns = ["*" + ext] }]
+                Title = Tr("image.saveOriginal"), SuggestedFileName = Tr("image.fileName", ext),
+                FileTypeChoices = [new FilePickerFileType(Tr("image.original")) { Patterns = ["*" + ext] }]
             });
             if (file == null) return;
             await using var output = await file.OpenWriteAsync();
             if (output.CanSeek) output.SetLength(0);
             await output.WriteAsync(asset.Bytes);
-            Commands.ShowMessage("原图已保存");
+            Commands.ShowMessage(Tr("image.saved"));
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Commands.ShowMessage($"保存原图失败，{ex.Message}"); }
+        catch (Exception ex) { Commands.ShowMessage(Tr("image.saveFailed", ex.Message)); }
     }
 
     internal async Task ChoosePictureAsync()
@@ -134,22 +134,22 @@ public partial class MindMapEditor
         {
             var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "选择图片",
+                Title = Tr("image.choose"),
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("图片") { Patterns = TopicPictures.FilePickerPatterns }]
+                FileTypeFilter = [new FilePickerFileType(Tr("topic.picture")) { Patterns = TopicPictures.FilePickerPatterns }]
             });
             if (files.Count == 0) return;
             using var file = files[0];
             await using var stream = await file.OpenReadAsync();
             var image = await Task.Run(() => TopicPictures.Import(stream));
             if (!targets.SetEquals(Commands.SelectedNodes)) return;
-            Commands.StyleSelection(s => s.WithPicture(image), "插入图片");
+            Commands.StyleSelection(s => s.WithPicture(image), Tr("image.insert"));
         }
         catch (OperationCanceledException) { }
         catch (InvalidDataException ex) { Commands.ShowMessage(ex.Message); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            Commands.ShowMessage("图片无法打开，请检查文件后重试");
+            Commands.ShowMessage(Tr("image.openFailed"));
         }
     }
 }

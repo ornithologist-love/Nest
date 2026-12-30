@@ -48,7 +48,7 @@ public sealed class MindMapTextBox : TextBox
         }
         catch (Exception ex)
         {
-            if (IsFocused && _focusVersion == focusVersion) ReportPasteFailure?.Invoke($"粘贴失败，{ex.Message}");
+            if (IsFocused && _focusVersion == focusVersion) ReportPasteFailure?.Invoke(Tr("edit.pasteFailed", ex.Message));
         }
         finally
         {

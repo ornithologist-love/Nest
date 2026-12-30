@@ -78,7 +78,7 @@ public static class P4Installation
         try
         {
             if (processes.Any(process => !process.HasExited))
-                throw new InvalidOperationException("请先关闭 P4V，再删除保存记录，避免 P4V 将旧记录写回。");
+                throw new InvalidOperationException(P4Text.Tr("transport.install.closeP4V", "请先关闭 P4V，再删除保存记录，避免 P4V 将旧记录写回。"));
         }
         finally { foreach (var process in processes) process.Dispose(); }
     }

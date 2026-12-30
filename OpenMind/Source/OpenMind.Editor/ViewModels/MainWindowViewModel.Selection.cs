@@ -81,7 +81,7 @@ public partial class MainWindowViewModel
         StatusText = label;
     }
 
-    public void DeleteSelected() => RemoveSelected("删除");
+    public void DeleteSelected() => RemoveSelected(Tr("edit.delete"));
 
     private void RemoveSelected(string action)
     {
@@ -89,7 +89,7 @@ public partial class MainWindowViewModel
         var branches = SelectedBranches();
         if (branches.Count == 0) return;
         var first = branches[0];
-        EditBranches($"{action} {branches.Count} 个分支", index =>
+        EditBranches(Tr("history.branchAction", action, branches.Count), index =>
         {
             for (var i = branches.Count - 1; i >= 0; i--)
                 index[branches[i].Parent].Children.RemoveAt(branches[i].Index);
@@ -135,7 +135,7 @@ public partial class MainWindowViewModel
         if (branches.Count == 0) return;
         var copies = branches.Select(b => CloneBranch(b.Node)).ToArray();
         PrepareCopies(copies);
-        EditBranches($"创建 {copies.Length} 个副本", index =>
+        EditBranches(Tr("history.duplicateCount", copies.Length), index =>
         {
             var positions = new Dictionary<MindMapNode, int>();
             foreach (var branch in branches) positions[branch.Parent] = branch.Index + 1;
@@ -153,7 +153,7 @@ public partial class MainWindowViewModel
         if (IsPreview) return;
         if (copies.Count == 0) return;
         PrepareCopies(copies, IsRoot(target));
-        EditBranches($"粘贴 {copies.Count} 个分支", index =>
+        EditBranches(Tr("history.pasteCount", copies.Count), index =>
         {
             var parent = index[target];
             ExpandForChild(parent);
@@ -182,7 +182,7 @@ public partial class MainWindowViewModel
         if (SiblingSelection() is not { } branches) return;
         var parent = branches[0].Parent;
         if (down ? branches[^1].Index == parent.Children.Count - 1 : branches[0].Index == 0) return;
-        EditBranches(down ? "下移" : "上移", index =>
+        EditBranches(down ? Tr("topic.moveDown") : Tr("topic.moveUp"), index =>
         {
             var children = index[parent].Children;
             foreach (var branch in down ? branches.AsEnumerable().Reverse() : branches)
@@ -206,7 +206,7 @@ public partial class MainWindowViewModel
         if (promote ? IsRoot(parent) : first.Index == 0) return;
         var destination = promote ? FindParent(parent)! : parent.Children[first.Index - 1];
         var position = promote ? destination.Children.IndexOf(parent) + 1 : destination.Children.Count;
-        EditBranches(promote ? "提升一级" : "降低一级", index =>
+        EditBranches(promote ? Tr("topic.promote") : Tr("topic.demote"), index =>
         {
             var target = index[destination];
             ExpandForChild(target);
@@ -228,7 +228,7 @@ public partial class MainWindowViewModel
         : SelectedBranches().Select(b => b.Node).Where(n => n.HasBranches);
 
     public bool CanToggleCollapse => HasSelection && FoldTargets().Any();
-    public string CollapseCommandText => FoldTargets().Any(n => !n.IsCollapsed) ? "折叠分支" : "展开分支";
+    public string CollapseCommandText => FoldTargets().Any(n => !n.IsCollapsed) ? Tr("topic.collapseBranch") : Tr("topic.expandBranch");
 
     public void ToggleSelectedBranch()
     {
@@ -246,7 +246,7 @@ public partial class MainWindowViewModel
         if (targets.Length == 0) return;
         var collapse = targets.Any(n => !n.IsCollapsed);
         var branches = SelectedBranches();
-        EditBranches(collapse ? "折叠分支" : "展开分支", index =>
+        EditBranches(collapse ? Tr("topic.collapseBranch") : Tr("topic.expandBranch"), index =>
         {
             foreach (var target in targets)
                 index[target].Layout = target.Layout with { Collapsed = collapse };

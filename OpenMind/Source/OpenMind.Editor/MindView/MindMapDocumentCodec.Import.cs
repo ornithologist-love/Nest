@@ -21,7 +21,7 @@ public static partial class MindMapDocumentCodec
             [MindMapFileFormat.OpenMind] = context =>
             {
                 using Stream stream = context.BinaryContent is { } bytes ? new MemoryStream(bytes, writable: false)
-                    : File.OpenRead(context.FilePath ?? throw new InvalidDataException("未指定脑图文件。"));
+                    : File.OpenRead(context.FilePath ?? throw new InvalidDataException(Tr("error.missingFile")));
                 return FromPackage(stream);
             },
             [MindMapFileFormat.Markdown] = context => FromMarkdown(context.TextContent ?? string.Empty),
@@ -73,7 +73,7 @@ public static partial class MindMapDocumentCodec
             return CreateMetadataNode(
                 format,
                 filePath,
-                string.Format(System.Globalization.CultureInfo.CurrentCulture, "解析失败：{0}", exception.Message));
+                string.Format(System.Globalization.CultureInfo.CurrentCulture, Tr("import.parseFailed"), exception.Message));
         }
     }
 }

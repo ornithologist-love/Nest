@@ -12,7 +12,7 @@ public partial class MindMapEditor
     private Control ArrangementPicker(Flyout menu)
     {
         var grid = new UniformGrid { Columns = 3, Width = 318 };
-        string[] names = ["向右展开", "向左展开", "左右分布", "向下展开", "向上展开", "上下分布"];
+        string[] names = [Tr("map.arrange.right"), Tr("map.arrange.left"), Tr("map.arrange.bothSides"), Tr("map.arrange.down"), Tr("map.arrange.up"), Tr("map.arrange.bothVertical")];
         foreach (var template in Enum.GetValues<MapArrangement>())
         {
             var name = names[(int)template];

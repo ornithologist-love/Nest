@@ -1,6 +1,5 @@
-using Avalonia.Controls.Presenters;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Markup.Xaml.Styling;
 using GitDeck.Desktop;
 
 namespace HeronSourceControl;
@@ -60,35 +59,9 @@ public static class SourceControlHost
         return diff;
     }
 
-    private static void AttachEmbeddedStyles(Control target)
+    internal static void AttachEmbeddedStyles(Control target)
     {
-        target.Styles.Add(new Style(x => x.OfType<Button>().Class("deck"))
-        {
-            Setters =
-            {
-                new Setter(TemplatedControl.PaddingProperty, new Thickness(8, 3)),
-                new Setter(Layoutable.MinWidthProperty, 0.0),
-                new Setter(Layoutable.MinHeightProperty, 0.0),
-                new Setter(Layoutable.HeightProperty, 28.0),
-                new Setter(TemplatedControl.FontSizeProperty, new DynamicResourceExtension("DeckSmallFont")),
-            },
-        });
-        target.Styles.Add(new Style(x => x.OfType<Button>().Class("flat"))
-        {
-            Setters =
-            {
-                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(0)),
-                new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
-                new Setter(TemplatedControl.ForegroundProperty, new DynamicResourceExtension("FgDefaultBrush")),
-            },
-        });
-        target.Styles.Add(new Style(x => x.OfType<Button>().Class("flat").Class(":pointerover").Template().OfType<ContentPresenter>())
-        {
-            Setters = { new Setter(ContentPresenter.BackgroundProperty, new DynamicResourceExtension("BgHoverBrush")) },
-        });
-        target.Styles.Add(new Style(x => x.OfType<Button>().Class("flat").Class(":pressed").Template().OfType<ContentPresenter>())
-        {
-            Setters = { new Setter(ContentPresenter.BackgroundProperty, new DynamicResourceExtension("BgPressedBrush")) },
-        });
+        var uri = new Uri("avares://HeronSourceControl/Controls/SourceControlStyles.axaml");
+        target.Styles.Add(new StyleInclude(uri) { Source = uri });
     }
 }

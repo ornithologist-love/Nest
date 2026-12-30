@@ -9,9 +9,9 @@ public sealed partial class P4ChangelistSource
         ArgumentOutOfRangeException.ThrowIfNegative(change);
         if (files.Count == 0 || files.Any(file => file.IsShelved || file.ChangeNumber != change ||
                 !IsDepotPath(file.DepotPath)))
-            throw new ArgumentException("只能还原同一 CL 中已打开的具体文件。");
+            throw new ArgumentException(Tr("pending.revertSameClOpened"));
         if (files.Any(f => f.Action is "move/add" or "move/delete"))
-            throw new InvalidOperationException("移动操作涉及源文件和目标文件，请在 P4V 中一起还原。");
+            throw new InvalidOperationException(Tr("pending.revertMoveInP4V"));
         // Keep adds on disk. Explicit paths on stdin avoid command-line limits and
         // -c restricts the operation even if a file was reopened under a different CL.
         var cl = change == 0 ? "default" : change.ToString(CultureInfo.InvariantCulture);

@@ -2,9 +2,9 @@ using HeronUAssetDiff;
 
 namespace GitDeck.Desktop;
 
-internal sealed partial class ScopeView
+internal sealed partial class ChangeReview
 {
-    readonly TextBox filter = Input(T("筛选文件或路径", "Filter files or paths"));
+    readonly TextBox filter = Input(Tr("commit.filterFilesOrPaths"));
     readonly FileTreeFilter<(ChangeLayer Section, string Path)> fileQuery = new();
     readonly List<TreeRow> visibleFiles = [];
     readonly TextBlock position = Label("", Dim, 12);
@@ -16,10 +16,10 @@ internal sealed partial class ScopeView
 
     Control FileFilter()
     {
-        Tip(filter, T("按文件名或路径筛选", "Filter by file name or path") + "   Ctrl+Shift+G");
+        Tip(filter, Tr("review.nav.filterByFileNameOr") + "   Ctrl+Shift+G");
         filter.SizeChanged += (_, e) => filter.PlaceholderText = e.NewSize.Width < 135
-            ? T("筛选", "Filter") : T("筛选文件或路径", "Filter files or paths");
-        var clear = Tool(IconId.Close, T("清除筛选", "Clear filter") + "   Esc", () =>
+            ? Tr("review.nav.filter") : Tr("commit.filterFilesOrPaths");
+        var clear = Tool(IconId.Close, Tr("review.nav.clearFilter") + "   Esc", () =>
         {
             ClearFilter();
             filter.Focus();
@@ -82,7 +82,7 @@ internal sealed partial class ScopeView
         return files == null ? [] : fileQuery.Apply(files, f => f.SearchPath);
     }
 
-    static string RevertTitle(int count) => T($"还原 {count} 个文件 (Revert)…", $"Revert {count} file(s)…");
+    static string RevertTitle(int count) => Tr("review.nav.revertFileS", count);
 
     Control WithFileMenu(TreeRow row, Control content)
     {
@@ -96,35 +96,41 @@ internal sealed partial class ScopeView
             var multiple = tree.SelectedItems is { Count: > 1 } selection && selection.Contains(row);
             if (!multiple && row.File is { } file)
             {
-                menu.Add(Item(T("查看差异", "View diff"), () => OpenFile(file, false), true, "Ctrl+D"));
-                if (row.Section.ID == ChangeLayer.Opened)
-                    menu.Add(Item(T("选择版本对比…", "Diff against…"),
-                        () => host.NavigateP4Async(workspace, Key.T, file.ID.Path, HistoryStart.Compare), true, "Ctrl+Shift+D"));
-                menu.Add(Item(T("文件历史 / 取旧版", "File history"), () => host.NavigateP4Async(workspace, Key.T, file.ID.Path), true, "Ctrl+T"));
-                menu.Add(Item(T("时间轴 / 逐行作者", "Time-lapse view"),
-                    () => host.NavigateP4Async(workspace, Key.T, file.ID.Path, HistoryStart.Timeline), true, "Ctrl+Shift+T"));
+                menu.Add(Item(Tr("review.nav.viewDiff"), () => OpenFile(file, false), true, "Ctrl+D"));
+                if (navigate != null)
+                {
+                    if (row.Section.ID == ChangeLayer.Opened)
+                        menu.Add(Item(Tr("review.nav.diffAgainst"),
+                            () => navigate(workspace, Key.T, file.ID.Path, HistoryStart.Compare), true, "Ctrl+Shift+D"));
+                    menu.Add(Item(Tr("review.nav.fileHistory"), () => navigate(workspace, Key.T, file.ID.Path), true, "Ctrl+T"));
+                    menu.Add(Item(Tr("review.nav.timeLapseView"),
+                        () => navigate(workspace, Key.T, file.ID.Path, HistoryStart.Timeline), true, "Ctrl+Shift+T"));
+                }
             }
             if (row.Section.ID == ChangeLayer.Opened && scope.Revert != null)
             {
                 if (menu.Count > 0) menu.Add(new Separator());
-                menu.Add(Item(T("核对并提交…", "Review and submit…"), () => OpenSubmit(files), ready && scope.OpenSubmit != null, "Ctrl+S"));
-                menu.Add(Item(T("仅还原未修改的文件", "Revert unchanged files"), () => RevertSelected(files, true), ready));
+                menu.Add(Item(Tr("review.reviewAndSubmit"), () => OpenSubmit(files), ready && scope.OpenSubmit != null, "Ctrl+S"));
+                menu.Add(Item(Tr("review.nav.revertUnchangedFiles"), () => RevertSelected(files, true), ready));
                 menu.Add(Item(RevertTitle(files.Length), () => RevertSelected(files), ready, "Ctrl+R"));
             }
-            if (menu.Count > 0) menu.Add(new Separator());
-            var depot = multiple ? null : row.File?.ID.Path;
-            var opened = row.Section.ID == ChangeLayer.Opened ? depot : null;
-            menu.Add(Item(depot == null ? T("本地文件", "Local files") : T("定位到本地文件", "Show in local files"),
-                () => host.NavigateP4Async(workspace, Key.D0, depot), true, "Ctrl+D0"));
-            menu.Add(Item(opened == null ? T("待提交", "Pending") : T("定位到待提交单", "Show in pending changelist"),
-                () => host.NavigateP4Async(workspace, Key.D1, opened), true, "Ctrl+D1"));
-            menu.Add(Item(T("已提交", "Submitted"), () => host.NavigateP4Async(workspace, Key.D2), true, "Ctrl+D2"));
+            if (navigate != null)
+            {
+                if (menu.Count > 0) menu.Add(new Separator());
+                var depot = multiple ? null : row.File?.ID.Path;
+                var opened = row.Section.ID == ChangeLayer.Opened ? depot : null;
+                menu.Add(Item(depot == null ? Tr("review.nav.localFiles") : Tr("review.nav.showInLocalFiles"),
+                    () => navigate(workspace, Key.D0, depot), true, "Ctrl+D0"));
+                menu.Add(Item(opened == null ? Tr("review.nav.pending") : Tr("review.nav.showInPendingChangelist"),
+                    () => navigate(workspace, Key.D1, opened), true, "Ctrl+D1"));
+                menu.Add(Item(Tr("review.nav.submitted"), () => navigate(workspace, Key.D2), true, "Ctrl+D2"));
+            }
             var selected = multiple ? tree.SelectedItems!.OfType<TreeRow>().ToArray() : [row];
             if (selected.All(s => s.File != null))
             {
                 menu.Add(new Separator());
-                menu.Add(Item(T("复制文件名", "Copy file name"), () => CopyP4Paths(selected, false), true, "Ctrl+C"));
-                menu.Add(Item(T("复制 Depot 路径", "Copy depot path"), () => CopyP4Paths(selected, true), true, "Ctrl+Shift+C"));
+                menu.Add(Item(Tr("review.nav.copyFileName"), () => CopyP4Paths(selected, false), true, "Ctrl+C"));
+                menu.Add(Item(Tr("review.nav.copyDepotPath"), () => CopyP4Paths(selected, true), true, "Ctrl+Shift+C"));
             }
             return menu;
         });
@@ -144,11 +150,11 @@ internal sealed partial class ScopeView
             hit?.RaiseEvent(new ContextRequestedEventArgs());
             return hit != null;
         }
-        if (modifiers == KeyModifiers.Control && key is Key.D0 or Key.D1 or Key.D2)
+        if (navigate != null && modifiers == KeyModifiers.Control && key is Key.D0 or Key.D1 or Key.D2)
         {
             var row = tree.SelectedItems is { Count: 1 } && tree.SelectedItem is TreeRow one ? one : null;
             var depot = key == Key.D0 || key == Key.D1 && row?.Section.ID == ChangeLayer.Opened ? row?.File?.ID.Path : null;
-            _ = Guard(() => host.NavigateP4Async(workspace, key, depot), host);
+            _ = Guard(() => navigate(workspace, key, depot), host);
             return true;
         }
         if (key == Key.F && modifiers == KeyModifiers.Control)
@@ -166,9 +172,9 @@ internal sealed partial class ScopeView
         }
         if (rows is not [{ File: { } file }]) return false;
         if (key == Key.D && modifiers == KeyModifiers.Control) _ = OpenFile(file, false);
-        else if (key == Key.D && rows[0].Section.ID == ChangeLayer.Opened)
-            _ = Guard(() => host.NavigateP4Async(workspace, Key.T, file.ID.Path, HistoryStart.Compare), host);
-        else if (key == Key.T) _ = Guard(() => host.NavigateP4Async(workspace, key, file.ID.Path,
+        else if (navigate != null && key == Key.D && rows[0].Section.ID == ChangeLayer.Opened)
+            _ = Guard(() => navigate(workspace, Key.T, file.ID.Path, HistoryStart.Compare), host);
+        else if (navigate != null && key == Key.T) _ = Guard(() => navigate(workspace, key, file.ID.Path,
             modifiers.HasFlag(KeyModifiers.Shift) ? HistoryStart.Timeline : HistoryStart.List), host);
         else return false;
         return true;
@@ -180,7 +186,7 @@ internal sealed partial class ScopeView
         if (!revertButton.IsVisible) return;
         var count = OpenedSelection().Length;
         revertButton.IsEnabled = !openingSubmit && count > 0;
-        Tip(revertButton, count > 0 ? RevertTitle(count) : T("选择要还原的文件或目录", "Select files or folders to revert"));
+        Tip(revertButton, count > 0 ? RevertTitle(count) : Tr("review.nav.selectFilesOrFoldersTo"));
     }
 
     Task RevertSelected(ReviewFile[] files, bool unchangedOnly = false) => files.Length > 0 && scope.Revert is { } revert
@@ -218,7 +224,7 @@ internal sealed partial class ScopeView
     void UpdatePosition()
     {
         int i = FileIndex, total = visibleFiles.Count;
-        position.Text = i >= 0 ? $"{i + 1} / {total}" : total == 0 ? "" : T($"{total} 项", $"{total} items");
+        position.Text = i >= 0 ? $"{i + 1} / {total}" : total == 0 ? "" : Tr("review.nav.items", total);
         previous.IsEnabled = i > 0 || i == -1 && total > 0;
         next.IsEnabled = i < total - 1;
     }

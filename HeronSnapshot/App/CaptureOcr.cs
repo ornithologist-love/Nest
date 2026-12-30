@@ -33,7 +33,7 @@ internal static class CaptureOcr
 
     private static string Recognize(string directory, byte[] png)
     {
-        using var bitmap = SKBitmap.Decode(png) ?? throw new InvalidOperationException("无法读取 OCR 选区的图像。");
+        using var bitmap = SKBitmap.Decode(png) ?? throw new InvalidOperationException(Tr("ocr.imageUnreadable"));
         lock (Gate)
         {
             engine ??= CreateEngine(directory);
@@ -47,7 +47,7 @@ internal static class CaptureOcr
         {
             // Keep the native library loaded for the lifetime of the OCR sessions.
             nativeRuntime = LoadLibraryEx(Path.Combine(directory, "onnxruntime.dll"), 0, 0x1100);
-            if (nativeRuntime == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "无法加载 OCR 运行库。");
+            if (nativeRuntime == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), Tr("ocr.runtimeFailed"));
         }
         string packaged = Path.Combine(directory, RapidOcr.ModelsFolderName, RapidOcr.ModelsVersion);
         string chinese = Path.Combine(directory, "models", "ch");

@@ -13,14 +13,14 @@ internal sealed partial class MainWindow
     const string Comparison = "comparison";
     string? ActiveWorkspace => InPerforce ? p4Pages.FirstOrDefault(pair => pair.Value == perforce).Key : null;
     readonly Border tabStrip = new();
-    readonly Button addSource = WorkspaceHeaderTab.Tool(Icons.Glyph(IconId.Plus), T("添加仓库或工作区", "Add repository or workspace"));
+    readonly Button addSource = WorkspaceHeaderTab.Tool(Icons.Glyph(IconId.Plus), Tr("workspace.addRepositoryOrWorkspace"));
     bool InPerforce => main.Child is AssetWorkspace;
     bool InReview => main.Child == review;
 
     static WorkspaceHeaderTab WorkspaceButton(string title, IconId icon, string hint, Action select, Action? close = null)
     {
         var tab = new WorkspaceHeaderTab(title, Icons.Glyph(icon), hint,
-            close == null ? null : T("关闭标签", "Close tab"),
+            close == null ? null : Tr("workspace.closeTab"),
             TextTrimming.None, fontResource: "DeckFont", maxTitleWidth: double.PositiveInfinity);
         tab.SelectButton.Click += async (_, _) => await Guard(() => { select(); return Task.CompletedTask; }, TopLevel.GetTopLevel(tab) as Window);
         if (tab.CloseButton is { } button && close != null)
@@ -37,10 +37,10 @@ internal sealed partial class MainWindow
             // Keep the workspace picker anchored while Git status and P4 results arrive.
             header.Child = Columns("Auto,*,Auto", menu, tabStrip, addSource);
         }
-        var home = T("我的变更", "My changes");
+        var home = Tr("p4.review.myChanges");
         var active = ActiveWorkspace;
         var title = current != null ? $"{current.Target.Name} · {current.Target.Branch}" :
-            InPerforce ? clients.FirstOrDefault(c => c.ID == active)?.Workspace.Name ?? T("文件对比", "File comparison") :
+            InPerforce ? clients.FirstOrDefault(c => c.ID == active)?.Workspace.Name ?? Tr("workspace.fileComparison") :
             ActiveReview?.Caption ?? home;
         Title = title + " — " + AppInfo.ProductName;
         var strip = new WorkspaceHeaderTabStrip { VerticalAlignment = V.Center };
@@ -66,7 +66,7 @@ internal sealed partial class MainWindow
                 active == client.ID || InReview && ActiveID?.Source == client.ID);
         }
         if (p4Pages.ContainsKey(Comparison))
-            Tab(WorkspaceButton(T("文件对比", "File comparison"), IconId.Diff, T("文件对比", "File comparison"),
+            Tab(WorkspaceButton(Tr("workspace.fileComparison"), IconId.Diff, Tr("workspace.fileComparison"),
                 () => ActivatePage(Comparison), () => _ = Guard(async () =>
                 {
                     if (await CloseP4Page(Comparison)) RebuildHeader();
@@ -74,8 +74,8 @@ internal sealed partial class MainWindow
         tabStrip.Child = strip;
         if (activity.Parent is Border previous) previous.Child = null;
         var right = Line(3, Pad(activity, 5, 0));
-        if (current != null) right.Children.Add(Tool(IconId.Search, T("搜索操作", "Actions") + "   Ctrl+Shift+A", FindAction));
-        right.Children.Add(Tool(IconId.Diff, T("查看或对比文件", "View or compare files") + "   Ctrl+Shift+O", PickComparison));
+        if (current != null) right.Children.Add(Tool(IconId.Search, Tr("workspace.actions") + "   Ctrl+Shift+A", FindAction));
+        right.Children.Add(Tool(IconId.Diff, Tr("workspace.viewOrCompareFiles") + "   Ctrl+Shift+O", PickComparison));
         right.Children.Add(Tool(IconId.Gear, Tr("menu.app.settings") + "   Ctrl+Alt+S", Preferences, 17));
         Win32Properties.SetNonClientHitTestResult(right, Win32Properties.Win32HitTestValue.Client);
         TitleBarActions = right;
@@ -151,7 +151,7 @@ internal sealed partial class MainWindow
         var key = workspace == null ? Comparison : P4Changes.Key(workspace);
         if (workspace != null && clients.All(c => c.ID != key))
         {
-            clients.Add(new P4Changes(this, workspace));
+            clients.Add(CreateClient(workspace));
             RememberClients();
         }
         if (p4Pages.TryGetValue(key, out var existing))
@@ -169,8 +169,8 @@ internal sealed partial class MainWindow
             DraftPaths = () => DirtyPaths,
             SaveSummaryEdit = DiffView.SaveSummaryEdit,
         };
-        var tools = new FileTreeTools(page.Pending.ToggleFileLayout, page.Pending.SetAllExpanded);
-        page.Pending.AttachTreeTools(tools.Panel, tools.Update);
+        P4WorkspaceView.AttachTools(page);
+        page.Pending.ReviewRequested = (_, snapshot, number, file) => OpenPendingReview(snapshot, number, file);
         page.FilesChanged += ws =>
         {
             var client = clients.FirstOrDefault(c => c.ID == P4Changes.Key(ws));
@@ -185,12 +185,12 @@ internal sealed partial class MainWindow
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = T("选择一个文件查看或两个文件对比", "Choose one file to inspect or two to compare"),
+            Title = Tr("workspace.chooseOneFileToInspect"),
             AllowMultiple = true,
         });
         var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray();
         if (paths.Length == 0) return;
-        if (paths.Length > 2) throw new IOException(T("请只选择一个或两个文件。", "Choose one or two files."));
+        if (paths.Length > 2) throw new IOException(Tr("workspace.chooseOneOrTwoFiles"));
         if (App.TryPrepareLaunch(paths, out var request)) await DispatchLaunch(request);
     }
 

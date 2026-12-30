@@ -1,0 +1,8 @@
+{
+  "badge.todo": { "zh-Hans": "待办", "en": "To-do" },
+  "badge.doing": { "zh-Hans": "进行中", "en": "Doing" },
+  "badge.done": { "zh-Hans": "已完成", "en": "Done" },
+  "badge.key": { "zh-Hans": "重点", "en": "Key" },
+  "badge.urgent": { "zh-Hans": "紧急", "en": "Urgent" },
+  "badge.pending": { "zh-Hans": "待确认", "en": "Pending" }
+}

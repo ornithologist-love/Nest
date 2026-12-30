@@ -22,27 +22,27 @@ public sealed partial class LocalFilesView
         var original = workspace;
         PendingFileItem[]? next = null;
         var registered = 0;
-        await RunAsync(submit ? "正在检查所选范围的待提交文件…" : "正在检查离线新增、修改、删除和改名…", async (ws, token) =>
+        await RunAsync(submit ? Tr("files.reconcile.checkingSubmit") : Tr("files.reconcile.checking"), async (ws, token) =>
         {
             var opened = submit ? await OpenedInScopeAsync(ws, scope, token) : [];
             var existing = opened.ToDictionary(f => f.Path, LocalPaths);
             if (submit && scope.Any(f => !f.IsFolder && (existing.TryGetValue(f.Path, out var now)
                 ? (f.Depot, f.Change, f.Action) != (now.Depot, now.Change, now.Action) : f.Open)))
-                throw new IOException("文件签出状态已变化，请刷新后重新选择。");
+                throw new IOException(Tr("files.reconcile.stateChanged"));
 
             // Most folder submits have opened files. Avoid walking an entire UE project
             // unless the user requested a scan or the selection has nothing opened.
             var scan = checkOffline || opened.Length == 0 ? scope : scope.Where(f => !f.IsFolder && !f.Open).ToArray();
-            if (scan.Length > 0) SetMessage("正在检查离线新增、修改、删除和改名…");
+            if (scan.Length > 0) SetMessage(Tr("files.reconcile.checking"));
             var found = scan.Length == 0 ? [] : await PreviewOfflineAsync(ws, scan, token);
             if (submit && found.Length == 0)
             {
                 if (opened.Length == 0)
                 {
-                    SetMessage("此范围没有签出或可登记的改动。请检查是否保存到当前工作区或被 P4IGNORE 忽略。");
+                    SetMessage(Tr("files.reconcile.none"));
                     return null;
                 }
-                SetMessage("正在核对待提交文件…");
+                SetMessage(Tr("files.reconcile.checkingPending"));
                 next = opened.Select(f => f.Pending).ToArray();
                 return null;
             }
@@ -52,14 +52,14 @@ public sealed partial class LocalFilesView
             if (review.Alternative)
             {
                 next = opened.Select(f => f.Pending).ToArray();
-                SetMessage("正在核对已签出文件…");
+                SetMessage(Tr("files.reconcile.checkingOpened"));
                 return null;
             }
             var paths = review.Files.SelectMany(f => f.Paths).ToArray();
             EnsureSaved(paths);
             var target = await picker!.ResolveAsync(ws, token);
             EnsureSaved(paths);
-            SetMessage($"正在将勾选的改动加入 {Label(target)}…");
+            SetMessage(Tr("files.reconcile.adding", Label(target)));
             await ApplyOfflineAsync(ws, review.Files, target, token);
             targetAfterRefresh = target;
             registered = review.Files.Length;
@@ -74,7 +74,7 @@ public sealed partial class LocalFilesView
                 }
                 next = items.ToArray();
             }
-            return $"已将 {registered} 项离线改动加入 {Label(target)}。";
+            return Tr("files.reconcile.added", registered, Label(target));
         });
 
         if (!disposed && workspace == original && next is { Length: > 0 })
@@ -93,8 +93,8 @@ public sealed partial class LocalFilesView
         while (true)
         {
             var picker = new TargetPicker(this) { IsVisible = found.Length != 0 };
-            var applyIgnore = new CheckBox { Content = "使用忽略规则 (P4IGNORE)", IsChecked = useIgnoreRules };
-            var rescan = P4FileReview.Button("重新扫描");
+            var applyIgnore = new CheckBox { Content = Tr("files.reconcile.useIgnore"), IsChecked = useIgnoreRules };
+            var rescan = P4FileReview.Button(Tr("files.reconcile.rescan"));
             bool CanRegister() => submit || (applyIgnore.IsChecked == true) == useIgnoreRules;
             Button? register = null;
             int selectedCount = 0;
@@ -117,24 +117,24 @@ public sealed partial class LocalFilesView
                 var panel = new StackPanel { Spacing = 6, Children = { P4FileReview.Line(applyIgnore, rescan) } };
                 if (previewOnly.Length > 0 || linkedDeletes.Length > 0)
                 {
-                    var explanations = linkedDeletes.Select(f => $"{Describe(f)} · 已识别为改名，随新路径一起处理");
+                    var explanations = linkedDeletes.Select(f => Tr("files.reconcile.renameLinked", Describe(f)));
                     var list = new ListBox { ItemsSource = explanations.Concat(previewOnly.Select(Describe)).ToArray(), MaxHeight = 96 };
-                    panel.Children.Add(new Expander { Header = "关闭规则后的变动说明（仅预览）", Content = list, IsExpanded = true });
+                    panel.Children.Add(new Expander { Header = Tr("files.reconcile.previewHeader"), Content = list, IsExpanded = true });
                 }
                 panel.Children.Add(picker);
                 options = panel;
             }
 
-            var summary = submit ? $"发现 {found.Length} 项离线改动" : $"离线改动预览：{found.Length + previewOnly.Length} 项，其中 {found.Length} 项可登记";
+            var summary = submit ? Tr("files.reconcile.foundSubmit", found.Length) : Tr("files.reconcile.previewSummary", found.Length + previewOnly.Length, found.Length);
             var detail = submit
-                ? $"已签出 {opened} 个文件。勾选的离线改动会先加入待提交单，再一起核对。取消下一步仍保留登记。"
-                : "切换忽略规则后点「重新扫描」。扫描不会改动本地文件，关闭规则后多出的项仅供查看，不会登记。";
-            if (rescanned && found.Length > 0) detail += "重新扫描已清空勾选，请重新选择。";
-            if (found.Any(f => f.Action == "delete")) detail += "缺失文件默认不勾选。要恢复文件，请取消后选“补回缺失文件”。";
-            var review = await P4FileReview.ChooseAsync(Owner, "登记离线改动", summary, detail, found, Describe,
-                token, options, alternative: submit && opened != 0 ? "仅核对已签出" : null,
+                ? Tr("files.reconcile.submitDetail", opened)
+                : Tr("files.reconcile.scanHint");
+            if (rescanned && found.Length > 0) detail += Tr("files.reconcile.rescanned");
+            if (found.Any(f => f.Action == "delete")) detail += Tr("files.reconcile.missingHint");
+            var review = await P4FileReview.ChooseAsync(Owner, Tr("files.reconcile.title"), summary, detail, found, Describe,
+                token, options, alternative: submit && opened != 0 ? Tr("files.reconcile.openedOnly") : null,
                 initial: f => !rescanned && f.SelectedByDefault, category: Kind, independentAlternative: true,
-                applyLabel: submit ? "登记并核对提交…" : null, validate: () => CanRegister() && picker.Validate(),
+                applyLabel: submit ? Tr("files.reconcile.registerAndSubmit") : null, validate: () => CanRegister() && picker.Validate(),
                 selectionChanged: (selected, _, apply, _) =>
                 {
                     register = apply;
@@ -155,6 +155,6 @@ public sealed partial class LocalFilesView
 
     static string Kind(P4OfflineFile file) => file.Action switch
     {
-        "move/add" => "改名", "add" => "新增", "delete" => "删除", _ => "修改",
+        "move/add" => Tr("common.renamed"), "add" => Tr("common.added"), "delete" => Tr("common.deleted"), _ => Tr("common.modified"),
     };
 }

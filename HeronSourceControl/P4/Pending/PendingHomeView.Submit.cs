@@ -24,7 +24,7 @@ public sealed partial class PendingHomeView
         // including when the user starts the review via Ctrl+S or a context menu.
         var hint = new TextBlock
         {
-            Text = "提交前提示：若勾选释放未修改的签出，点击「仅保存」或「打开提交页」就会先释放；在 P4V 取消也不会恢复签出。",
+            Text = Tr("pending.submitHintRelease"),
             TextWrapping = TextWrapping.Wrap,
             Classes = { "textMeta" },
         };
@@ -50,7 +50,7 @@ public sealed partial class PendingHomeView
         submitCheck = check;
         SubmitNotice.IsVisible = true;
         ViewResult.IsVisible = FindRemaining.IsVisible = false;
-        SubmitResult.Text = $"正在打开 P4V · {check.Requested.DisplayNumber} · {check.Requested.Files.Count} 个文件。请在 P4V 确认提交。";
+        SubmitResult.Text = Tr("pending.openingP4V", check.Requested.DisplayNumber, check.Requested.Files.Count);
     }
 
     void ClearSubmitNotice()
@@ -104,11 +104,11 @@ public sealed partial class PendingHomeView
     void UpdateSubmitLinks()
     {
         ViewResult.IsVisible = submitStatus?.SubmittedNumber != null;
-        ViewResult.Content = submitStatus?.Outcome == P4SubmitOutcome.Related ? "核实相关提交" : "查看已提交单";
+        ViewResult.Content = submitStatus?.Outcome == P4SubmitOutcome.Related ? Tr("pending.verifyRelatedSubmit") : Tr("pending.viewSubmitted");
         var open = submitStatus?.OpenFiles.Length ?? 0;
         FindRemaining.IsVisible = open > 0 || onlySubmittedPaths != null;
-        FindRemaining.Content = onlySubmittedPaths != null ? "显示全部待提交" :
-            submitStatus?.PendingNumber is > 0 and var number ? $"定位待提交 CL {number}" : $"定位本工作区签出 ({open})";
+        FindRemaining.Content = onlySubmittedPaths != null ? Tr("pending.showAllPending") :
+            submitStatus?.PendingNumber is > 0 and var number ? Tr("pending.locatePendingCl", number) : Tr("pending.locateWorkspaceCheckouts", open);
     }
 
     void OnCheckSubmitResult(object? sender, RoutedEventArgs e) => _ = CheckSubmitResultAsync();
@@ -125,13 +125,13 @@ public sealed partial class PendingHomeView
         checkingSubmit?.Cancel();
         using var request = checkingSubmit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         CheckResult.IsEnabled = false;
-        SubmitResult.Text = "正在核对提交记录和仍签出的文件…";
+        SubmitResult.Text = Tr("pending.checkingSubmitRecords");
         submitStatus = null;
         UpdateSubmitLinks();
         try
         {
             if (currentSnapshot is not { } snapshot || snapshot.Workspace != check.Workspace)
-                throw new IOException("未能更新待提交列表，请重新核对。");
+                throw new IOException(Tr("pending.pendingListUpdateFailed"));
             var result = await P4ChangelistSource.ReadSubmitStatusAsync(check, snapshot, request.Token);
             if (disposed || request != checkingSubmit || currentSnapshot != snapshot) return;
             submitStatus = result;
@@ -146,7 +146,7 @@ public sealed partial class PendingHomeView
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error)
         {
-            if (request == checkingSubmit) SubmitResult.Text = $"提交状态未确认 · {error.GetBaseException().Message}";
+            if (request == checkingSubmit) SubmitResult.Text = Tr("pending.submitStatusUnconfirmed", error.GetBaseException().Message);
         }
         finally
         {

@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:HeronUAssetDiff"
              x:Class="HeronUAssetDiff.P4DiffSummary" x:CompileBindings="True">
@@ -19,14 +19,14 @@
         <TextBlock x:Name="Caption" FontWeight="SemiBold" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center"
                    ToolTip.Tip="{Binding #Caption.Text}" />
         <Button Grid.Column="1" x:Name="FullDiff" Classes="contentButton buttonQuiet buttonSmall"
-                Content="完整对比" Click="OnFull" ToolTip.Tip="打开选中文件的完整对比" />
+                Content="{i:Localized diff.fullDiff, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnFull" ToolTip.Tip="{i:Localized diff.fullDiffTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       </Grid>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
         <TextBlock x:Name="Detail" Classes="textMeta" TextWrapping="Wrap" MaxLines="3" ToolTip.Tip="{Binding #Detail.Text}" />
         <ProgressBar x:Name="Working" Grid.Column="1" Width="72" Height="3" IsIndeterminate="True" IsVisible="False" />
       </Grid>
       <ListBox x:Name="Lines" Grid.Row="2" IsVisible="False" Background="Transparent" BorderThickness="0"
-               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="差异摘要内容">
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{i:Localized diff.summaryContent, Catalog={x:Static l10n:P4L10n.Catalog}}">
         <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="local:P4SummaryRow">
@@ -35,8 +35,8 @@
                          TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="1" Text="{Binding Text}" Classes.insertion="{Binding Added}" Classes.removal="{Binding Removed}"
                          Classes.muted="{Binding Folded}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <Button Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" Content="还原此段…"
-                      IsVisible="{Binding CanRestore}" Click="OnRestore" ToolTip.Tip="核对行号后，只还原当前差异块，保留其他改动和签出状态" />
+              <Button Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.revertHunk, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                      IsVisible="{Binding CanRestore}" Click="OnRestore" ToolTip.Tip="{i:Localized diff.revertHunkTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>
@@ -44,7 +44,7 @@
       <Grid Grid.Row="2" x:Name="Images" ColumnDefinitions="*,*" RowDefinitions="*,Auto" RowSpacing="4" ColumnSpacing="6" IsVisible="False">
         <TextBlock x:Name="FirstLabel" Grid.Row="1" Classes="textMeta" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <TextBlock x:Name="SecondLabel" Grid.Row="1" Grid.Column="1" Classes="textMeta" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        <TextBlock x:Name="NoThumbnail" IsVisible="False" Text="此版无可用缩略图" Classes="textMeta"
+        <TextBlock x:Name="NoThumbnail" IsVisible="False" Text="{i:Localized diff.noThumbnail, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="textMeta"
                    HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
         <Image x:Name="First" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
         <Image Grid.Column="1" x:Name="Second" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />

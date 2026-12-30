@@ -36,8 +36,8 @@ internal sealed class WindowChooser : Border, IDisposable
         Padding = new Thickness(8);
         BoxShadow = CaptureUi.PanelShadow();
         var root = new DockPanel();
-        filter = new TextBox { PlaceholderText = "搜索窗口标题…", Margin = new Thickness(0, 0, 0, 8) };
-        AutomationProperties.SetName(filter, "搜索窗口标题");
+        filter = new TextBox { PlaceholderText = Tr("overlay.searchWindows"), Margin = new Thickness(0, 0, 0, 8) };
+        AutomationProperties.SetName(filter, Tr("overlay.searchWindowsAutomation"));
         DockPanel.SetDock(filter, Dock.Top);
         root.Children.Add(filter);
         list = new ListBox

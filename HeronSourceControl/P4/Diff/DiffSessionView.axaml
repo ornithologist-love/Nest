@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:i="using:Heron.ClientControls.Localization" xmlns:l10n="using:HeronUAssetDiff"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:HeronUAssetDiff"
         xmlns:controls="using:Heron.ClientControls.Buttons"
@@ -195,7 +195,7 @@
       <Border Padding="7,3" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4" ToolTip.Tip="{Binding Tooltip}">
         <StackPanel Spacing="2">
           <TextBlock Text="{Binding Label}" IsVisible="{Binding HasLabel}" Classes="textMeta" TextWrapping="Wrap" />
-          <TextBlock IsVisible="{Binding IsEmpty}" Classes="textMeta" Text="〈空值〉" />
+          <TextBlock IsVisible="{Binding IsEmpty}" Classes="textMeta" Text="{i:Localized diff.emptyValue, Catalog={x:Static l10n:P4L10n.Catalog}}" />
           <DockPanel IsVisible="{Binding !IsEmpty}" LastChildFill="True">
             <CheckBox DockPanel.Dock="Left" IsVisible="{Binding IsBoolean}" IsChecked="{Binding BooleanValue, Mode=OneWay}"
                       IsHitTestVisible="False" Focusable="False" IsTabStop="False"
@@ -214,23 +214,23 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <!-- The title shrinks only when the badges and actions leave less room; UpdateTitleMaxWidth caps it. -->
           <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
-            <SelectableTextBlock x:Name="AssetTitle" Classes="textSectionTitle" Text="选择两份文件" TextTrimming="CharacterEllipsis"
+            <SelectableTextBlock x:Name="AssetTitle" Classes="textSectionTitle" Text="{i:Localized diff.pickTwoFiles, Catalog={x:Static l10n:P4L10n.Catalog}}" TextTrimming="CharacterEllipsis"
                        MaxWidth="560" VerticalAlignment="Center" ToolTip.Tip="{Binding #AssetTitle.Text}" />
             <WrapPanel x:Name="AssetBadges" Grid.Column="1" ItemSpacing="4" LineSpacing="4" VerticalAlignment="Center" />
           </Grid>
           <StackPanel x:Name="HeaderActions" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <!-- IconButton's ControlTheme outranks page styles, so its frame and size are set inline.
                  Background is left to buttonQuiet: a local value would also suppress the hover feedback. -->
-            <Button x:Name="HistoryToggle" Classes="diffBox" Content="版本 / 历史"
-                    Click="OnHistoryToggle" ToolTip.Tip="查看版本历史 (Ctrl+T)" IsVisible="False" />
-            <Button x:Name="OpenDiagnostics" Classes="diffBox" Content="查看引擎诊断" Click="OnOpenDiagnostics" />
-            <controls:IconButton x:Name="Swap" Classes="buttonQuiet buttonSmall" Text="交换左右" Click="OnSwap"
+            <Button x:Name="HistoryToggle" Classes="diffBox" Content="{i:Localized diff.revisionHistory, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                    Click="OnHistoryToggle" ToolTip.Tip="{i:Localized diff.viewHistoryTip, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" />
+            <Button x:Name="OpenDiagnostics" Classes="diffBox" Content="{i:Localized diff.openDiagnostics, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnOpenDiagnostics" />
+            <controls:IconButton x:Name="Swap" Classes="buttonQuiet buttonSmall" Text="{i:Localized diff.swapSides, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSwap"
                                  BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
                                  MinHeight="28" Padding="9,3" />
-            <controls:IconButton x:Name="Reload" Classes="buttonQuiet buttonSmall" Text="刷新" Click="OnReload"
+            <controls:IconButton x:Name="Reload" Classes="buttonQuiet buttonSmall" Text="{i:Localized common.refresh, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnReload"
                                  BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
                                  MinHeight="28" Padding="9,3" />
-            <controls:IconButton x:Name="CopyInfo" Classes="buttonQuiet buttonSmall" Text="复制信息" Click="OnCopyInfo"
+            <controls:IconButton x:Name="CopyInfo" Classes="buttonQuiet buttonSmall" Text="{i:Localized diff.copyInfo, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCopyInfo"
                                  BorderBrush="{DynamicResource BorderDefaultBrush}" BorderThickness="1"
                                  MinHeight="28" Padding="9,3" />
           </StackPanel>
@@ -249,51 +249,51 @@
             Background="{DynamicResource BgSurfaceSubtleBrush}">
       <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="5">
         <Grid ColumnDefinitions="*,Auto,0.56*,Auto" ColumnSpacing="6">
-          <CheckBox x:Name="FollowHistory" Grid.Column="3" Content="差异摘要" VerticalAlignment="Center"
-                    ToolTip.Tip="跟随选中版本，比较前后改动。选两版可直接比较它们。" />
-          <TextBox x:Name="HistoryDepotInput" PlaceholderText="//depot/文件路径 或 //depot/文件路径#版本号"
-                   AutomationProperties.Name="历史文件 Depot 路径" KeyDown="OnHistoryPathKeyDown" TextChanged="OnHistoryAddressChanged"
-                   ToolTip.Tip="支持完整 Depot 路径、带版本的路径或当前文件的 #版本号。Enter 查询，Esc 返回当前文件。" />
+          <CheckBox x:Name="FollowHistory" Grid.Column="3" Content="{i:Localized common.diffSummary, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center"
+                    ToolTip.Tip="{i:Localized diff.followHistoryTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <TextBox x:Name="HistoryDepotInput" PlaceholderText="{i:Localized diff.depotPlaceholder, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                   AutomationProperties.Name="{i:Localized diff.historyDepotName, Catalog={x:Static l10n:P4L10n.Catalog}}" KeyDown="OnHistoryPathKeyDown" TextChanged="OnHistoryAddressChanged"
+                   ToolTip.Tip="{i:Localized diff.depotPathTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
           <Button Grid.Column="1" x:Name="ReadHistory" Classes="contentButton buttonQuiet buttonSmall"
-                  Content="查询历史" Click="OnReadHistory" />
-          <TextBox Grid.Column="2" x:Name="HistoryFilter" PlaceholderText="筛选版本、提交人或说明"
-                   AutomationProperties.Name="筛选已加载历史" TextChanged="OnHistoryFilter"
-                   KeyDown="OnHistoryFilterKey" ToolTip.Tip="Ctrl+F 筛选已加载的版本。输入 #版本号并按 Enter 可定位到更早的版本。" />
+                  Content="{i:Localized diff.queryHistory, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnReadHistory" />
+          <TextBox Grid.Column="2" x:Name="HistoryFilter" PlaceholderText="{i:Localized diff.filterHistory, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                   AutomationProperties.Name="{i:Localized diff.filterLoadedHistory, Catalog={x:Static l10n:P4L10n.Catalog}}" TextChanged="OnHistoryFilter"
+                   KeyDown="OnHistoryFilterKey" ToolTip.Tip="{i:Localized diff.filterHistoryTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
         <Grid x:Name="HistoryPair" Grid.Row="1" ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
-          <ComboBox x:Name="HistoryLeft" HorizontalAlignment="Stretch" MinWidth="0" PlaceholderText="选择左侧版本"
-                    AutomationProperties.Name="左侧 P4 版本" SelectionChanged="OnHistorySelectionChanged" />
-          <ComboBox Grid.Column="1" x:Name="HistoryRight" HorizontalAlignment="Stretch" MinWidth="0" PlaceholderText="选择右侧版本"
-                    AutomationProperties.Name="右侧 P4 版本" SelectionChanged="OnHistorySelectionChanged" />
+          <ComboBox x:Name="HistoryLeft" HorizontalAlignment="Stretch" MinWidth="0" PlaceholderText="{i:Localized diff.pickLeftRevision, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                    AutomationProperties.Name="{i:Localized diff.leftP4Revision, Catalog={x:Static l10n:P4L10n.Catalog}}" SelectionChanged="OnHistorySelectionChanged" />
+          <ComboBox Grid.Column="1" x:Name="HistoryRight" HorizontalAlignment="Stretch" MinWidth="0" PlaceholderText="{i:Localized diff.pickRightRevision, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                    AutomationProperties.Name="{i:Localized diff.rightP4Revision, Catalog={x:Static l10n:P4L10n.Catalog}}" SelectionChanged="OnHistorySelectionChanged" />
           <Button Grid.Column="2" x:Name="ApplyHistoryPair" Classes="contentButton buttonPrimary buttonSmall"
-                  Content="比较左右" Click="OnApplyHistoryPair" />
+                  Content="{i:Localized diff.compareSides, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnApplyHistoryPair" />
         </Grid>
         <WrapPanel x:Name="HistoryCompareActions" Grid.Row="2" ItemSpacing="5" LineSpacing="4">
-          <Button x:Name="CompareToPrevious" Classes="contentButton buttonQuiet buttonSmall" Content="与前一版对比"
-                  ToolTip.Tip="Ctrl+D 对比前一版和选中版，选两版时按旧到新对比。" Click="OnCompareToPrevious" />
-          <Button x:Name="CompareToNext" Classes="contentButton buttonQuiet buttonSmall" Content="与下一版对比"
-                  ToolTip.Tip="按实际版本号比较，不跳过被筛掉的下一版。" Click="OnCompareToNext" />
+          <Button x:Name="CompareToPrevious" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.diffWithPrevious, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.comparePreviousTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCompareToPrevious" />
+          <Button x:Name="CompareToNext" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.diffWithNext, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.compareNextTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCompareToNext" />
           <Button x:Name="CompareHistoryEnds" Classes="contentButton buttonQuiet buttonSmall" IsVisible="False"
-                  ToolTip.Tip="只比较选中版本中最早和最新的两版。" Click="OnCompareHistoryEnds" />
-          <Button x:Name="CompareToLocal" Classes="contentButton buttonQuiet buttonSmall" Content="与本地对比"
-                  ToolTip.Tip="Local · 比较工作区磁盘文件，包括已保存但未提交的修改。" Click="OnCompareToLocal" />
-          <Button x:Name="CompareToHave" Classes="contentButton buttonQuiet buttonSmall" Content="与已同步版对比"
-                  ToolTip.Tip="Have · 比较工作区上次同步的版本，不含本地修改。" Click="OnCompareToHave" />
-          <Button x:Name="CompareToHead" Classes="contentButton buttonQuiet buttonSmall" Content="与最新版对比"
-                  ToolTip.Tip="Head · 比较服务器最新提交的版本。" Click="OnCompareToHead" />
-          <Button x:Name="InspectHistory" Classes="contentButton buttonQuiet buttonSmall" Content="只读预览"
-                  ToolTip.Tip="双击或按 Enter 预览，不修改本地文件。" Click="OnInspectHistory" />
+                  ToolTip.Tip="{i:Localized diff.compareEndsTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCompareHistoryEnds" />
+          <Button x:Name="CompareToLocal" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.diffWithLocalShort, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.localTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCompareToLocal" />
+          <Button x:Name="CompareToHave" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.diffWithHave, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.haveTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCompareToHave" />
+          <Button x:Name="CompareToHead" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.diffWithHead, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.headTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCompareToHead" />
+          <Button x:Name="InspectHistory" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.readOnlyPreview, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.previewTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnInspectHistory" />
         </WrapPanel>
         <Grid x:Name="HistoryListArea" Grid.Row="3" RowDefinitions="*,0,0">
         <ListBox x:Name="HistoryRows" Height="145" SelectionMode="Multiple" DoubleTapped="OnHistoryDoubleTap"
-                 AutomationProperties.Name="提交版本历史（最新在前）" SelectionChanged="OnHistorySelectionChanged">
+                 AutomationProperties.Name="{i:Localized diff.historyListName, Catalog={x:Static l10n:P4L10n.Catalog}}" SelectionChanged="OnHistorySelectionChanged">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="local:P4HistoryRevision">
               <Grid ColumnDefinitions="*,Auto,Auto" ToolTip.Tip="{Binding Label}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="1" Text="已同步" IsVisible="{Binding IsHave}" Margin="6,0,0,0"
+                <TextBlock Grid.Column="1" Text="{i:Localized common.synced, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="{Binding IsHave}" Margin="6,0,0,0"
                            FontWeight="SemiBold" Foreground="{DynamicResource TextSuccessBrush}" />
-                <TextBlock Grid.Column="2" Text="最新" IsVisible="{Binding IsHead}" Margin="6,0,0,0"
+                <TextBlock Grid.Column="2" Text="{i:Localized diff.latest, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="{Binding IsHead}" Margin="6,0,0,0"
                            FontWeight="SemiBold" Foreground="{DynamicResource TextLinkBrush}" />
               </Grid>
             </DataTemplate>
@@ -304,34 +304,34 @@
         </Grid>
         <StackPanel Grid.Row="4" Spacing="4">
         <WrapPanel ItemSpacing="5" LineSpacing="4">
-          <Button x:Name="GetSelectedRevision" Classes="contentButton buttonSecondary buttonSmall" Content="获取此版本到本地…"
-                  Click="OnGetRevision" IsVisible="False" ToolTip.Tip="Ctrl+Alt+G 获取选中版本。只更新当前工作区，团队最新版保持不变。" />
-          <Button x:Name="GetLatestHistory" Classes="contentButton buttonQuiet buttonSmall" Content="拉新…"
-                  Click="OnHistoryLatest" IsVisible="False" ToolTip.Tip="Ctrl+Shift+G 拉新当前文件。预览时可检查本地修改和更新范围。" />
-          <Button x:Name="JumpHistory" Classes="contentButton buttonQuiet buttonSmall" Content="指定版本…"
-                  Click="OnJumpHistory" ToolTip.Tip="Ctrl+G 按版本号定位或获取，无需逐页加载。" />
-          <Button x:Name="ShowChange" Classes="contentButton buttonQuiet buttonSmall" Content="查看整单" Click="OnShowChange" />
-          <Button x:Name="ShowTimeline" Classes="contentButton buttonQuiet buttonSmall" Content="时间轴 / 作者" Click="OnTimeline" />
-          <Button x:Name="RestoreHistory" Classes="contentButton buttonQuiet buttonSmall" Content="回到原始比较" Click="OnRestoreHistory" IsVisible="False" />
-          <Button x:Name="HistoryExtraToggle" Classes="contentButton buttonQuiet buttonSmall" Content="更多 ▾"
-                  ToolTip.Tip="设为左侧或右侧、撤销与更正、改名前后历史" Click="OnHistoryExtra" />
+          <Button x:Name="GetSelectedRevision" Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized common.getThisRevision, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnGetRevision" IsVisible="False" ToolTip.Tip="{i:Localized diff.getRevisionTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="GetLatestHistory" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.syncEllipsis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnHistoryLatest" IsVisible="False" ToolTip.Tip="{i:Localized diff.syncTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="JumpHistory" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.specifyRevision, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  Click="OnJumpHistory" ToolTip.Tip="{i:Localized diff.jumpTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+          <Button x:Name="ShowChange" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.viewChangelist, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnShowChange" />
+          <Button x:Name="ShowTimeline" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.timelineAuthors, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnTimeline" />
+          <Button x:Name="RestoreHistory" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.restoreOriginal, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnRestoreHistory" IsVisible="False" />
+          <Button x:Name="HistoryExtraToggle" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.more, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.extraHistoryTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnHistoryExtra" />
         </WrapPanel>
         <WrapPanel x:Name="HistoryExtraActions" IsVisible="False" ItemSpacing="5" LineSpacing="4">
-          <Button x:Name="SetHistoryLeft" Classes="contentButton buttonQuiet buttonSmall" Content="设为左侧" Click="OnSetHistoryLeft" />
-          <Button x:Name="SetHistoryRight" Classes="contentButton buttonQuiet buttonSmall" Content="设为右侧" Click="OnSetHistoryRight" />
-          <Button x:Name="UndoSelected" Classes="contentButton buttonQuiet buttonSmall" Content="撤销这一版…"
-                  ToolTip.Tip="只撤销这一版的改动，保存为待提交更正" Click="OnUndoSelected" />
-          <Button x:Name="RestoreSelected" Classes="contentButton buttonQuiet buttonSmall" Content="用此版生成更正…"
-                  ToolTip.Tip="保留历史，撤销此版之后的所有修改，保存到待提交列表" Click="OnUndoSelected" />
-          <Button x:Name="FollowRename" Classes="contentButton buttonQuiet buttonSmall" Content="查看改名前历史" Click="OnFollowRename" />
-          <Button x:Name="FollowNewName" Classes="contentButton buttonQuiet buttonSmall" Content="查看改名后历史" Click="OnFollowNewName" />
+          <Button x:Name="SetHistoryLeft" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.setAsLeft, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSetHistoryLeft" />
+          <Button x:Name="SetHistoryRight" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.setAsRight, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnSetHistoryRight" />
+          <Button x:Name="UndoSelected" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.undoThisRevision, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.undoOneTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnUndoSelected" />
+          <Button x:Name="RestoreSelected" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.fixWithThis, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                  ToolTip.Tip="{i:Localized diff.undoAfterTip, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnUndoSelected" />
+          <Button x:Name="FollowRename" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized common.historyBeforeRename, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnFollowRename" />
+          <Button x:Name="FollowNewName" Classes="contentButton buttonQuiet buttonSmall" Content="{i:Localized diff.historyAfterRename, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnFollowNewName" />
         </WrapPanel>
         </StackPanel>
         <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="6">
           <TextBlock x:Name="HistoryStatus" Classes="textMeta" TextWrapping="Wrap" MaxLines="3"
                      VerticalAlignment="Center" ToolTip.Tip="{Binding #HistoryStatus.Text}" />
           <Button x:Name="MoreHistory" Grid.Column="1" Classes="contentButton buttonQuiet buttonSmall"
-                  Content="加载更早版本" Click="OnMoreHistory" />
+                  Content="{i:Localized diff.loadEarlier, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnMoreHistory" />
         </Grid>
       </Grid>
     </Border>
@@ -342,9 +342,9 @@
                    Text="{Binding #HistoryStatus.Text}" ToolTip.Tip="{Binding #HistoryStatus.Text}"
                    TextTrimming="CharacterEllipsis" />
         <Button x:Name="GetDisplayedImage" Grid.Column="1" Classes="contentButton buttonPrimary buttonSmall"
-                IsVisible="False" Click="OnGetRevision" ToolTip.Tip="只取回正在预览的这张图。确认前可检查文件和版本。" />
+                IsVisible="False" Click="OnGetRevision" ToolTip.Tip="{i:Localized diff.getImageTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         <Button x:Name="ToggleImageHistory" Grid.Column="2" Classes="contentButton buttonQuiet buttonSmall"
-                Content="放大预览" Click="OnToggleImageHistory" />
+                Content="{i:Localized diff.enlargePreview, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnToggleImageHistory" />
       </Grid>
       <Grid Grid.Row="1" x:Name="ImagePair" ColumnDefinitions="*,*" ColumnSpacing="8">
       <Grid RowDefinitions="Auto,*" RowSpacing="5">
@@ -363,51 +363,51 @@
     </Grid>
     <WrapPanel x:Name="ComparisonToolbar" Grid.Row="2" Classes="diffToolbar" VerticalAlignment="Center" ItemSpacing="8" LineSpacing="4">
       <Button x:Name="Previous" Classes="diffBox" Click="OnPrevious"
-              ToolTip.Tip="上一处差异（Shift+F7）" AutomationProperties.Name="上一处差异">
+              ToolTip.Tip="{i:Localized diff.prevDiffTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.prevDiff, Catalog={x:Static l10n:P4L10n.Catalog}}">
         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
           <PathIcon Data="M6,3 L10,8 L2,8 Z" Width="9" Height="9" VerticalAlignment="Center" />
-          <TextBlock Text="上一处" VerticalAlignment="Center" />
+          <TextBlock Text="{i:Localized diff.prev, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
           <Border Classes="diffKeyHint"><TextBlock Text="⇧F7" /></Border>
         </StackPanel>
       </Button>
       <Button x:Name="Next" Classes="diffBox" Click="OnNext"
-              ToolTip.Tip="下一处差异（F7）" AutomationProperties.Name="下一处差异">
+              ToolTip.Tip="{i:Localized diff.nextDiffTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.nextDiff, Catalog={x:Static l10n:P4L10n.Catalog}}">
         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
           <PathIcon Data="M6,9 L10,4 L2,4 Z" Width="9" Height="9" VerticalAlignment="Center" />
-          <TextBlock Text="下一处" VerticalAlignment="Center" />
+          <TextBlock Text="{i:Localized diff.next, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
           <Border Classes="diffKeyHint"><TextBlock Text="F7" /></Border>
         </StackPanel>
       </Button>
       <Border x:Name="DifferenceBadge" Classes="diffBadge" IsVisible="False">
         <TextBlock x:Name="DifferencePosition" Classes="textMeta" VerticalAlignment="Center" />
       </Border>
-      <ToggleButton x:Name="ChangesOnly" Classes="diffBox" Content="仅显示差异" IsChecked="True"
-                    IsCheckedChanged="OnFiltersChanged" AutomationProperties.Name="仅显示差异" />
-      <ToggleButton x:Name="TextChangesOnly" Classes="diffBox" Content="折叠相同内容" IsVisible="False" IsChecked="True"
-                    IsCheckedChanged="OnFiltersChanged" AutomationProperties.Name="折叠相同内容" />
+      <ToggleButton x:Name="ChangesOnly" Classes="diffBox" Content="{i:Localized diff.changesOnly, Catalog={x:Static l10n:P4L10n.Catalog}}" IsChecked="True"
+                    IsCheckedChanged="OnFiltersChanged" AutomationProperties.Name="{i:Localized diff.changesOnly, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <ToggleButton x:Name="TextChangesOnly" Classes="diffBox" Content="{i:Localized diff.foldSame, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False" IsChecked="True"
+                    IsCheckedChanged="OnFiltersChanged" AutomationProperties.Name="{i:Localized diff.foldSame, Catalog={x:Static l10n:P4L10n.Catalog}}" />
       <Border x:Name="LayoutChoice" Classes="layoutSegment" IsVisible="False">
         <StackPanel Orientation="Horizontal" Spacing="2">
           <Button x:Name="LayoutAuto" Classes="layoutSegmentBtn" Click="OnLayoutAuto"
-                  ToolTip.Tip="自动：根据对比区域宽度切换单栏和双栏" AutomationProperties.Name="自动布局">
+                  ToolTip.Tip="{i:Localized diff.autoLayoutTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.autoLayout, Catalog={x:Static l10n:P4L10n.Catalog}}">
             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
               <PathIcon Data="M1.5,2 L5.5,2 L5.5,10 L1.5,10 Z M6.5,2 L10.5,2 L10.5,3.8 L6.5,3.8 Z M6.5,5.1 L10.5,5.1 L10.5,6.9 L6.5,6.9 Z M6.5,8.2 L10.5,8.2 L10.5,10 L6.5,10 Z"
                         Width="12" Height="12" VerticalAlignment="Center" />
-              <TextBlock Text="自动" VerticalAlignment="Center" />
+              <TextBlock Text="{i:Localized diff.auto, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button x:Name="LayoutSingle" Classes="layoutSegmentBtn" Click="OnLayoutSingle"
-                  ToolTip.Tip="单栏：左右值合并成一栏" AutomationProperties.Name="单栏布局">
+                  ToolTip.Tip="{i:Localized diff.singleLayoutTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.singleLayout, Catalog={x:Static l10n:P4L10n.Catalog}}">
             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
               <PathIcon Data="M2,2 L10,2 L10,10 L2,10 Z" Width="12" Height="12" VerticalAlignment="Center" />
-              <TextBlock Text="单栏" VerticalAlignment="Center" />
+              <TextBlock Text="{i:Localized diff.single, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button x:Name="LayoutDouble" Classes="layoutSegmentBtn" Click="OnLayoutDouble"
-                  ToolTip.Tip="双栏：左右值并排对照" AutomationProperties.Name="双栏布局">
+                  ToolTip.Tip="{i:Localized diff.dualLayoutTip, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.dualLayout, Catalog={x:Static l10n:P4L10n.Catalog}}">
             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
               <PathIcon Data="M1.5,2 L5.5,2 L5.5,10 L1.5,10 Z M6.5,2 L10.5,2 L10.5,10 L6.5,10 Z"
                         Width="12" Height="12" VerticalAlignment="Center" />
-              <TextBlock Text="双栏" VerticalAlignment="Center" />
+              <TextBlock Text="{i:Localized diff.dual, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -417,42 +417,42 @@
         <PathIcon Data="M3,2 L9,2 L9,3.4 L6.7,3.4 L6.7,10 L5.3,10 L5.3,3.4 L3,3.4 Z" Width="12" Height="12"
                   Foreground="{DynamicResource FgMetaBrush}" VerticalAlignment="Center" />
         <ComboBox x:Name="TextFontChoice" Width="124" MinHeight="28" Padding="7,3"
-                  ToolTip.Tip="文本对比字体" AutomationProperties.Name="文本对比字体" SelectionChanged="OnTextFontChanged" />
+                  ToolTip.Tip="{i:Localized diff.textFont, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.textFont, Catalog={x:Static l10n:P4L10n.Catalog}}" SelectionChanged="OnTextFontChanged" />
       </StackPanel>
-      <ToggleButton x:Name="Exact" Classes="diffBox" Content="精确数值" IsCheckedChanged="OnExactChanged"
-                    AutomationProperties.Name="精确数值" />
-      <Button x:Name="Graphs" Classes="diffBox" IsVisible="False" Click="OnGraphs" AutomationProperties.Name="蓝图与依赖"
-              ToolTip.Tip="查看蓝图节点、引脚连线、资产直接依赖和阴影 / VSM 相关设置">
+      <ToggleButton x:Name="Exact" Classes="diffBox" Content="{i:Localized diff.exactNumbers, Catalog={x:Static l10n:P4L10n.Catalog}}" IsCheckedChanged="OnExactChanged"
+                    AutomationProperties.Name="{i:Localized diff.exactNumbers, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+      <Button x:Name="Graphs" Classes="diffBox" IsVisible="False" Click="OnGraphs" AutomationProperties.Name="{i:Localized diff.blueprintsAndDeps, Catalog={x:Static l10n:P4L10n.Catalog}}"
+              ToolTip.Tip="{i:Localized diff.graphsTip, Catalog={x:Static l10n:P4L10n.Catalog}}">
         <StackPanel Orientation="Horizontal" Spacing="5">
           <PathIcon Width="13" Height="13" Data="M1,5 H6 V7 H8 V2 H11 V1 H15 V5 H11 V3.5 H9.5 V12.5 H11 V11 H15 V15 H11 V14 H8 V8.5 H6 V10 H1 Z" />
-          <TextBlock Text="蓝图与依赖" VerticalAlignment="Center" />
+          <TextBlock Text="{i:Localized diff.blueprintsAndDeps, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
-      <TextBox x:Name="Search" Width="180" VerticalContentAlignment="Center" PlaceholderText="搜索对象、属性或值" TextChanging="OnSearchChanged" AutomationProperties.Name="搜索对象、属性或值" />
+      <TextBox x:Name="Search" Width="240" VerticalContentAlignment="Center" PlaceholderText="{i:Localized diff.searchPlaceholder, Catalog={x:Static l10n:P4L10n.Catalog}}" TextChanging="OnSearchChanged" AutomationProperties.Name="{i:Localized diff.searchPlaceholder, Catalog={x:Static l10n:P4L10n.Catalog}}" />
     </WrapPanel>
 
     <Grid x:Name="ComparisonContent" Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*">
-      <Border x:Name="NavigationPane" Grid.Column="0" Width="215" Background="{DynamicResource BgSurfaceSubtleBrush}">
+      <Border x:Name="NavigationPane" Grid.Column="0" Width="250" Background="{DynamicResource BgSurfaceSubtleBrush}">
         <Grid RowDefinitions="Auto,Auto,*">
           <Grid ColumnDefinitions="*,Auto" Margin="12,8,6,2" ColumnSpacing="4">
-            <TextBlock Classes="textFieldLabel" Text="对象导航" VerticalAlignment="Center" />
+            <TextBlock Classes="textFieldLabel" Text="{i:Localized diff.objectNav, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center" />
             <Button Grid.Column="1" x:Name="CollapseNavigation" Classes="contentButton buttonQuiet buttonSmall"
-                    Content="&#x276E;" FontSize="11" Padding="6,0" MinWidth="0" ToolTip.Tip="收起对象导航（Ctrl+B）"
-                    AutomationProperties.Name="收起对象导航" Click="OnToggleNavigation" />
+                    Content="&#x276E;" FontSize="11" Padding="6,0" MinWidth="0" ToolTip.Tip="{i:Localized diff.collapseNavTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                    AutomationProperties.Name="{i:Localized diff.collapseNav, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnToggleNavigation" />
           </Grid>
           <Border Grid.Row="1" Height="1" Margin="12,0,12,0" Background="{DynamicResource DividerBrush}" />
           <Grid Grid.Row="2" RowDefinitions="*,Auto">
             <TreeView x:Name="Objects" Classes="diffNavigation" SelectionChanged="OnBusinessObjectSelected" AutoScrollToSelectedItem="False"
                       Padding="4,4,4,8" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                      AutomationProperties.Name="业务对象" />
-            <Expander x:Name="DiagnosticsExpander" Grid.Row="1" Header="引擎诊断" IsExpanded="False"
+                      AutomationProperties.Name="{i:Localized common.businessObjects, Catalog={x:Static l10n:P4L10n.Catalog}}" />
+            <Expander x:Name="DiagnosticsExpander" Grid.Row="1" Header="{i:Localized common.engineDiagnostics, Catalog={x:Static l10n:P4L10n.Catalog}}" IsExpanded="False"
                       HorizontalAlignment="Stretch" Padding="0" Margin="0,0,0,4"
                       Expanded="OnDiagnosticsExpanded" Collapsed="OnDiagnosticsExpanded"
-                      AutomationProperties.Name="引擎诊断">
+                      AutomationProperties.Name="{i:Localized common.engineDiagnostics, Catalog={x:Static l10n:P4L10n.Catalog}}">
               <TreeView x:Name="DiagnosticObjects" Classes="diffNavigation" MaxHeight="260" SelectionChanged="OnDiagnosticObjectSelected"
                         AutoScrollToSelectedItem="False" Padding="4,0,4,8" Background="Transparent" BorderThickness="0"
                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                        AutomationProperties.Name="引擎诊断树" />
+                        AutomationProperties.Name="{i:Localized common.engineDiagnosticsTree, Catalog={x:Static l10n:P4L10n.Catalog}}" />
             </Expander>
           </Grid>
         </Grid>
@@ -461,8 +461,8 @@
               Background="{DynamicResource BgSurfaceSubtleBrush}">
         <Button x:Name="ExpandNavigation" Classes="contentButton buttonQuiet buttonSmall" Content="&#x276F;"
                 FontSize="11" Padding="6,0" MinWidth="0" HorizontalAlignment="Center" VerticalAlignment="Top"
-                Margin="0,8,0,0" ToolTip.Tip="展开对象导航（Ctrl+B）"
-                AutomationProperties.Name="展开对象导航" Click="OnToggleNavigation" />
+                Margin="0,8,0,0" ToolTip.Tip="{i:Localized diff.expandNavTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                AutomationProperties.Name="{i:Localized diff.expandNav, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnToggleNavigation" />
       </Border>
       <Panel x:Name="NavigationSplitterColumn" Grid.Column="2" Width="6">
         <Border Width="1" HorizontalAlignment="Center" Background="{DynamicResource BorderSubtleBrush}" IsHitTestVisible="False" />
@@ -472,23 +472,23 @@
       <Grid x:Name="DetailsGrid" Grid.Column="3" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="6" Margin="10,0,0,0">
         <Border x:Name="PathHeaderBorder" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
           <Grid x:Name="PathHeaderGrid" ColumnDefinitions="220,*,*" ColumnSpacing="16">
-            <TextBlock x:Name="RevisionHeader" IsVisible="False" Text="比较版本" Classes="textFieldLabel"
+            <TextBlock x:Name="RevisionHeader" IsVisible="False" Text="{i:Localized diff.compareRevisions, Catalog={x:Static l10n:P4L10n.Catalog}}" Classes="textFieldLabel"
                 VerticalAlignment="Center" Margin="9,0" />
             <Button x:Name="ComparePaths" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0"
-                Classes="contentButton buttonSecondary buttonSmall" Content="比较"
-                Click="OnComparePaths" ToolTip.Tip="比较左右文件（在路径框内按 Enter）" />
+                Classes="contentButton buttonSecondary buttonSmall" Content="{i:Localized diff.compare, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                Click="OnComparePaths" ToolTip.Tip="{i:Localized diff.comparePathsTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
             <Border x:Name="LeftPathPane" Grid.Column="1" Padding="0,6">
               <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="5" RowSpacing="3">
                 <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="7">
-                  <TextBlock Classes="textFieldLabel" Text="左侧文件" />
+                  <TextBlock Classes="textFieldLabel" Text="{i:Localized diff.leftFile, Catalog={x:Static l10n:P4L10n.Catalog}}" />
                   <SelectableTextBlock x:Name="LeftFileName" Grid.Column="1" Classes="textMeta" TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <TextBox x:Name="LeftPathInput" Grid.Row="1" MinWidth="0" FontSize="11"
-                    Foreground="{DynamicResource TextSecondaryBrush}" PlaceholderText="粘贴本地文件路径"
-                    TextChanged="OnPathEdited" AutomationProperties.Name="左侧文件路径"
+                    Foreground="{DynamicResource TextSecondaryBrush}" PlaceholderText="{i:Localized diff.pasteLocalPath, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                    TextChanged="OnPathEdited" AutomationProperties.Name="{i:Localized diff.leftFilePath, Catalog={x:Static l10n:P4L10n.Catalog}}"
                     ToolTip.Tip="{Binding #LeftPathInput.Text}" />
                 <Button x:Name="OpenLeft" Grid.Row="1" Grid.Column="1" Classes="diffBox"
-                    ToolTip.Tip="浏览左侧文件" AutomationProperties.Name="浏览左侧文件" Click="OnOpenLeft">
+                    ToolTip.Tip="{i:Localized diff.browseLeft, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.browseLeft, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnOpenLeft">
                   <PathIcon Data="M1,3 L4.2,3 L5.4,4.4 L11,4.4 L11,10 L1,10 Z" Width="12" Height="12" />
                 </Button>
                 <TextBlock x:Name="LeftPathError" Grid.Row="2" Grid.ColumnSpan="2" Classes="textMeta"
@@ -498,15 +498,15 @@
             <Border x:Name="RightPathPane" Grid.Column="2" Padding="0,6">
               <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="5" RowSpacing="3">
                 <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="7">
-                  <TextBlock Classes="textFieldLabel" Text="右侧文件" />
+                  <TextBlock Classes="textFieldLabel" Text="{i:Localized diff.rightFile, Catalog={x:Static l10n:P4L10n.Catalog}}" />
                   <SelectableTextBlock x:Name="RightFileName" Grid.Column="1" Classes="textMeta" TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <TextBox x:Name="RightPathInput" Grid.Row="1" MinWidth="0" FontSize="11"
-                    Foreground="{DynamicResource TextSecondaryBrush}" PlaceholderText="粘贴本地文件路径"
-                    TextChanged="OnPathEdited" AutomationProperties.Name="右侧文件路径"
+                    Foreground="{DynamicResource TextSecondaryBrush}" PlaceholderText="{i:Localized diff.pasteLocalPath, Catalog={x:Static l10n:P4L10n.Catalog}}"
+                    TextChanged="OnPathEdited" AutomationProperties.Name="{i:Localized diff.rightFilePath, Catalog={x:Static l10n:P4L10n.Catalog}}"
                     ToolTip.Tip="{Binding #RightPathInput.Text}" />
                 <Button x:Name="OpenRight" Grid.Row="1" Grid.Column="1" Classes="diffBox"
-                    ToolTip.Tip="浏览右侧文件" AutomationProperties.Name="浏览右侧文件" Click="OnOpenRight">
+                    ToolTip.Tip="{i:Localized diff.browseRight, Catalog={x:Static l10n:P4L10n.Catalog}}" AutomationProperties.Name="{i:Localized diff.browseRight, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnOpenRight">
                   <PathIcon Data="M1,3 L4.2,3 L5.4,4.4 L11,4.4 L11,10 L1,10 Z" Width="12" Height="12" />
                 </Button>
                 <TextBlock x:Name="RightPathError" Grid.Row="2" Grid.ColumnSpan="2" Classes="textMeta"
@@ -517,18 +517,18 @@
         </Border>
         <Grid x:Name="ObjectDetailsHeader" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="4,0">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button x:Name="BackToOverview" Classes="diffBox" Content="返回总览" Click="OnBackToOverview" IsVisible="False" />
-            <SelectableTextBlock x:Name="DetailsTitle" Classes="textFieldLabel" Text="左右对照" VerticalAlignment="Center"
+            <Button x:Name="BackToOverview" Classes="diffBox" Content="{i:Localized diff.backToOverview, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnBackToOverview" IsVisible="False" />
+            <SelectableTextBlock x:Name="DetailsTitle" Classes="textFieldLabel" Text="{i:Localized diff.sideBySide, Catalog={x:Static l10n:P4L10n.Catalog}}" VerticalAlignment="Center"
                 TextTrimming="CharacterEllipsis" MaxWidth="330" />
             <SelectableTextBlock x:Name="ObjectClass" Classes="textMeta" VerticalAlignment="Center"
                 TextTrimming="CharacterEllipsis" MaxWidth="260" ToolTip.Tip="{Binding #ObjectClass.Text}" />
           </StackPanel>
           <WrapPanel x:Name="CompactNavigationBar" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
               ItemSpacing="4" LineSpacing="4" IsVisible="False" />
-          <ToggleButton x:Name="HideNoise" Grid.Column="2" Classes="diffBox" Content="只看实质变更" IsVisible="False"
+          <ToggleButton x:Name="HideNoise" Grid.Column="2" Classes="diffBox" Content="{i:Localized diff.substantiveOnly, Catalog={x:Static l10n:P4L10n.Catalog}}" IsVisible="False"
               IsCheckedChanged="OnHideNoiseChanged" VerticalAlignment="Center"
-              ToolTip.Tip="隐藏 GUID、时间戳与重保存产生的元数据抖动"
-              AutomationProperties.Name="只看实质变更" />
+              ToolTip.Tip="{i:Localized diff.hideNoiseTip, Catalog={x:Static l10n:P4L10n.Catalog}}"
+              AutomationProperties.Name="{i:Localized diff.substantiveOnly, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
 
         <!-- Visual Preview Card: Embedded Thumbnail + MaterialInstance / Texture Semantic Facts -->
@@ -546,21 +546,21 @@
         </Border>
 
         <TextBlock Grid.Row="3" x:Name="EmptyDetails" Classes="textSecondary" TextWrapping="Wrap"
-            Text="打开两份文件开始比较。" Margin="8,16" />
+            Text="{i:Localized diff.openTwoFiles, Catalog={x:Static l10n:P4L10n.Catalog}}" Margin="8,16" />
         <DataGrid Grid.Row="3" x:Name="ComparisonTable" Classes="diffTable" IsVisible="False" IsReadOnly="True" AutoGenerateColumns="False"
             SelectionMode="Single" HeadersVisibility="Column" ColumnHeaderHeight="29" CanUserReorderColumns="False" CanUserSortColumns="False"
             CanUserResizeColumns="True" GridLinesVisibility="Horizontal" BorderThickness="0"
             Background="{DynamicResource BgSurfaceBrush}" HorizontalGridLinesBrush="{DynamicResource BorderSubtleBrush}"
-            SelectionChanged="OnRowSelected" AutomationProperties.Name="左右属性对照">
+            SelectionChanged="OnRowSelected" AutomationProperties.Name="{i:Localized diff.propertyCompare, Catalog={x:Static l10n:P4L10n.Catalog}}">
           <DataGrid.ContextMenu>
             <ContextMenu>
-              <MenuItem Header="复制字段路径" Click="OnCopyField" />
-              <MenuItem Header="复制左侧原值" Click="OnCopyLeftValue" />
-              <MenuItem Header="复制右侧原值" Click="OnCopyRightValue" />
+              <MenuItem Header="{i:Localized diff.copyFieldPath, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCopyField" />
+              <MenuItem Header="{i:Localized diff.copyLeftRaw, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCopyLeftValue" />
+              <MenuItem Header="{i:Localized diff.copyRightRaw, Catalog={x:Static l10n:P4L10n.Catalog}}" Click="OnCopyRightValue" />
             </ContextMenu>
           </DataGrid.ContextMenu>
           <DataGrid.Columns>
-            <DataGridTemplateColumn Header="属性 / 来源" Width="220" MinWidth="160">
+            <DataGridTemplateColumn Header="{i:Localized diff.propertySource, Catalog={x:Static l10n:P4L10n.Catalog}}" Width="220" MinWidth="160">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="local:ComparisonRow">
                   <Border ToolTip.Tip="{Binding Path}">
@@ -604,7 +604,7 @@
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="左侧值" Width="*" MinWidth="120">
+            <DataGridTemplateColumn Header="{i:Localized diff.leftValue, Catalog={x:Static l10n:P4L10n.Catalog}}" Width="*" MinWidth="120">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="local:ComparisonRow">
                   <ContentControl Content="{Binding Left}" ContentTemplate="{StaticResource ComparisonValueTemplate}"
@@ -612,7 +612,7 @@
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="右侧值" Width="*" MinWidth="120">
+            <DataGridTemplateColumn Header="{i:Localized diff.rightValue, Catalog={x:Static l10n:P4L10n.Catalog}}" Width="*" MinWidth="120">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="local:ComparisonRow">
                   <ContentControl Content="{Binding Right}" ContentTemplate="{StaticResource ComparisonValueTemplate}"
@@ -620,7 +620,7 @@
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="值" Width="*" MinWidth="120" IsVisible="False">
+            <DataGridTemplateColumn Header="{i:Localized diff.value, Catalog={x:Static l10n:P4L10n.Catalog}}" Width="*" MinWidth="120" IsVisible="False">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="local:ComparisonRow">
                   <ItemsControl ItemsSource="{Binding UnifiedValues}">

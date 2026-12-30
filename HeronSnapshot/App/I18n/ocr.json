@@ -1,0 +1,10 @@
+{
+  "ocr.title": { "zh-Hans": "截图文字", "en": "Screenshot text" },
+  "ocr.copySelected": { "zh-Hans": "复制所选", "en": "Copy selection" },
+  "ocr.copyAll": { "zh-Hans": "复制全文", "en": "Copy all" },
+  "ocr.close": { "zh-Hans": "关闭", "en": "Close" },
+  "ocr.result": { "zh-Hans": "识别结果", "en": "Recognized text" },
+  "ocr.clipboardBusy": { "zh-Hans": "剪贴板繁忙，请重试。", "en": "The clipboard is busy. Try again." },
+  "ocr.imageUnreadable": { "zh-Hans": "无法读取 OCR 选区的图像。", "en": "Could not read the OCR selection image." },
+  "ocr.runtimeFailed": { "zh-Hans": "无法加载 OCR 运行库。", "en": "Could not load the OCR runtime." }
+}

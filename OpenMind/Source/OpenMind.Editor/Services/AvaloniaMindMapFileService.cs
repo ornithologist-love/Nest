@@ -11,7 +11,7 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
 {
 
     private static readonly UTF8Encoding Utf8NoBom = new(false);
-    private Window Owner => TopLevel.GetTopLevel(anchor) as Window ?? throw new InvalidOperationException("脑图尚未附加到宿主窗口");
+    private Window Owner => TopLevel.GetTopLevel(anchor) as Window ?? throw new InvalidOperationException(Tr("error.noHostWindow"));
 
     internal string? LastOpenDirectory { get; set; }
 
@@ -22,7 +22,7 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
             ? await storage.TryGetFolderFromPathAsync(folder) : null;
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = import ? "导入" : "打开",
+            Title = import ? Tr("files.import") : Tr("files.open"),
             SuggestedStartLocation = start,
             AllowMultiple = true,
             FileTypeFilter = GetImportFileTypes()
@@ -70,7 +70,7 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
     {
         var folders = await Owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "打开文件夹",
+            Title = Tr("files.openFolder"),
             AllowMultiple = false
         });
 
@@ -86,7 +86,7 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
         var fileType = GetFileType(format);
         using var file = await Owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "另存为 OpenMind",
+            Title = Tr("files.saveAsOpenMind"),
             DefaultExtension = "omind",
             FileTypeChoices = [fileType],
             SuggestedFileType = fileType,
@@ -98,7 +98,7 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
         if (!MindMapFileFormatRegistry.IsNativeDocument(path))
         {
             path += ".omind";
-            if (File.Exists(path)) throw new IOException("同名脑图已存在，请在另存为窗口中选择该文件。");
+            if (File.Exists(path)) throw new IOException(Tr("error.sameName"));
         }
         return new MindMapFileSaveTarget(path, format);
     }
@@ -156,7 +156,7 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
         var fileType = GetFileType(format);
         var files = await Owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = string.Format(CultureInfo.CurrentCulture, "导入 {0}", MindMapFileFormatRegistry.GetDisplayName(format)),
+            Title = string.Format(L10n.Catalog.FormatCulture, Tr("files.importFormat"), MindMapFileFormatRegistry.GetDisplayName(format)),
             AllowMultiple = false,
             FileTypeFilter = [fileType],
             SuggestedFileType = fileType
@@ -170,11 +170,11 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
         var fileType = GetFileType(format);
         return await Owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = string.Format(CultureInfo.CurrentCulture, "导出 {0}", MindMapFileFormatRegistry.GetDisplayName(format)),
+            Title = string.Format(L10n.Catalog.FormatCulture, Tr("files.exportFormat"), MindMapFileFormatRegistry.GetDisplayName(format)),
             DefaultExtension = MindMapFileFormatRegistry.GetDefaultExtension(format),
             FileTypeChoices = [fileType],
             SuggestedFileType = fileType,
-            SuggestedFileName = $"未命名脑图.{MindMapFileFormatRegistry.GetDefaultExtension(format)}",
+            SuggestedFileName = Tr("defaults.untitledFile", MindMapFileFormatRegistry.GetDefaultExtension(format)),
             ShowOverwritePrompt = true
         });
     }
@@ -198,7 +198,7 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
     {
         return
         [
-            new FilePickerFileType("所有支持的格式")
+            new FilePickerFileType(Tr("files.allSupported"))
             {
                 Patterns = MindMapFileFormatRegistry.ReadablePatterns,
                 MimeTypes = MindMapFileFormatRegistry.ReadableMimeTypes
@@ -210,11 +210,11 @@ public sealed class AvaloniaMindMapFileService(Control anchor) : IMindMapFileSer
     private void ValidateExportPath(string path)
     {
         if (MindMapFileFormatRegistry.IsNativeDocument(path))
-            throw new IOException("导出不能覆盖 .omind 原生文档，请选择相应格式的文件名");
+            throw new IOException(Tr("error.exportNative"));
         if (anchor.DataContext is OpenMind.ViewModels.MainWindowViewModel model && model.DocumentTabs.Any(tab =>
                 string.Equals(tab.FilePath, Path.GetFullPath(path), OperatingSystem.IsWindows()
                     ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
-            throw new IOException("导出不能覆盖已打开的文档，请选择其他文件名");
+            throw new IOException(Tr("error.exportOpen"));
     }
 
     private static string GetLocalPath(IStorageItem item)

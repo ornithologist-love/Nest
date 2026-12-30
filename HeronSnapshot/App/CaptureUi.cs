@@ -49,12 +49,14 @@ internal static class CaptureUi
     internal static readonly IBrush LiveShade = Tone(10, 16, 22, 128);
     private static readonly IBrush BadgeSurface = Tone(15, 23, 28, 226);
 
-    internal static readonly (string Name, IBrush Ink)[] Palette =
+    internal static readonly (string Id, IBrush Ink)[] Palette =
     [
-        ("橙", Annotation), ("红", Tone(255, 93, 102)), ("黄", Tone(255, 218, 87)),
-        ("绿", Accent), ("蓝", Tone(118, 176, 255)), ("紫", Tone(193, 152, 255)),
-        ("白", Brushes.White), ("黑", Brushes.Black)
+        ("orange", Annotation), ("red", Tone(255, 93, 102)), ("yellow", Tone(255, 218, 87)),
+        ("green", Accent), ("blue", Tone(118, 176, 255)), ("purple", Tone(193, 152, 255)),
+        ("white", Brushes.White), ("black", Brushes.Black)
     ];
+
+    internal static string ColorLabel(string id) => Tr("overlay.color." + id);
 
     internal static BoxShadows PanelShadow() => BoxShadows.Parse("0 2 8 0 #55000000");
 

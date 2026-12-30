@@ -66,7 +66,7 @@ public static class AttachmentHierarchy
             var node = after ?? before!;
             var added = before == null;
             changes.Add(new(node.Id, added ? AttachmentChangeKind.Added : AttachmentChangeKind.Removed,
-                $"{(added ? "新增" : "移除")} {node.Name}",
+                $"{(added ? AssetText.Tr("assetcore.added", "新增") : AssetText.Tr("assetcore.removed", "移除"))} {node.Name}",
                 before is null ? null : TreePlacement(before, left), after is null ? null : TreePlacement(after, right),
                 before?.ObjectPath, after?.ObjectPath));
             return;
@@ -87,9 +87,9 @@ public static class AttachmentHierarchy
             };
             var operation = change switch
             {
-                AttachmentChangeKind.Added => before.Parent.Kind == AttachmentTargetKind.Unknown ? "新增挂接记录" : "新增挂接",
-                AttachmentChangeKind.Removed => after.Parent.Kind == AttachmentTargetKind.Unknown ? "移除挂接记录" : "解除挂接",
-                _ => "重新挂接",
+                AttachmentChangeKind.Added => before.Parent.Kind == AttachmentTargetKind.Unknown ? AssetText.Tr("assetcore.attachmentRecordAdded", "新增挂接记录") : AssetText.Tr("assetcore.attachmentAdded", "新增挂接"),
+                AttachmentChangeKind.Removed => after.Parent.Kind == AttachmentTargetKind.Unknown ? AssetText.Tr("assetcore.attachmentRecordRemoved", "移除挂接记录") : AssetText.Tr("assetcore.attachmentRemoved", "解除挂接"),
+                _ => AssetText.Tr("assetcore.reattached", "重新挂接"),
             };
             changes.Add(new(after.Id, change, $"{after.Name} · {operation} {oldValue} → {newValue}", oldValue, newValue,
                 before.Parent.ObjectPath, after.Parent.ObjectPath));
@@ -108,9 +108,9 @@ public static class AttachmentHierarchy
         var folderGuidChanged = before.FolderGuid.HasValue && after.FolderGuid.HasValue && before.FolderGuid != after.FolderGuid;
         if (!sameUnresolvedFolder && (folderGuidChanged || !SameOptionalName(before.FolderPath, after.FolderPath)))
         {
-            var oldFolder = NameOrEmpty(before.FolderPath, "无文件夹");
-            var newFolder = NameOrEmpty(after.FolderPath, "无文件夹");
-            changes.Add(new(after.Id, AttachmentChangeKind.FolderChanged, $"{after.Name} · Outliner 文件夹 {oldFolder} → {newFolder}",
+            var oldFolder = NameOrEmpty(before.FolderPath, AssetText.Tr("assetcore.noFolder", "无文件夹"));
+            var newFolder = NameOrEmpty(after.FolderPath, AssetText.Tr("assetcore.noFolder", "无文件夹"));
+            changes.Add(new(after.Id, AttachmentChangeKind.FolderChanged, AssetText.Tr("assetcore.folderChange", "{0} · Outliner 文件夹 {1} → {2}", after.Name, oldFolder, newFolder),
                 oldFolder, newFolder, before.FolderObjectPath ?? before.FolderPath, after.FolderObjectPath ?? after.FolderPath));
         }
 
@@ -118,7 +118,7 @@ public static class AttachmentHierarchy
         {
             var oldName = TargetName(oldRoot, before, left);
             var newName = TargetName(newRoot, after, right);
-            changes.Add(new(after.Id, AttachmentChangeKind.RootChanged, $"{after.Name} · 根组件 {oldName} → {newName}",
+            changes.Add(new(after.Id, AttachmentChangeKind.RootChanged, AssetText.Tr("assetcore.rootChange", "{0} · 根组件 {1} → {2}", after.Name, oldName, newName),
                 oldName, newName, oldRoot.ObjectPath, newRoot.ObjectPath));
         }
     }
@@ -145,10 +145,10 @@ public static class AttachmentHierarchy
 
     private static string TargetName(AttachmentTarget target, AttachmentNode source, IReadOnlyDictionary<string, AttachmentNode> nodes) => target.Kind switch
     {
-        AttachmentTargetKind.None => "无",
-        AttachmentTargetKind.Unknown => "未序列化",
+        AttachmentTargetKind.None => AssetText.Tr("assetcore.none", "无"),
+        AttachmentTargetKind.Unknown => AssetText.Tr("assetcore.unserialized", "未序列化"),
         AttachmentTargetKind.NotApplicable => "—",
-        AttachmentTargetKind.Root => "根节点",
+        AttachmentTargetKind.Root => AssetText.Tr("assetcore.rootNode", "根节点"),
         _ => target.NodeId is { } id && nodes.TryGetValue(id, out var node) ? LocalName(source, node, nodes) : ExternalName(target.ObjectPath),
     };
 
@@ -157,12 +157,12 @@ public static class AttachmentHierarchy
             ? $"{actor.Name} / {target.Name}" : target.Name;
 
     private static string WithSocket(string parent, string? socket) => string.IsNullOrEmpty(socket) ? parent : $"{parent}@{socket}";
-    private static string SocketName(string? value) => NameOrEmpty(value is { Length: > 0 } ? "@" + value : value, "无 Socket");
-    private static string NameOrEmpty(string? value, string empty) => value == null ? "未序列化" : value.Length == 0 ? empty : value;
+    private static string SocketName(string? value) => NameOrEmpty(value is { Length: > 0 } ? "@" + value : value, AssetText.Tr("assetcore.noSocket", "无 Socket"));
+    private static string NameOrEmpty(string? value, string empty) => value == null ? AssetText.Tr("assetcore.unserialized", "未序列化") : value.Length == 0 ? empty : value;
 
     private static string ExternalName(string? path)
     {
-        if (string.IsNullOrEmpty(path)) return "目标待解析";
+        if (string.IsNullOrEmpty(path)) return AssetText.Tr("assetcore.targetUnresolved", "目标待解析");
         const string level = ".PersistentLevel.";
         var levelStart = path.IndexOf(level, StringComparison.OrdinalIgnoreCase);
         if (levelStart >= 0)

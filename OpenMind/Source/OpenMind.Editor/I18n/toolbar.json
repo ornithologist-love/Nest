@@ -1,0 +1,8 @@
+{
+  "toolbar.templates": { "zh-Hans": "模板", "en": "Templates" },
+  "toolbar.layout": { "zh-Hans": "版式", "en": "Layout" },
+  "toolbar.format": { "zh-Hans": "格式", "en": "Format" },
+  "toolbar.more": { "zh-Hans": "更多", "en": "More" },
+  "toolbar.moreHint": { "zh-Hans": "更多主题操作", "en": "More topic actions" },
+  "toolbar.topicStyle": { "zh-Hans": "主题样式 · Ctrl+Shift+I", "en": "Topic style · Ctrl+Shift+I" }
+}

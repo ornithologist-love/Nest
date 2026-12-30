@@ -67,34 +67,34 @@ public static class P4Failure
 
     public static string Describe(P4FailureKind kind) => kind switch
     {
-        P4FailureKind.None => "成功",
-        P4FailureKind.NotLoggedIn => "未登录或票据过期",
-        P4FailureKind.TrustRequired => "服务器指纹未受信任",
-        P4FailureKind.TrustChanged => "服务器指纹已变更",
-        P4FailureKind.ConnectionFailed => "无法连接服务器",
-        P4FailureKind.NeedsResolve => "存在待解决冲突",
-        P4FailureKind.ClobberProtected => "可写文件受覆盖保护",
-        P4FailureKind.NotMapped => "路径未映射",
-        P4FailureKind.HasShelvedFiles => "CL 仍有关联的 shelved 内容",
-        P4FailureKind.PermissionDenied => "P4 权限不足",
-        P4FailureKind.HasOpenedFiles => "Workspace 仍有 opened 文件",
-        P4FailureKind.HasPendingChanges => "Workspace 仍有 pending CL",
-        _ => "未知错误"
+        P4FailureKind.None => P4Text.Tr("transport.failure.success", "成功"),
+        P4FailureKind.NotLoggedIn => P4Text.Tr("transport.failure.notLoggedIn", "未登录或票据过期"),
+        P4FailureKind.TrustRequired => P4Text.Tr("transport.failure.trustRequired", "服务器指纹未受信任"),
+        P4FailureKind.TrustChanged => P4Text.Tr("transport.failure.trustChanged", "服务器指纹已变更"),
+        P4FailureKind.ConnectionFailed => P4Text.Tr("transport.failure.connectionFailed", "无法连接服务器"),
+        P4FailureKind.NeedsResolve => P4Text.Tr("transport.failure.needsResolve", "存在待解决冲突"),
+        P4FailureKind.ClobberProtected => P4Text.Tr("transport.failure.clobberProtected", "可写文件受覆盖保护"),
+        P4FailureKind.NotMapped => P4Text.Tr("transport.failure.notMapped", "路径未映射"),
+        P4FailureKind.HasShelvedFiles => P4Text.Tr("transport.failure.hasShelvedFiles", "CL 仍有关联的 shelved 内容"),
+        P4FailureKind.PermissionDenied => P4Text.Tr("transport.failure.permissionDenied", "P4 权限不足"),
+        P4FailureKind.HasOpenedFiles => P4Text.Tr("transport.failure.hasOpenedFiles", "Workspace 仍有 opened 文件"),
+        P4FailureKind.HasPendingChanges => P4Text.Tr("transport.failure.hasPendingChanges", "Workspace 仍有 pending CL"),
+        _ => P4Text.Tr("transport.failure.unknown", "未知错误")
     };
 
     public static string Advice(P4FailureKind kind) => kind switch
     {
-        P4FailureKind.NotLoggedIn => "请在 P4V 中重新登录（或运行 p4 login 输入密码）后重试。",
-        P4FailureKind.TrustRequired => "请核对服务器指纹后执行 p4 trust（或由管理员提供 p4 trust -i <指纹>）；程序不会自动接受。",
-        P4FailureKind.TrustChanged => "这可能是安全事件：请联系 P4 管理员核对新指纹后再处理；程序不会自动接受。",
-        P4FailureKind.ConnectionFailed => "请检查网络/VPN 与 P4PORT 配置后重试。",
-        P4FailureKind.NeedsResolve => "请先用 p4 resolve 解决冲突；提交被中断时按提示用 p4 submit -c <编号> 恢复。",
-        P4FailureKind.ClobberProtected => "识别到文件覆盖冲突，推荐开启P4 Clobber",
-        P4FailureKind.NotMapped => "请在 P4V 中修复 Workspace 映射。",
-        P4FailureKind.HasShelvedFiles => "请在 P4V 中打开对应 Workspace，处理 opened 文件、删除 shelved 内容及空的 pending CL 后重试。普通用户无法管理员强删；若空 shelf 关联仍无法清除，请联系 P4 管理员。",
-        P4FailureKind.PermissionDenied => "请联系 P4 管理员处理；Windows 管理员身份不代表具备 P4 admin 权限。",
-        P4FailureKind.HasOpenedFiles => "请在 P4V 中打开对应 Workspace，处理 opened 文件（需要保留的修改先转移或备份，再 Revert），清理 shelved 内容和空的 pending CL 后重试。非 P4 管理员无法强制删除其他人的内容。",
-        P4FailureKind.HasPendingChanges => "请在 P4V 中打开对应 Workspace，处理 pending CL 中的 opened 文件，删除 shelved 内容及空的 pending CL 后重试；无权清理的内容请联系 CL 所属人或 P4 管理员。",
-        _ => "请查看输出详情。"
+        P4FailureKind.NotLoggedIn => P4Text.Tr("transport.advice.notLoggedIn", "请在 P4V 中重新登录（或运行 p4 login 输入密码）后重试。"),
+        P4FailureKind.TrustRequired => P4Text.Tr("transport.advice.trustRequired", "请核对服务器指纹后执行 p4 trust（或由管理员提供 p4 trust -i <指纹>）；程序不会自动接受。"),
+        P4FailureKind.TrustChanged => P4Text.Tr("transport.advice.trustChanged", "这可能是安全事件：请联系 P4 管理员核对新指纹后再处理；程序不会自动接受。"),
+        P4FailureKind.ConnectionFailed => P4Text.Tr("transport.advice.connectionFailed", "请检查网络/VPN 与 P4PORT 配置后重试。"),
+        P4FailureKind.NeedsResolve => P4Text.Tr("transport.advice.needsResolve", "请先用 p4 resolve 解决冲突；提交被中断时按提示用 p4 submit -c <编号> 恢复。"),
+        P4FailureKind.ClobberProtected => P4Text.Tr("transport.advice.clobberProtected", "识别到文件覆盖冲突，推荐开启P4 Clobber"),
+        P4FailureKind.NotMapped => P4Text.Tr("transport.advice.notMapped", "请在 P4V 中修复 Workspace 映射。"),
+        P4FailureKind.HasShelvedFiles => P4Text.Tr("transport.advice.hasShelvedFiles", "请在 P4V 中打开对应 Workspace，处理 opened 文件、删除 shelved 内容及空的 pending CL 后重试。普通用户无法管理员强删；若空 shelf 关联仍无法清除，请联系 P4 管理员。"),
+        P4FailureKind.PermissionDenied => P4Text.Tr("transport.advice.permissionDenied", "请联系 P4 管理员处理；Windows 管理员身份不代表具备 P4 admin 权限。"),
+        P4FailureKind.HasOpenedFiles => P4Text.Tr("transport.advice.hasOpenedFiles", "请在 P4V 中打开对应 Workspace，处理 opened 文件（需要保留的修改先转移或备份，再 Revert），清理 shelved 内容和空的 pending CL 后重试。非 P4 管理员无法强制删除其他人的内容。"),
+        P4FailureKind.HasPendingChanges => P4Text.Tr("transport.advice.hasPendingChanges", "请在 P4V 中打开对应 Workspace，处理 pending CL 中的 opened 文件，删除 shelved 内容及空的 pending CL 后重试；无权清理的内容请联系 CL 所属人或 P4 管理员。"),
+        _ => P4Text.Tr("transport.advice.unknown", "请查看输出详情。")
     };
 }

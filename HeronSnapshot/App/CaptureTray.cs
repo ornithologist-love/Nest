@@ -8,6 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Snap.Capture;
 using Snap.Interop;
+#if !CAPTURELAB_TRAY
+using Heron.ClientControls.Localization;
+#endif
 
 namespace Snap;
 
@@ -31,6 +34,7 @@ internal sealed class CaptureTray : IDisposable
             if (args is ["--capture-session", var sessionCommand])
             {
                 CaptureFeatures.Current = CaptureSettingsStore.Load();
+                ControlText.Use(L10n.LanguageSetting);
                 return App.RunCapture(sessionCommand);
             }
             if (args.Contains("--self-test")) return SelfTest.Run();
@@ -45,7 +49,7 @@ internal sealed class CaptureTray : IDisposable
             {
                 var launch = new ProcessStartInfo(trayPath);
                 launch.ArgumentList.Add("--" + command);
-                using var process = Process.Start(launch) ?? throw new InvalidOperationException("无法启动截图托盘。");
+                using var process = Process.Start(launch) ?? throw new InvalidOperationException(Tr("tray.startFailed"));
                 return 0;
             }
 #endif
@@ -82,7 +86,7 @@ internal sealed class CaptureTray : IDisposable
 
     private CaptureTray()
     {
-        tray = new NativeTray(HandleMenu, HandleHotkey, CheckIdleMemory);
+        tray = new NativeTray(HandleMenu, HandleHotkey, CheckIdleMemory, RefreshMenuLanguage);
         hotkeys = new CaptureHotkeys(tray.Handle, Queue);
         ReloadSettings();
         memoryBudget.MarkActivity(Environment.TickCount64);
@@ -102,19 +106,19 @@ internal sealed class CaptureTray : IDisposable
         if (CaptureFeatures.Screenshots)
         {
             string? capture = HotkeyLabel(SnapshotHotkeyAction.Capture);
-            tray.AddItem(10, capture == null ? "截图" : "截图  " + capture);
+            tray.AddItem(10, capture == null ? Tr("tray.capture") : Tr("tray.captureHotkey", capture));
         }
         if (CaptureFeatures.Recording)
         {
             string? record = HotkeyLabel(SnapshotHotkeyAction.ToggleRecording);
-            tray.AddItem(11, record == null ? "录屏" : "录屏  " + record);
-            tray.AddItem(16, "暂停 / 继续录屏");
+            tray.AddItem(11, record == null ? Tr("tray.record") : Tr("tray.recordHotkey", record));
+            tray.AddItem(16, Tr("tray.pauseResume"));
         }
-        tray.AddItem(12, "结束录屏");
+        tray.AddItem(12, Tr("tray.stop"));
         tray.AddSeparator();
-        if (CaptureFeatures.Screenshots) tray.AddItem(13, "打开截图目录");
-        tray.AddItem(15, "设置…");
-        tray.AddItem(14, "退出");
+        if (CaptureFeatures.Screenshots) tray.AddItem(13, Tr("tray.openCaptureFolder"));
+        tray.AddItem(15, Tr("tray.settings"));
+        tray.AddItem(14, Tr("tray.quit"));
     }
 
     private string? HotkeyLabel(SnapshotHotkeyAction action)
@@ -123,8 +127,15 @@ internal sealed class CaptureTray : IDisposable
         return labels.Length == 0 ? null : string.Join(" / ", labels);
     }
 
+    private void RefreshMenuLanguage()
+    {
+        L10n.Reload();
+        BuildMenu();
+    }
+
     private string ReloadSettings()
     {
+        L10n.Reload();
         CaptureFeatures.Current = CaptureSettingsStore.Load();
         return ApplySettingsHotkeys();
     }
@@ -133,7 +144,7 @@ internal sealed class CaptureTray : IDisposable
     {
         var unavailable = hotkeys.Apply(shortcutsPaused ? new Dictionary<string, List<string>>() : CaptureFeatures.Current.Hotkeys);
         BuildMenu();
-        return unavailable.Length == 0 ? "ok" : "无法注册快捷键（可能被其他程序占用）：" + string.Join("、", unavailable);
+        return unavailable.Length == 0 ? "ok" : Tr("tray.hotkeysUnavailable", string.Join(Tr("errors.listSeparator"), unavailable));
     }
 
     private void HandleMenu(int id)
@@ -234,7 +245,7 @@ internal sealed class CaptureTray : IDisposable
             var start = new ProcessStartInfo(executable);
             start.ArgumentList.Add("--capture-session");
             start.ArgumentList.Add(command);
-            var child = Process.Start(start) ?? throw new InvalidOperationException("无法启动截图进程。");
+            var child = Process.Start(start) ?? throw new InvalidOperationException(Tr("tray.sessionStartFailed"));
             session = child;
             child.Exited += (_, _) => tray.Post(_ => ReleaseExitedSession(child), null);
             child.EnableRaisingEvents = true;
@@ -279,7 +290,7 @@ internal sealed class CaptureTray : IDisposable
         using var reader = new StreamReader(pipe, leaveOpen: true);
         await writer.WriteLineAsync(command.AsMemory(), timeout.Token).ConfigureAwait(false);
         var result = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
-        return result == "ok" ? null : result ?? "托盘未确认设置。";
+        return result == "ok" ? null : result ?? Tr("tray.settingsUnconfirmed");
     }
 
     internal static string SessionPipe(int processId) => $"{Identity}.session.{processId}";
@@ -304,7 +315,7 @@ internal sealed class CaptureTray : IDisposable
         catch (TimeoutException) when (process.HasExited) { return false; }
 
         if (process.HasExited) return false;
-        throw new IOException("截图进程未响应。");
+        throw new IOException(Tr("tray.sessionNoResponse"));
     }
 
     private static void SendToTray(string command)

@@ -82,19 +82,50 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         await DiscoverWorkspacesAndRefreshAsync();
     }
 
-    private GridLength expandedFolderWidth;
+    internal Func<P4WorkspaceRecord, SessionMemory<PendingPreferences>>? PreferenceStore { get; set; }
+    private SessionMemory<PendingPreferences>? preferenceStore;
+    private PendingPreferences preferences = new();
+    private GridLength expandedFolderWidth = new(222);
+
+    private void SavePreferences(PendingPreferences value)
+    {
+        preferences = value;
+        preferenceStore?.Save(value);
+    }
+
+    private static string ExpansionKey(PendingTreeNode node) =>
+        $"{node.ChangeNumber}:{node.Kind}:{node.InShelf}:{node.FullPath}";
+
+    private bool RememberExpansion => string.IsNullOrWhiteSpace(appliedFilter) && onlySubmittedPaths == null;
+
+    private void RestoreExpansion(PendingTreeNode node)
+    {
+        if (!node.CanExpand || node.IsShelf && node.Changelist?.ShelfFiles == null) return;
+        if (preferences.Overrides?.TryGetValue(ExpansionKey(node), out var expanded) == true)
+            node.IsExpanded = expanded;
+        else if (node.IsChangelist)
+            node.IsExpanded = preferences.Expanded && !node.IsShelfOnly;
+        if (node.IsExpanded)
+            foreach (var child in node.GetVisibleChildren()) RestoreExpansion(child);
+    }
 
     private void OnToggleFolders(object? sender, RoutedEventArgs e)
     {
+        SavePreferences(preferences with { FoldersVisible = !TreePanel.IsVisible });
+        SetFoldersVisible(preferences.FoldersVisible);
+    }
+
+    private void SetFoldersVisible(bool expand)
+    {
+        if (TreePanel.IsVisible == expand) return;
         var columns = WorkspaceLayout.ColumnDefinitions;
-        var expand = !Folders.IsVisible;
         if (!expand) expandedFolderWidth = columns[0].Width;
-        columns[0].MinWidth = expand ? 140 : 29;
-        columns[0].Width = expand ? expandedFolderWidth : new GridLength(29);
+        columns[0].MinWidth = expand ? 140 : 0;
+        columns[0].Width = expand ? expandedFolderWidth : new GridLength(0);
         columns[1].Width = new GridLength(expand ? 5 : 0);
-        FolderTitle.IsVisible = Folders.IsVisible = TreeSplitter.IsVisible = expand;
-        FolderChevron.RenderTransform = expand ? null : new RotateTransform(180);
-        var label = expand ? "收起工作区目录" : "展开工作区目录";
+        TreePanel.IsVisible = TreeSplitter.IsVisible = expand;
+        ToggleFolders.Classes.Set("active", expand);
+        var label = expand ? Tr("pending.collapseWorkspaceTree") : Tr("pending.expandWorkspaceTree");
         Avalonia.Automation.AutomationProperties.SetName(ToggleFolders, label);
         ToolTip.SetTip(ToggleFolders, label);
     }
@@ -175,11 +206,14 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         if (submitCheck?.Workspace != ws) ClearSubmitNotice();
         if (page == Page.Submitted) page = Page.Pending;
         Submitted.Reset();
+        preferenceStore = ws == null ? null : PreferenceStore?.Invoke(ws);
+        preferences = preferenceStore?.Load() ?? new PendingPreferences(List: viewMode == PendingViewMode.List);
+        viewMode = preferences.List ? PendingViewMode.List : PendingViewMode.Tree;
         LocalFiles.Bind(ws);
         UpdateMode();
         if (ws == null)
         {
-            WorkspaceMetaText.Text = "未选择工作区";
+            WorkspaceMetaText.Text = Tr("pending.noWorkspace");
             ToolTip.SetTip(WorkspacePicker, null);
             return;
         }
@@ -197,7 +231,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         CancelShelfRead();
         var cts = new CancellationTokenSource();
         loadCts = cts;
-        SetLoading(true, "正在发现本机 P4 工作区…");
+        SetLoading(true, Tr("pending.discoveringWorkspaces"));
         try
         {
             var currentSelected = SelectedWorkspace?.Name ?? preferredWorkspaceName;
@@ -206,7 +240,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             PopulateWorkspaces(discovered, currentSelected);
             if (workspaces.Count == 0)
             {
-                ShowOverlay("未找到本机 P4 工作区", "请确认本机已登录 P4V 并配置了工作区。");
+                ShowOverlay(Tr("pending.noLocalWorkspace"), Tr("pending.confirmP4VLogin"));
                 return;
             }
             await RefreshWorkspaceAsync(SelectedWorkspace!, cts);
@@ -215,7 +249,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         catch (Exception ex)
         {
             if (disposed || cts.IsCancellationRequested) return;
-            ShowOverlay("无法发现 P4 工作区", ex.GetBaseException().Message);
+            ShowOverlay(Tr("pending.cannotDiscoverWorkspace"), ex.GetBaseException().Message);
         }
         finally
         {
@@ -295,7 +329,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             visibleRows.Clear();
             UpdateTreeTools();
         }
-        SetLoading(true, $"正在读取 {workspace.Name} 的待提交列表…");
+        SetLoading(true, Tr("pending.readingPendingList", workspace.Name));
         HideOverlay();
         try
         {
@@ -313,10 +347,10 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             visibleRows.Clear();
             UpdateTreeTools();
             LocalFiles.SetChangelists(null);
-            PendingMode.Content = "待提交";
-            SummaryText.Text = "待提交列表读取失败";
+            PendingMode.Content = Tr("pending.pending");
+            SummaryText.Text = Tr("pending.pendingReadFailed");
             SummaryText.SetCurrentValue(ToolTip.TipProperty, ex.GetBaseException().Message);
-            ShowOverlay("读取 Pending 列表失败", ex.GetBaseException().Message);
+            ShowOverlay(Tr("pending.pendingReadFailedTitle"), ex.GetBaseException().Message);
         }
     }
 
@@ -376,6 +410,8 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         var focus = PendingTree.IsKeyboardFocusWithin;
         appliedFilter = FilterInput.Text;
         roots = PendingPathTreeBuilder.Build(snapshot.Changelists, viewMode, appliedFilter, onlySubmittedPaths);
+        if (RememberExpansion)
+            foreach (var root in roots) RestoreExpansion(root);
         if (state?.Count > 0)
             foreach (var root in roots) RestoreExpanded(root, false);
         RefreshVisibleRows(keepViewport: retain);
@@ -402,37 +438,37 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
 
     private void UpdatePendingSummary(PendingSnapshot snapshot)
     {
-        PendingMode.Content = $"待提交 ({snapshot.TotalFiles})";
+        PendingMode.Content = Tr("pending.pendingCount", snapshot.TotalFiles);
         LocalFiles.SetChangelists(snapshot);
         UpdateSubmitButton();
         var clCount = snapshot.Changelists.Count;
         var fileCount = snapshot.TotalFiles;
-        var modeLabel = viewMode == PendingViewMode.Tree ? "树形" : "列表";
+        var modeLabel = viewMode == PendingViewMode.Tree ? Tr("pending.tree") : Tr("common.list");
         var shelfCount = snapshot.Changelists.Count(cl => cl.HasShelf);
         var unread = snapshot.Changelists.Count(cl => cl.HasShelf && cl.ShelfFiles == null);
         SearchShelvesButton.IsVisible = page == Page.Pending && onlySubmittedPaths == null && unread > 0 &&
             !string.IsNullOrWhiteSpace(appliedFilter);
         SummaryText.Text = snapshot.ShelfWarning != null
-            ? $"{clCount} 个 CL · 搁置状态读取失败，可刷新重试"
-            : page != Page.Pending ? (fileCount > 0 ? $"{fileCount} 个文件待提交" : "暂无待提交文件")
-            : $"{clCount} 个 CL · {fileCount} 个待提交文件 · {shelfCount} 个 CL 有搁置 · {modeLabel}";
+            ? Tr("pending.shelfStatusFailed", clCount)
+            : page != Page.Pending ? (fileCount > 0 ? Tr("pending.filesPending", fileCount) : Tr("pending.noPendingFiles"))
+            : Tr("pending.pendingSummary", clCount, fileCount, shelfCount, modeLabel);
         if (page == Page.Pending && (onlySubmittedPaths != null || !string.IsNullOrWhiteSpace(appliedFilter)))
         {
-            var label = onlySubmittedPaths == null ? "筛选后待提交" : "本次仍签出";
-            SummaryText.Text = $"{label} {roots.Sum(n => n.MatchedFiles.Count)} / {fileCount} 个文件";
+            var label = onlySubmittedPaths == null ? Tr("pending.filteredPending") : Tr("pending.stillOpenThisSubmit");
+            SummaryText.Text = Tr("pending.filteredFileCount", label, roots.Sum(n => n.MatchedFiles.Count), fileCount);
             if (onlySubmittedPaths == null && shelfCount > 0)
             {
-                SummaryText.Text += $" · 搁置 {roots.Sum(n => n.MatchedShelfCount)} 个文件";
-                if (unread > 0) SummaryText.Text += $" · {unread} 单未读";
+                SummaryText.Text += Tr("pending.shelfFileCount", roots.Sum(n => n.MatchedShelfCount));
+                if (unread > 0) SummaryText.Text += Tr("pending.unreadShelves", unread);
             }
-            if (snapshot.ShelfWarning != null) SummaryText.Text += " · 搁置状态读取失败";
+            if (snapshot.ShelfWarning != null) SummaryText.Text += Tr("pending.shelfStatusFailedSuffix");
         }
-        if (page == Page.Pending && snapshot.StatusWarning != null) SummaryText.Text += " · 部分锁状态未知，请刷新";
+        if (page == Page.Pending && snapshot.StatusWarning != null) SummaryText.Text += Tr("pending.lockStatusUnknown");
         if ((snapshot.ShelfWarning ?? snapshot.StatusWarning) is { } warning)
             SummaryText.SetCurrentValue(ToolTip.TipProperty, warning);
 
         if (page == Page.Pending && roots.Count == 0 && !string.IsNullOrWhiteSpace(FilterInput.Text))
-            ShowOverlay("没有匹配项", $"找不到包含 “{FilterInput.Text.Trim()}” 的 CL 或文件。");
+            ShowOverlay(Tr("pending.noMatches"), Tr("pending.noMatchDetail", FilterInput.Text.Trim()));
         else
             HideOverlay();
     }
@@ -441,9 +477,23 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
     {
         viewMode = mode;
         RebuildTree();
-        if (notify) PreferencesChanged?.Invoke(SelectedWorkspace?.Name, viewMode);
+        if (!notify) return;
+        SavePreferences(preferences with { List = mode == PendingViewMode.List });
+        PreferencesChanged?.Invoke(SelectedWorkspace?.Name, viewMode);
     }
 
+
+    internal Action<Window, PendingSnapshot, int, PendingFileItem?>? ReviewRequested { get; set; }
+
+    private bool OpenReview(PendingTreeNode node)
+    {
+        if (disposed || loadCts != null || currentSnapshot is not { } snapshot ||
+            !ReferenceEquals(snapshot.Workspace, SelectedWorkspace) || node.IsMore) return false;
+        if (ReviewRequested == null || TopLevel.GetTopLevel(this) is not Window owner)
+            return TryOpenDiffForNode(node);
+        ReviewRequested(owner, snapshot, node.ChangeNumber, node.File);
+        return true;
+    }
 
     private bool TryOpenDiffForNode(PendingTreeNode node)
     {
@@ -534,6 +584,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
 
     internal void SetAllExpanded(bool expanded)
     {
+        if (RememberExpansion) SavePreferences(preferences with { Expanded = expanded, Overrides = null });
         foreach (var root in roots) root.SetExpandedRecursive(expanded);
         RefreshExpandedRows();
     }
@@ -556,6 +607,13 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         else if (node.CanExpand)
         {
             node.IsExpanded = !node.IsExpanded;
+            if (RememberExpansion)
+            {
+                var overrides = preferences.Overrides ?? new Dictionary<string, bool>();
+                overrides[ExpansionKey(node)] = node.IsExpanded;
+                SavePreferences(preferences with { Overrides = overrides });
+                RestoreExpansion(node);
+            }
             RefreshExpandedRows();
         }
     }
@@ -587,7 +645,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         int? shelf = visibleRows[anchor].InShelf ? visibleRows[anchor].ChangeNumber : null;
         if (visibleRows[target].IsFile && !InFileScope(visibleRows[target], shelf))
         {
-            SummaryText.Text = "请分别选择签出的文件，或同一单里的搁置文件。";
+            SummaryText.Text = Tr("pending.selectOpenedOrShelf");
             return;
         }
         // Select the actual rows, not just a filtered list of command arguments.
@@ -667,7 +725,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             e.Handled = true;
         }
         else if (e.Key == Key.Enter && selected.IsFile)
-            e.Handled = TryOpenDiffForNode(selected);
+            e.Handled = OpenReview(selected);
         else if (e.Key == Key.Left)
         {
             if (selected.CanExpand && selected.IsExpanded) ToggleRow(selected);
@@ -706,7 +764,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         else if (node.IsFile)
         {
             e.Handled = true;
-            TryOpenDiffForNode(node);
+            OpenReview(node);
         }
     }
 
@@ -749,7 +807,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
             SummaryText.Text = message;
             if (localMode) LocalFiles.SetMessage(message, error);
         }
-        Report("正在核对待提交的文件…");
+        Report(Tr("pending.checkingPendingFiles"));
         try
         {
             using var operation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -760,12 +818,12 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
                 includeOtherFiles, LocalFiles.Drafts, () => refresh = true, token);
             if (review == null || disposed || workspace != SelectedWorkspace)
             {
-                Report(refresh ? "已取消提交。已确认的拉新、冲突处理和登记仍然保留。" :
-                    registered > 0 ? $"已取消提交。刚登记的 {registered} 项改动仍在待提交列表中。" : "已取消，未修改待提交列表。");
+                Report(refresh ? Tr("pending.submitCancelledKept") :
+                    registered > 0 ? Tr("pending.submitCancelledRegistered", registered) : Tr("pending.cancelledUnchanged"));
                 return;
             }
             refresh = true;
-            Report(review.SaveOnly ? "正在保存并核对文件范围…" : "正在核对文件并打开 P4V 提交页…");
+            Report(review.SaveOnly ? Tr("pending.savingAndChecking") : Tr("pending.checkingAndOpeningP4V"));
             var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 AppDomain.CurrentDomain.FriendlyName);
             ClearSubmitNotice();
@@ -797,8 +855,8 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
     {
         if (node.ChangeNumber <= 0) return;
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
-        var text = await PromptTextAsync(owner, "修改 CL 描述", $"CL {node.ChangeNumber}",
-            "输入提交说明，Ctrl+Enter 保存", node.Changelist?.Description ?? "");
+        var text = await PromptTextAsync(owner, Tr("pending.editClDescription"), $"CL {node.ChangeNumber}",
+            Tr("pending.descriptionPlaceholder"), node.Changelist?.Description ?? "");
         if (text == null || GetEditWorkspace(node) != workspace) return;
         try
         {
@@ -809,7 +867,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         }
         catch (Exception error)
         {
-            SummaryText.Text = $"修改描述失败：{error.GetBaseException().Message}";
+            SummaryText.Text = Tr("pending.updateDescriptionFailed", error.GetBaseException().Message);
         }
     }
 
@@ -831,7 +889,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         }
         catch (Exception)
         {
-            if (!disposed && workspace == SelectedWorkspace) SummaryText.Text = "操作完成，待提交列表刷新失败，请按 F5 重试。";
+            if (!disposed && workspace == SelectedWorkspace) SummaryText.Text = Tr("pending.doneRefreshFailed");
         }
     }
 
@@ -872,9 +930,9 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         Grid.SetRow(input, 1);
         root.Children.Add(input);
         var confirmed = false;
-        var cancel = new Button { Content = "取消", MinWidth = 80 };
+        var cancel = new Button { Content = Tr("common.cancel"), MinWidth = 80 };
         cancel.Click += (_, _) => dialog.Close();
-        var ok = new Button { Content = "确定", MinWidth = 80 };
+        var ok = new Button { Content = Tr("pending.ok"), MinWidth = 80 };
         void Save()
         {
             if (string.IsNullOrWhiteSpace(input.Text)) return;
@@ -916,7 +974,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
 
     internal void ShowOpenDiffError(Exception error)
     {
-        if (!disposed) ShowOverlay("打开 Pending 对比失败", error.GetBaseException().Message);
+        if (!disposed) ShowOverlay(Tr("pending.openPendingDiffFailed"), error.GetBaseException().Message);
     }
 
     private void HideOverlay() => StatusOverlay.IsVisible = false;

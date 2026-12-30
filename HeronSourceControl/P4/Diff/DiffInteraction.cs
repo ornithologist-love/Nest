@@ -13,7 +13,7 @@ internal static partial class DiffInteraction
     private const int MaxSummaryFields = 50;
     private const int MaxSummaryValueLength = 240;
 
-    public const string LocalSuffix = "（本地）";
+    public static string LocalSuffix => Tr("diff.localSuffix");
 
     public static bool IsLocalDisplay(string spec) =>
         spec.StartsWith("//", StringComparison.Ordinal) && spec.EndsWith(LocalSuffix, StringComparison.Ordinal);
@@ -23,10 +23,10 @@ internal static partial class DiffInteraction
         if (string.IsNullOrEmpty(path))
             return null;
 
-        if (IsLocalDisplay(path)) return "本地";
+        if (IsLocalDisplay(path)) return Tr("common.local");
         var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
         var groups = RevisionPattern().Match(name).Groups;
-        if (groups["shelf"].Success) return "搁置 CL " + groups["shelf"].Value;
+        if (groups["shelf"].Success) return Tr("diff.shelvedCl", groups["shelf"].Value);
         return groups["revision"].Success ? "#" + groups["revision"].Value : null;
     }
 
@@ -189,20 +189,20 @@ internal static partial class DiffInteraction
 
     public static string Markdown(AssetSnapshot? left, AssetSnapshot? right, string? leftSource, string? rightSource, AssetDiffResult? diff)
     {
-        var result = new StringBuilder("# UE 资产对比信息\n");
-        AppendAsset("左侧", left, leftSource);
-        AppendAsset("右侧", right, rightSource);
+        var result = new StringBuilder(Tr("diff.markdownTitle"));
+        AppendAsset(Tr("diff.left"), left, leftSource);
+        AppendAsset(Tr("diff.right"), right, rightSource);
         if (diff == null)
-            return result.AppendLine().AppendLine("## 变更要点").AppendLine("待完成左右对比。").ToString();
+            return result.AppendLine().AppendLine(Tr("diff.markdownHighlights")).AppendLine(Tr("diff.markdownPending")).ToString();
 
         var objects = diff.Objects;
         var summary = diff.Summary;
         if (summary.Items.Count > 0)
         {
-            result.AppendLine().AppendLine("## 变更要点");
-            AppendSummary("挂接层级", DiffSection.Attachment);
-            AppendSummary("外部资产引用", DiffSection.ExternalReferences);
-            AppendSummary("其他变化", DiffSection.Property);
+            result.AppendLine().AppendLine(Tr("diff.markdownHighlights"));
+            AppendSummary(Tr("diff.attachments"), DiffSection.Attachment);
+            AppendSummary(DiffPresentation.GroupLabel("外部资产引用") ?? Tr("diff.group.externalReferences"), DiffSection.ExternalReferences);
+            AppendSummary(Tr("diff.otherChanges"), DiffSection.Property);
         }
 
         var actorNames = (left?.Actors ?? []).Concat(right?.Actors ?? [])
@@ -211,9 +211,9 @@ internal static partial class DiffInteraction
         var business = objects.Select(item => (Object: item, Fields: item.Fields.Where(IsBusinessChange).ToArray()))
             .Where(entry => entry.Fields.Length > 0 || entry.Object.Importance == DiffImportance.Business &&
                 entry.Object.Kind is ComparisonKind.Added or ComparisonKind.Removed).ToArray();
-        result.AppendLine().AppendLine("## 业务差异");
+        result.AppendLine().AppendLine(Tr("diff.markdownBusiness"));
         if (business.Length == 0)
-            result.AppendLine("未发现其他业务属性变化。");
+            result.AppendLine(Tr("diff.noOtherBusiness"));
 
         var remaining = MaxSummaryFields;
         foreach (var (item, fields) in business)
@@ -225,8 +225,8 @@ internal static partial class DiffInteraction
             result.AppendLine().Append("### ").Append(Code(name));
             var operation = item.Kind switch
             {
-                ComparisonKind.Added => " · 新增对象",
-                ComparisonKind.Removed => " · 移除对象",
+                ComparisonKind.Added => Tr("diff.addedObject"),
+                ComparisonKind.Removed => Tr("diff.removedObject"),
                 _ => "",
             };
             result.AppendLine(operation);
@@ -246,18 +246,18 @@ internal static partial class DiffInteraction
         }
         var overflow = business.Sum(entry => Math.Max(1, entry.Fields.Length)) - MaxSummaryFields;
         if (overflow > 0)
-            result.AppendLine().AppendLine($"另有 {overflow} 项，可在属性对照中查看。");
+            result.AppendLine().AppendLine(Tr("diff.moreInProperties", overflow));
 
         var opaque = objects.Sum(item => item.Fields.Count(field => field.OpaqueChanged));
         var unknown = objects.Sum(item => item.Fields.Count(field => field.Kind == ComparisonKind.Unavailable && !field.OpaqueChanged));
-        result.AppendLine().AppendLine("## 技术诊断");
-        result.AppendLine($"- 技术诊断区有 {summary.DiagnosticChanges} 项变化。");
+        result.AppendLine().AppendLine(Tr("diff.markdownDiagnostics"));
+        result.AppendLine(Tr("diff.diagnosticChanges", summary.DiagnosticChanges));
         if (opaque > 0)
-            result.AppendLine($"- 有 {opaque} 项原始字节发生变化，具体属性仍未解码。");
+            result.AppendLine(Tr("diff.opaqueChanges", opaque));
         var leftIssues = left?.Issues.Count ?? 0;
         var rightIssues = right?.Issues.Count ?? 0;
         if (unknown > 0 || leftIssues > 0 || rightIssues > 0)
-            result.AppendLine($"- 有 {unknown} 项字段无法确认，左右读取问题分别为 {leftIssues} 和 {rightIssues} 项。");
+            result.AppendLine(Tr("diff.unknownFields", unknown, leftIssues, rightIssues));
         return result.ToString();
 
         void AppendSummary(string title, DiffSection section)
@@ -276,17 +276,17 @@ internal static partial class DiffInteraction
 
         void AppendAsset(string side, AssetSnapshot? asset, string? source)
         {
-            result.AppendLine().Append("## ").Append(side).AppendLine("资产");
-            AppendValue("来源", source ?? asset?.FilePath ?? "未选择");
+            result.AppendLine().Append("## ").Append(side).AppendLine(Tr("common.asset"));
+            AppendValue(Tr("diff.source"), source ?? asset?.FilePath ?? Tr("diff.notSelected"));
             AppendValue("revision", Revision(source) ?? Revision(asset?.FilePath));
-            AppendValue("包路径", asset?.PackagePath);
-            AppendValue("类型", asset?.MainClassPath);
+            AppendValue(Tr("diff.packagePath"), asset?.PackagePath);
+            AppendValue(Tr("diff.type"), asset?.MainClassPath);
             if (asset == null) return;
             foreach (var actor in asset.Actors)
             {
                 AppendValue("Actor", actor.Label);
-                AppendValue("地图", actor.MapPath);
-                if (actor.DataLayers.Count > 0) AppendValue("DataLayer", string.Join("、", actor.DataLayers));
+                AppendValue(Tr("diff.map"), actor.MapPath);
+                if (actor.DataLayers.Count > 0) AppendValue("DataLayer", string.Join(Tr("common.listSeparator"), actor.DataLayers));
             }
         }
 
@@ -307,7 +307,7 @@ internal static partial class DiffInteraction
         if (value == null)
             return "—";
         if (value.Length == 0)
-            value = "（空字符串）";
+            value = Tr("diff.emptyString");
         var length = Math.Min(value.Length, maxLength);
         if (char.IsHighSurrogate(value[length - 1]))
             length--;

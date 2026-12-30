@@ -25,7 +25,7 @@ public sealed class SkillsTypography : FontCollectionBase
         {
             var file = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", $"{prefix}-{weight}.ttf");
             using var stream = File.OpenRead(file);
-            if (!TryAddGlyphTypeface(stream, out _)) throw new InvalidDataException($"无法载入字体：{file}");
+            if (!TryAddGlyphTypeface(stream, out _)) throw new InvalidDataException(Tr("font.loadFailed", file));
         }
     }
 
@@ -66,6 +66,6 @@ public sealed class SkillsTypography : FontCollectionBase
     {
         if (!manager.TryGetGlyphTypeface(new Typeface(family), out var resolved) || resolved.FamilyName != expected ||
             !resolved.CharacterToGlyphMap.ContainsGlyph(glyph))
-            throw new InvalidDataException($"桌面字体未命中预期字形：{expected} ({glyph})");
+            throw new InvalidDataException(Tr("font.glyphMismatch", expected, glyph));
     }
 }

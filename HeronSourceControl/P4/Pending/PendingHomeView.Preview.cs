@@ -89,8 +89,8 @@ public sealed partial class PendingHomeView
         if (disposed || workspace != SelectedWorkspace || LocalFiles.Busy || openingSubmit) return;
         ClearPeek();
         peekWorkspace = workspace;
-        PeekTitle.Text = path == null ? "文件历史" : Path.GetFileName(path);
-        PeekDetail.Text = path ?? $"工作区：{workspace.Name}";
+        PeekTitle.Text = path == null ? Tr("common.fileHistory") : Path.GetFileName(path);
+        PeekDetail.Text = path ?? Tr("pending.workspaceLabel", workspace.Name);
         PeekOpenFull.IsVisible = false;
         ShowPeekStatus(null, loading: false);
         OpenPreview();
@@ -117,7 +117,7 @@ public sealed partial class PendingHomeView
     private void CancelShelfRead()
     {
         var request = shelfRead;
-        if (shelfReadingNumber == ReadingAllShelves) SearchShelvesButton.Content = "查搁置";
+        if (shelfReadingNumber == ReadingAllShelves) SearchShelvesButton.Content = Tr("pending.searchShelves");
         shelfRead = null;
         shelfReadingNumber = 0;
         request?.Cancel();
@@ -148,7 +148,7 @@ public sealed partial class PendingHomeView
             for (var i = 0; i < pending.Length; i++)
             {
                 var cl = pending[i];
-                SearchShelvesButton.Content = $"停止搜索 ({i + 1}/{pending.Length})";
+                SearchShelvesButton.Content = Tr("pending.stopSearch", i + 1, pending.Length);
                 try
                 {
                     var files = await peekSource.ReadShelfFilesAsync(cl.Number, GetWorkDir(ws),
@@ -157,7 +157,7 @@ public sealed partial class PendingHomeView
                 }
                 catch (Exception error) when (!request.IsCancellationRequested)
                 {
-                    failure ??= $"CL {cl.Number} 读取失败，点「查搁置」重试。{error.GetBaseException().Message}";
+                    failure ??= Tr("pending.clReadFailedRetry", cl.Number, error.GetBaseException().Message);
                 }
                 if (request.IsCancellationRequested || !ReferenceEquals(currentSnapshot, snapshot) || page != Page.Pending || disposed) return;
             }
@@ -175,7 +175,7 @@ public sealed partial class PendingHomeView
             {
                 shelfRead = null;
                 shelfReadingNumber = 0;
-                SearchShelvesButton.Content = "查搁置";
+                SearchShelvesButton.Content = Tr("pending.searchShelves");
             }
         }
     }
@@ -193,7 +193,7 @@ public sealed partial class PendingHomeView
         using var request = new CancellationTokenSource();
         shelfRead = request;
         shelfReadingNumber = cl.Number;
-        SummaryText.Text = $"正在读取 Shelf {cl.Number} 的文件…";
+        SummaryText.Text = Tr("pending.readingShelfFiles", cl.Number);
         try
         {
             var workspace = snapshot.Workspace;
@@ -217,13 +217,13 @@ public sealed partial class PendingHomeView
             }
             UpdatePendingSummary(currentSnapshot);
             if (page == Page.Pending && FollowDiff.IsChecked == true) FollowSelection();
-            if (files.Count == 0) SummaryText.Text = $"Shelf {cl.Number} 没有搁置文件（可能只有 stream spec）。";
+            if (files.Count == 0) SummaryText.Text = Tr("pending.shelfEmpty", cl.Number);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error)
         {
             if (!disposed && ReferenceEquals(shelfRead, request))
-                SummaryText.Text = $"读取 Shelf {cl.Number} 失败：{error.GetBaseException().Message}。点击该 Shelf 重试。";
+                SummaryText.Text = Tr("pending.readShelfFailed", cl.Number, error.GetBaseException().Message);
         }
         finally
         {
@@ -253,11 +253,11 @@ public sealed partial class PendingHomeView
         peekShelfLocal = shelfLocal;
 
         PeekTitle.Text = file.FileName;
-        PeekDetail.Text = shelfLocal ? $"搁置 CL {file.ChangeNumber} → 本地 · {file.DepotPath}" : local ? $"{file.RevisionText} → 本地 · {file.DepotPath}" :
+        PeekDetail.Text = shelfLocal ? Tr("pending.shelfToLocal", file.ChangeNumber, file.DepotPath) : local ? Tr("pending.revToLocal", file.RevisionText, file.DepotPath) :
             $"{(file.IsShelved ? $"Shelf {file.ChangeNumber}" : file.ChangeNumber == 0 ? "default" : $"CL {file.ChangeNumber}")} · {file.Action} · {file.DepotPath}";
         PeekOpenFull.IsVisible = !local && !file.IsShelved && P4ChangelistSource.CanPreview(file);
         OpenPreview();
-        ShowPeekStatus("正在加载文件对比…", loading: true);
+        ShowPeekStatus(Tr("pending.loadingFileDiff"), loading: true);
 
         P4StagedAssetPair? files = null;
         DiffSessionView? view = null;
@@ -270,7 +270,7 @@ public sealed partial class PendingHomeView
             if (shelfLocal)
             {
                 if (!file.IsShelved || file.IsRemoved || asset.Right == null)
-                    throw new IOException("请选择有内容的搁置文件。");
+                    throw new IOException(Tr("pending.selectShelfWithContent"));
                 asset = asset with { Left = asset.Right, Right = null, UsesLocalRight = true };
             }
             files = await peekSource.StageAsync(asset, request.Token);
@@ -279,10 +279,7 @@ public sealed partial class PendingHomeView
             view.UseSidePeekLayout();
             view.LayoutPreference = peekLayoutPreference;
             view.LockRevisionInputs();
-            var rightLabel = asset.Right?.Spec ?? (asset.UsesLocalRight ? file.DepotPath + DiffInteraction.LocalSuffix : null);
-            await view.OpenFilesAsync(files.LeftPath, files.RightPath, asset.Left?.Spec, rightLabel,
-                title: file.FileName, compareMissingSide: true, isText: asset.IsText, cancellationToken: request.Token,
-                workingRight: asset.UsesLocalRight && !shelfLocal, image: asset.IsImage);
+            await view.OpenPendingFileAsync(asset, files, file, shelfLocal, request.Token);
             if (disposed || request.IsCancellationRequested || !ReferenceEquals(peekRead, request)) return;
             ConnectHistoryActions(view, workspace);
             view.ConfigureHistory(peekSource, asset.WorkspaceDirectory, asset.Connection, asset);

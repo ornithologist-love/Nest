@@ -1,0 +1,23 @@
+{
+  "inspector.close": { "zh-Hans": "关闭主题检查器", "en": "Close topic inspector" },
+  "inspector.style": { "zh-Hans": "样式", "en": "Style" },
+  "inspector.locate": { "zh-Hans": "定位", "en": "Locate" },
+  "inspector.empty": { "zh-Hans": "在画布或大纲中选择一个主题，即可查看详情。", "en": "Select a topic on the canvas or in the outline to see details." },
+  "inspector.details": { "zh-Hans": "详情", "en": "Details" },
+  "inspector.none": { "zh-Hans": "未选择主题", "en": "No topic selected" },
+  "inspector.previewSuffix": { "zh-Hans": " · 只读预览", "en": " · Read-only preview" },
+  "inspector.multi": { "zh-Hans": "已选 {0} 个主题 · 样式同时应用到所选主题", "en": "{0} topics selected · Style applies to all selected topics" },
+  "inspector.meta": { "zh-Hans": "{0} · {1} 个直接子主题", "en": "{0} · {1} direct child topics" },
+  "inspector.parent": { "zh-Hans": "定位到父主题", "en": "Go to parent topic" },
+  "inspector.title": { "zh-Hans": "标题", "en": "Title" },
+  "inspector.topicTitle": { "zh-Hans": "主题标题", "en": "Topic title" },
+  "inspector.topicNote": { "zh-Hans": "主题备注", "en": "Topic note" },
+  "inspector.noNote": { "zh-Hans": "无备注", "en": "No note" },
+  "inspector.notePlaceholder": { "zh-Hans": "添加备注，支持 Markdown…", "en": "Add a note. Markdown is supported…" },
+  "inspector.toggleNoteMode": { "zh-Hans": "切换 Markdown 源码 / 渲染视图", "en": "Switch Markdown source / rendered view" },
+  "inspector.links": { "zh-Hans": "正文中识别的链接", "en": "Links found in the body" },
+  "inspector.emojiBadge": { "zh-Hans": "表情与徽标", "en": "Emoji and badge" },
+  "inspector.emojiHint": { "zh-Hans": "表情 · Win + .", "en": "Emoji · Win + ." },
+  "inspector.badgeHint": { "zh-Hans": "徽标 · 例如 P1", "en": "Badge · e.g. P1" },
+  "inspector.titleBar": { "zh-Hans": "主题检查器", "en": "Topic inspector" }
+}

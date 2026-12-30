@@ -20,23 +20,23 @@ public sealed partial class P4ChangelistSource
         var id = ChangeSpec(number);
         var rows = await WorkspaceCommandAsync(ws, ["describe", "-S", "-s"], [id], token).ConfigureAwait(false);
         var row = rows.SingleOrDefault(r => Value(r, "change") == id && r.ContainsKey("shelved") && Value(r, "status") == "pending")
-            ?? throw new IOException($"CL {id} 没有可见的待提交搁置。请核对编号和访问权限。");
+            ?? throw new IOException(Tr("pending.noVisibleShelf", id));
         var owner = Value(row, "user");
         var client = Value(row, "client");
         if (owner.Length == 0 || client.Length == 0 || client.Any(char.IsControl))
-            throw new IOException("无法确认源搁置所属的工作区。");
+            throw new IOException(Tr("pending.shelfWorkspaceUnknown"));
         var sourceStream = await ReadClientStreamAsync(client).ConfigureAwait(false);
         var targetStream = client == ws.Name ? sourceStream : await ReadClientStreamAsync(ws.Name).ConfigureAwait(false);
         RequireSharedShelfStream(ws.Stream, sourceStream, targetStream);
         var files = new List<PendingFileItem>();
         for (var i = 0; row.TryGetValue($"depotFile{i}", out var depot); i++)
         {
-            if (!IsDepotPath(depot)) throw new IOException("搁置中包含无法识别的文件路径。");
+            if (!IsDepotPath(depot)) throw new IOException(Tr("pending.shelfBadPath"));
             _ = TryRevision(Value(row, $"rev{i}"), out var rev);
             files.Add(new(number, depot, Value(row, $"action{i}"), rev, Value(row, $"type{i}"), owner, IsShelved: true)
                 { ShelfDigest = Value(row, $"digest{i}") });
         }
-        if (files.Count == 0) throw new IOException("该搁置没有可取回的文件。");
+        if (files.Count == 0) throw new IOException(Tr("pending.shelfNoFiles"));
         return new(number, owner, client, sourceStream, files.ToArray());
 
         async Task<string> ReadClientStreamAsync(string name)
@@ -46,7 +46,7 @@ public sealed partial class P4ChangelistSource
             var records = ReadTagged(result.Output);
             ThrowIfFailed(result, records);
             var spec = records.SingleOrDefault(r => Value(r, "Client") == name && Value(r, "Update").Length > 0)
-                ?? throw new IOException("无法确认工作区绑定的流。");
+                ?? throw new IOException(Tr("pending.workspaceStreamUnknown"));
             return Value(spec, "Stream");
         }
     }
@@ -54,7 +54,7 @@ public sealed partial class P4ChangelistSource
     internal static void RequireSharedShelfStream(string reviewed, string source, string target)
     {
         if (string.IsNullOrWhiteSpace(reviewed) || source != reviewed || target != reviewed)
-            throw new IOException("仅支持在同一流内接手搁置。请切换到来源流的工作区后重试。");
+            throw new IOException(Tr("pending.unshelveSameStreamOnly"));
     }
 
     internal static bool IsSharedShelfStreamFile(string stream, string depot) =>
@@ -78,7 +78,7 @@ public sealed partial class P4ChangelistSource
         if (selected.Length == 0 || selected.Select(f => f.File.DepotPath).Distinct(StringComparer.Ordinal).Count() != selected.Length ||
             selected.Any(f => f.Issue.Length != 0 || !shelf.Files.Contains(f.File) ||
                 !f.File.IsRemoved && string.IsNullOrEmpty(f.ReviewedContentHash)))
-            throw new ArgumentException("请选择已预览且可以取回的搁置文件。");
+            throw new ArgumentException(Tr("pending.selectPreviewedShelfFiles"));
         var count = 0;
         var unresolved = 0;
         foreach (var batch in selected.Chunk(128))
@@ -106,8 +106,8 @@ public sealed partial class P4ChangelistSource
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException || started && error is OperationCanceledException)
             {
-                var state = started ? "本批可能已写入或登记删除；未自动还原，请刷新目标单核对，暂勿提交。" : "本批未执行取回。";
-                throw new IOException($"已核对取回 {count} 个文件，已停止后续取回。{state}源搁置未删除。{error.GetBaseException().Message}");
+                var state = started ? Tr("pending.unshelvePartialWrite") : Tr("pending.unshelveNotStarted");
+                throw new IOException(Tr("pending.unshelveStopped", count, state, error.GetBaseException().Message));
             }
         }
         return new(unresolved);
@@ -116,7 +116,7 @@ public sealed partial class P4ChangelistSource
     private static void RequireSharedShelfIdentity(P4SharedShelf expected, P4SharedShelf current)
     {
         if (current.Number != expected.Number || current.User != expected.User || current.Client != expected.Client || current.Stream != expected.Stream)
-            throw new IOException("来源搁置所属的用户、工作区或流已变化，请重新查询。");
+            throw new IOException(Tr("pending.shelfSourceChanged"));
     }
 
     internal static void VerifySharedShelfSnapshot(PendingFileItem[] expected, IReadOnlyList<PendingFileItem> current)
@@ -125,12 +125,12 @@ public sealed partial class P4ChangelistSource
         foreach (var file in expected)
         {
             var matches = byPath[file.DepotPath].ToArray();
-            if (matches is not [var actual]) throw new IOException($"源搁置中找不到唯一的已确认文件：{file.DepotPath}");
+            if (matches is not [var actual]) throw new IOException(Tr("pending.shelfFileNotUnique", file.DepotPath));
             if (actual.Action != file.Action || actual.HaveRevision != file.HaveRevision || actual.FileType != file.FileType)
-                throw new IOException($"源搁置已变化：{file.DepotPath}，预览 #{file.HaveRevision} {file.Action} ({file.FileType})，" +
-                    $"当前 #{actual.HaveRevision} {actual.Action} ({actual.FileType})。");
+                throw new IOException(Tr("pending.shelfChanged", file.DepotPath, file.HaveRevision, file.Action, file.FileType,
+                    actual.HaveRevision, actual.Action, actual.FileType));
             if (actual.ShelfDigest != file.ShelfDigest)
-                throw new IOException($"源搁置内容摘要已变化：{file.DepotPath}#{file.HaveRevision}。");
+                throw new IOException(Tr("pending.shelfDigestChanged", file.DepotPath, file.HaveRevision));
         }
     }
 
@@ -140,14 +140,14 @@ public sealed partial class P4ChangelistSource
         foreach (var file in expected)
         {
             var matches = byPath[file.DepotPath].ToArray();
-            if (matches is not [var row]) throw new IOException($"P4 未返回唯一的取回记录：{file.DepotPath}");
+            if (matches is not [var row]) throw new IOException(Tr("pending.unshelveRecordNotUnique", file.DepotPath));
             var action = Value(row, "action");
             var revision = Value(row, "rev");
             // New shelf additions are described as #1 but unshelve reports
             // the destination's previous revision, 'none' for a new file.
             var sameRevision = file.IsAdded ? revision == "none" : TryRevision(revision, out var number) && number == file.HaveRevision;
             if (action != file.Action || !sameRevision)
-                throw new IOException($"实际取回与预览不符：{file.DepotPath}，预览 #{file.HaveRevision} {file.Action}，实际 {revision} {action}。");
+                throw new IOException(Tr("pending.unshelveMismatch", file.DepotPath, file.HaveRevision, file.Action, revision, action));
         }
     }
 
@@ -175,15 +175,15 @@ public sealed partial class P4ChangelistSource
         {
             var file = byPath[item.File.DepotPath];
             if (file.Action != item.File.Action || file.Exists == item.File.IsRemoved)
-                throw new IOException($"目标单动作或文件状态与预览不符：{file.Depot}，预览 {item.File.Action}，实际 {file.Action}。");
+                throw new IOException(Tr("pending.targetActionMismatch", file.Depot, item.File.Action, file.Action));
             if (file.Unresolved)
-                throw new IOException($"{file.Depot} 已进入待解决状态，无法确认落盘内容与预览一致。");
+                throw new IOException(Tr("pending.enteredUnresolved", file.Depot));
             _ = WritableSpec(ws, item.Path);
             if (item.File.IsRemoved) continue;
             using var stream = File.OpenRead(item.Path);
             var hash = await SHA256.HashDataAsync(stream, token).ConfigureAwait(false);
             if (Convert.ToHexString(hash) != item.ReviewedContentHash)
-                throw new IOException($"取回的内容与预览时的副本不同：{file.Depot}#{item.File.HaveRevision}。");
+                throw new IOException(Tr("pending.unshelveContentDiffers", file.Depot, item.File.HaveRevision));
         }
     }
 
@@ -192,7 +192,7 @@ public sealed partial class P4ChangelistSource
     {
         if (files.Length == 0 || files.Any(f => f.Change != files[0].Change || !f.Open || !IsDepotPath(f.Depot) ||
             f.Unresolved || (!f.Exists && !f.Pending.IsRemoved)))
-            throw new InvalidOperationException("请选同一单内已签出且没有未解决冲突的文件。");
+            throw new InvalidOperationException(Tr("pending.selectSameClResolved"));
         ValidateMovePairs(files);
         var number = files[0].Change;
         if (number == 0)
@@ -209,11 +209,11 @@ public sealed partial class P4ChangelistSource
             var existing = await ReadWorkspaceShelfAsync(ws, number, token).ConfigureAwait(false);
             var overlap = existing.Where(f => paths.Contains(f.DepotPath)).ToArray();
             if (!overlap.ToHashSet().SetEquals(replace ?? []))
-                throw new IOException("同名搁置发生变化，未覆盖。请刷新并重新核对。");
+                throw new IOException(Tr("pending.shelfNameChanged"));
             ValidateShelfEdits(overlap);
             var overwrite = overlap.Select(f => f.DepotPath).ToHashSet(StringComparer.Ordinal);
             if (files.Any(f => f.Move && overwrite.Contains(f.Depot)))
-                throw new IOException("改名文件涉及覆盖已有搁置，请在 P4V 中成对处理。");
+                throw new IOException(Tr("pending.renameOverwriteShelf"));
             await CheckOpenedAsync(ws, files, token, checkDisk: true).ConfigureAwait(false);
             // -r replaces the entire shelf. Use -f only on specific files
             // whose prior shelf record was explicitly confirmed by the user.
@@ -232,7 +232,7 @@ public sealed partial class P4ChangelistSource
                 .ToDictionary(f => f.DepotPath, StringComparer.Ordinal);
             if (files.Any(f => !stored.TryGetValue(f.Depot, out var saved) || saved.Action != f.Action ||
                 (!saved.IsRemoved && string.IsNullOrWhiteSpace(saved.ShelfDigest))))
-                throw new IOException("搁置结果与所选文件不一致，已保留本地改动。请刷新核对。");
+                throw new IOException(Tr("pending.shelfResultMismatch"));
             if (revert)
             {
                 var copies = files.Select(f => new P4ShelfTarget(stored[f.Depot], f.Path, "")).ToArray();
@@ -254,7 +254,7 @@ public sealed partial class P4ChangelistSource
                 catch (Exception error) when (recovery.DirectoryPath != null)
                 {
                     recovery.Preserve();
-                    throw new IOException($"还原结果未确认。核对时的本地原稿保存在：{recovery.DirectoryPath}\n{error.Message}", error);
+                    throw new IOException(Tr("pending.revertUnconfirmed", recovery.DirectoryPath, error.Message), error);
                 }
             }
             return number;
@@ -269,7 +269,7 @@ public sealed partial class P4ChangelistSource
     static void ValidateShelfEdits(IReadOnlyList<PendingFileItem> selection)
     {
         if (selection.Any(f => !CanChangeShelfFile(f)))
-            throw new IOException("只能更新或移除可核对的普通编辑、新增和删除搁置。改名请在 P4V 中成对处理。");
+            throw new IOException(Tr("pending.shelfUpdateLimited"));
     }
 
     internal async Task VerifyShelfPreviewAsync(P4WorkspaceRecord ws, PendingFileItem file, P4SharedShelf? shared,
@@ -298,7 +298,7 @@ public sealed partial class P4ChangelistSource
         var paths = selection.Select(f => f.DepotPath).ToHashSet(StringComparer.Ordinal);
         if (paths.Count != selection.Length ||
             !current.Where(f => paths.Contains(f.DepotPath)).ToHashSet().SetEquals(selection))
-            throw new IOException("搁置内容已经变化，已停止操作。请刷新并重新核对。");
+            throw new IOException(Tr("pending.shelfContentChangedStop"));
     }
 
     internal Task DeleteShelfFilesAsync(P4WorkspaceRecord ws, PendingFileItem[] selection, CancellationToken token) =>
@@ -308,7 +308,7 @@ public sealed partial class P4ChangelistSource
         Action? beforeDelete)
     {
         if (selection.Length == 0 || selection.Any(f => f.ChangeNumber != selection[0].ChangeNumber))
-            throw new ArgumentException("请选择同一搁置里的具体文件。");
+            throw new ArgumentException(Tr("pending.selectShelfFiles"));
         ValidateShelfEdits(selection);
         var number = selection[0].ChangeNumber;
         await ReadOwnPendingFormAsync(ws, number, token).ConfigureAwait(false);
@@ -340,7 +340,7 @@ public sealed partial class P4ChangelistSource
             await delete(paths, token).ConfigureAwait(false);
             current = await read(token).ConfigureAwait(false);
             if (!expected.SetEquals(current))
-                throw new IOException("搁置清单与预期不符，已停止后续清理。部分文件可能已移除，请刷新核对。");
+                throw new IOException(Tr("pending.shelfListMismatch"));
         }
     }
 
@@ -352,7 +352,7 @@ public sealed partial class P4ChangelistSource
     {
         if (files.Length == 0 || files.Any(f => !f.IsShelved || !IsDepotPath(f.DepotPath) ||
             f.ChangeNumber != files[0].ChangeNumber || f.ChangeNumber <= 0))
-            throw new ArgumentException("请选择同一份搁置内的文件。");
+            throw new ArgumentException(Tr("pending.selectSameShelf"));
         var source = files[0].ChangeNumber;
         IReadOnlyList<PendingFileItem> currentShelf;
         if (shared == null)
@@ -362,7 +362,7 @@ public sealed partial class P4ChangelistSource
         }
         else
         {
-            if (target == source) throw new IOException("目标待提交单不能是源搁置单。");
+            if (target == source) throw new IOException(Tr("pending.targetNotSourceShelf"));
             var current = await ReadSharedShelfAsync(ws, source, token).ConfigureAwait(false);
             RequireSharedShelfIdentity(shared, current);
             VerifySharedShelfSnapshot(files, current.Files);
@@ -372,7 +372,7 @@ public sealed partial class P4ChangelistSource
         var shelf = currentShelf.ToDictionary(f => f.DepotPath, StringComparer.Ordinal);
         var paths = files.Select(f => f.DepotPath).Distinct(StringComparer.Ordinal).ToArray();
         if (paths.Length != files.Length || files.Any(f => shelf.GetValueOrDefault(f.DepotPath) != f))
-            throw new IOException("搁置内容已变化，请刷新后重新核对。");
+            throw new IOException(Tr("pending.shelfChangedReview"));
 
         var mapped = (await WorkspaceCommandAsync(ws, ["where"], paths, token, allowEmpty: true).ConfigureAwait(false))
             .Where(r => !r.ContainsKey("unmap") && Path.IsPathFullyQualified(Value(r, "path")))
@@ -383,24 +383,24 @@ public sealed partial class P4ChangelistSource
         {
             // A client can switch streams after shelving or import files from
             // another stream. Do not treat those files as same-stream handoff.
-            if (shared != null && !IsSharedShelfStreamFile(shared.Stream, item.DepotPath)) return "不属于来源流";
-            if (path.Length == 0) return "不在工作区映射内";
+            if (shared != null && !IsSharedShelfStreamFile(shared.Stream, item.DepotPath)) return Tr("pending.notFromSourceStream");
+            if (path.Length == 0) return Tr("pending.notInWorkspaceMapping");
             if (item.Action is not ("edit" or "add" or "delete") || BaseFileType(item.FileType) == "symlink")
-                return "请用 P4V 核对这类操作";
-            if (shared != null && !item.IsRemoved && string.IsNullOrWhiteSpace(item.ShelfDigest)) return "搁置缺少内容摘要";
+                return Tr("pending.reviewInP4V");
+            if (shared != null && !item.IsRemoved && string.IsNullOrWhiteSpace(item.ShelfDigest)) return Tr("pending.shelfMissingDigest");
             _ = WritableSpec(ws, path);
             var current = status.GetValueOrDefault(item.DepotPath);
-            if (current?.Open == true) return $"已签出到 {(current.Change == 0 ? "default" : $"CL {current.Change}")}";
-            if (current?.Locked == true || current?.ReadOnlyMapping == true) return "已独占或映射只读";
-            if (current != null && !LocalPaths.Equals(current.Path, path)) return "本地映射已变化";
-            if (Directory.Exists(path)) return "本地有同名目录";
+            if (current?.Open == true) return Tr("pending.alreadyOpenedIn", (current.Change == 0 ? "default" : $"CL {current.Change}"));
+            if (current?.Locked == true || current?.ReadOnlyMapping == true) return Tr("pending.exclusiveOrReadOnly");
+            if (current != null && !LocalPaths.Equals(current.Path, path)) return Tr("pending.localMappingChanged");
+            if (Directory.Exists(path)) return Tr("pending.localDirectoryExists");
             if (File.Exists(path) && (item.IsAdded || current is not { Have: > 0 }))
             {
                 if (shared != null || item.Action != "add" || !CanChangeShelfFile(item) || item.FileType.Length == 0 ||
                     current != null && !current.CanAdd)
-                    return "本地已有同名文件";
+                    return Tr("common.localFileExists");
             }
-            if (!File.Exists(path) && current?.Have > 0) return "本地文件缺失";
+            if (!File.Exists(path) && current?.Have > 0) return Tr("common.localFileMissing");
             return "";
         }
         var plan = files.Select(f =>
@@ -421,7 +421,7 @@ public sealed partial class P4ChangelistSource
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                plan[i] = item with { Issue = "本地已有同名文件，内容不同或无法核对" };
+                plan[i] = item with { Issue = Tr("pending.localFileDiffers") };
             }
         }
         var existing = plan.Where(f => f.Issue == "" && !f.RestoreAdd && File.Exists(f.Path))
@@ -431,7 +431,7 @@ public sealed partial class P4ChangelistSource
             var edited = await WorkspaceCommandAsync(ws, ["diff", "-se"], existing, token,
                 allowEmpty: true, timeout: TimeSpan.FromMinutes(5)).ConfigureAwait(false);
             var modified = edited.Select(r => Value(r, "depotFile")).ToHashSet(StringComparer.Ordinal);
-            plan = plan.Select(f => modified.Contains(f.File.DepotPath) ? f with { Issue = "有未签出的改动" } : f).ToArray();
+            plan = plan.Select(f => modified.Contains(f.File.DepotPath) ? f with { Issue = Tr("pending.unopenedLocalChanges") } : f).ToArray();
         }
         var eligible = plan.Where(f => f.Issue.Length == 0 && !f.RestoreAdd).Select(f => f.File.DepotPath).ToArray();
         if (eligible.Length > 0)
@@ -453,14 +453,14 @@ public sealed partial class P4ChangelistSource
         var rows = await WorkspaceCommandAsync(ws, args, paths, token, timeout: TimeSpan.FromMinutes(15)).ConfigureAwait(false);
         var actual = rows.Where(r => r.ContainsKey("action")).Select(r => Value(r, "depotFile")).ToArray();
         if (actual.Length != paths.Length || !paths.ToHashSet(StringComparer.Ordinal).SetEquals(actual))
-            throw new IOException(preview ? "P4 预览范围与勾选文件不一致，已停止。" : "部分文件未取回，请刷新核对。");
+            throw new IOException(preview ? Tr("pending.previewScopeMismatch") : Tr("pending.filesNotUnshelved"));
         return rows;
     }
 
     internal async Task<P4UnshelveResult> UnshelveFilesAsync(P4WorkspaceRecord ws, P4ShelfTarget[] selected, int target,
         bool removeShelf, CancellationToken token)
     {
-        if (selected.Length == 0 || selected.Any(f => f.Issue != "")) throw new ArgumentException("请选择可取回的文件。");
+        if (selected.Length == 0 || selected.Any(f => f.Issue != "")) throw new ArgumentException(Tr("pending.selectUnshelvable"));
         var shelfFiles = selected.Select(f => f.File).ToArray();
         if (removeShelf) ValidateShelfEdits(shelfFiles);
         await VerifyUnshelvePlanAsync(ws, selected, target, token).ConfigureAwait(false);
@@ -483,7 +483,7 @@ public sealed partial class P4ChangelistSource
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or TimeoutException or OperationCanceledException)
             {
-                throw new IOException($"未移除搁置。部分文件可能已登记，请刷新 {ChangeSpec(target)} 核对。{error.GetBaseException().Message}");
+                throw new IOException(Tr("pending.shelfNotRemoved", ChangeSpec(target), error.GetBaseException().Message));
             }
         }
         var actual = await FileStatusAsync(ws, paths, token).ConfigureAwait(false);
@@ -505,12 +505,12 @@ public sealed partial class P4ChangelistSource
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            return result with { CleanupWarning = startedCleanup ? "已取消搁置清理，移除结果未确认，请刷新核对。" : "已取消搁置清理，未移除搁置。" };
+            return result with { CleanupWarning = startedCleanup ? Tr("pending.shelfCleanupCancelledUnknown") : Tr("pending.shelfCleanupCancelled") };
         }
         catch (Exception error) when (error is IOException or TimeoutException or UnauthorizedAccessException)
         {
             // Unshelve has already succeeded. Do not suggest retrying it, or assume deletion did not run.
-            return result with { CleanupWarning = (startedCleanup ? "搁置移除未确认，请刷新核对。" : "未移除搁置。") + error.Message };
+            return result with { CleanupWarning = (startedCleanup ? Tr("pending.shelfRemoveUnconfirmed") : Tr("pending.shelfNotRemovedShort")) + error.Message };
         }
     }
 
@@ -525,7 +525,7 @@ public sealed partial class P4ChangelistSource
             await CheckSyncMappingsAsync(ws, batch.Select(f => new P4SyncFile(f.Path, f.File.HaveRevision,
                 "add", 0, Depot: f.File.DepotPath)).ToArray(), token).ConfigureAwait(false);
             var existing = await FileStatusAsync(ws, files.Select(f => f.DepotPath).ToArray(), token).ConfigureAwait(false);
-            if (existing.Any(f => !f.CanAdd || f.Locked)) throw new IOException("本地同名文件的登记状态已变化。");
+            if (existing.Any(f => !f.CanAdd || f.Locked)) throw new IOException(Tr("pending.localRegisterChanged"));
             await CheckPendingTargetAsync(ws, target, token).ConfigureAwait(false);
             await ReadOwnPendingFormAsync(ws, files[0].ChangeNumber, token).ConfigureAwait(false);
             await CheckShelfRecordsAsync(ws, files, token).ConfigureAwait(false);
@@ -535,7 +535,7 @@ public sealed partial class P4ChangelistSource
                 batch.Select(f => LocalSpec(ws, f.Path, literal: true)).ToArray(), token).ConfigureAwait(false);
             var registered = rows.Where(r => Value(r, "action") == "add").Select(r => Value(r, "depotFile")).ToArray();
             if (registered.Length != files.Length || !registered.ToHashSet(StringComparer.Ordinal).SetEquals(files.Select(f => f.DepotPath)))
-                throw new IOException("新增登记与勾选范围不一致。");
+                throw new IOException(Tr("pending.addRegisterMismatch"));
         }
     }
 
@@ -544,11 +544,11 @@ public sealed partial class P4ChangelistSource
         CancellationToken token, P4SharedShelf? shared = null)
     {
         if (selected.Length == 0 || selected.Any(f => f.Issue.Length != 0))
-            throw new IOException("请选择可以取回的文件。");
+            throw new IOException(Tr("pending.selectFilesToUnshelve"));
         var files = selected.Select(f => f.File).ToArray();
         var fresh = await PreviewUnshelveCoreAsync(ws, files, target, token, shared).ConfigureAwait(false);
         if (!fresh.SequenceEqual(selected.Select(f => f.ReviewedContentHash == null ? f : f with { ReviewedContentHash = null })))
-            throw new IOException("本地文件或映射已变化，请重新核对取回范围。");
+            throw new IOException(Tr("pending.localOrMappingChanged"));
     }
 
     internal async Task<ShelfCopyLease> VerifyShelfCopiesAsync(P4WorkspaceRecord ws, IReadOnlyList<P4ShelfTarget> copies,
@@ -558,20 +558,20 @@ public sealed partial class P4ChangelistSource
         try
         {
             // FileShare.Read prevents normal concurrent writes/replacements on Windows, not on all platforms.
-            if (!OperatingSystem.IsWindows()) throw new IOException("此平台无法保护正在核对的本地副本，已保留副本。");
+            if (!OperatingSystem.IsWindows()) throw new IOException(Tr("pending.cannotProtectCopy"));
             foreach (var copy in copies)
             {
                 token.ThrowIfCancellationRequested();
                 var file = copy.File;
                 if (!file.IsShelved || file.ChangeNumber <= 0 || !IsDepotPath(file.DepotPath) || BaseFileType(file.FileType) == "symlink")
-                    throw new IOException($"无法安全核对搁置：{file.DepotPath}");
+                    throw new IOException(Tr("pending.cannotSafelyReviewShelf", file.DepotPath));
                 _ = WritableSpec(ws, copy.Path);
                 if (file.IsRemoved)
                 {
                     lease.Absent.Add(copy.Path);
                     continue;
                 }
-                if (string.IsNullOrWhiteSpace(file.ShelfDigest)) throw new IOException($"搁置缺少内容摘要：{file.DepotPath}");
+                if (string.IsNullOrWhiteSpace(file.ShelfDigest)) throw new IOException(Tr("pending.shelfMissingDigestPath", file.DepotPath));
                 var local = lease.Open(copy.Path);
                 var revision = new P4AssetRevision(file.DepotPath, file.HaveRevision, file.ChangeNumber);
                 // Print in client format: the server digest uses archive bytes (e.g. LF instead of CRLF).
@@ -581,7 +581,7 @@ public sealed partial class P4ChangelistSource
                     _ => Task.FromResult<string?>(null), token).ConfigureAwait(false);
                 using var shelf = File.OpenRead(staged.LeftPath!);
                 if (!await ShelfContentsMatchAsync(local, shelf, token).ConfigureAwait(false))
-                    throw new IOException($"本地与搁置内容不一致，已保留副本：{file.DepotPath}");
+                    throw new IOException(Tr("pending.localShelfMismatch", file.DepotPath));
             }
             lease.CheckAbsentPaths();
             return lease;
@@ -616,7 +616,7 @@ public sealed partial class P4ChangelistSource
             {
                 try { _ = File.GetAttributes(path); }
                 catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { continue; }
-                throw new IOException($"待删除路径出现了本地内容，已保留副本：{path}");
+                throw new IOException(Tr("pending.deletePathHasLocal", path));
             }
         }
 
@@ -663,16 +663,16 @@ public sealed partial class P4ChangelistSource
         if (actual.Length != expected.Count || actual.Select(f => f.Depot).Distinct(StringComparer.Ordinal).Count() != expected.Count ||
             actual.Any(f => !f.Open || f.Change != target || !expected.TryGetValue(f.Depot, out var item) ||
                 !LocalPaths.Equals(f.Path, item.Path)))
-            throw new IOException("文件没有全部打开在目标单中，请刷新核对。");
+            throw new IOException(Tr("pending.filesNotAllOnTarget"));
         var unresolved = actual.Count(f => f.Unresolved);
         if (actual.Any(f => expected[f.Depot].RestoreAdd &&
             (f.Action != "add" || !f.Exists || f.FileType != expected[f.Depot].File.FileType)))
-            throw new IOException("恢复新增登记后的状态或类型与搁置不一致，已保留原搁置，请刷新核对。");
+            throw new IOException(Tr("pending.restoreAddMismatch"));
         if (!removeShelf) return new(unresolved);
         if (unresolved != 0)
-            return new(unresolved, CleanupWarning: "有文件待解决，未移除任何搁置副本。");
+            return new(unresolved, CleanupWarning: Tr("pending.unresolvedKeepShelf"));
         if (actual.Any(f => f.Action != expected[f.Depot].File.Action || f.Exists == expected[f.Depot].File.IsRemoved))
-            return new(0, CleanupWarning: "取回后的文件状态与搁置不一致，未移除任何搁置副本。");
+            return new(0, CleanupWarning: Tr("pending.unshelveStateMismatch"));
         return new(0);
     }
 }

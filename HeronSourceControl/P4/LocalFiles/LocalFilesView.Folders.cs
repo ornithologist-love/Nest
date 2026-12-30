@@ -197,21 +197,21 @@ public sealed partial class LocalFilesView
         if (Busy || Folders.SelectedItem is not WorkspaceFolderRow row) return;
         var dir = new P4LocalFile(row.Folder, true, Directory.Exists(row.Folder));
         var ready = reading == null && listing is { Warning: null };
-        menu.Add("进入文件夹", () => EnterFolder(dir.Path), Key.Enter, KeyModifiers.None);
-        menu.Add("目录历史", () => SubmittedRequested?.Invoke(dir.Path, null), Key.T);
+        menu.Add(Tr("files.folder.enter"), () => EnterFolder(dir.Path), Key.Enter, KeyModifiers.None);
+        menu.Add(Tr("common.folderHistory"), () => SubmittedRequested?.Invoke(dir.Path, null), Key.T);
         menu.Group();
-        menu.Add("拉新目录…", () => RequestSync([dir]), Key.G, P4ListMenu.CtrlShift, ready);
-        menu.Add("获取指定提交或时间…", () => _ = ChooseRevisionAsync(dir), enabled: ready);
-        menu.Add("签出目录…", () => OpenFiles(false, [dir]), Key.E, enabled: ready);
-        menu.Add("登记离线改动…", () => Reconcile([dir]), enabled: ready);
-        menu.Add("补回缺失文件…", () => RepairMissing([dir]), enabled: ready);
-        menu.Add("检查待解决文件…", () => ResolveFolder(dir), enabled: ready);
-        menu.Add("还原目录…", () => _ = RevertAsync(false, scope: [dir]), Key.R, enabled: ready);
-        menu.Add("提交目录…", () => SubmitLocal([dir]), Key.S, enabled: ready);
-        menu.Add("检查遗漏并提交…", () => SubmitLocal([dir], checkOffline: true), enabled: ready);
+        menu.Add(Tr("files.folder.sync"), () => RequestSync([dir]), Key.G, P4ListMenu.CtrlShift, ready);
+        menu.Add(Tr("files.folder.getRevision"), () => _ = ChooseRevisionAsync(dir), enabled: ready);
+        menu.Add(Tr("files.folder.checkout"), () => OpenFiles(false, [dir]), Key.E, enabled: ready);
+        menu.Add(Tr("files.reconcile.menu"), () => Reconcile([dir]), enabled: ready);
+        menu.Add(Tr("files.repair.menu"), () => RepairMissing([dir]), enabled: ready);
+        menu.Add(Tr("files.resolve.folder"), () => ResolveFolder(dir), enabled: ready);
+        menu.Add(Tr("files.folder.revert"), () => _ = RevertAsync(false, scope: [dir]), Key.R, enabled: ready);
+        menu.Add(Tr("files.folder.submit"), () => SubmitLocal([dir]), Key.S, enabled: ready);
+        menu.Add(Tr("files.submit.checkMissed"), () => SubmitLocal([dir], checkOffline: true), enabled: ready);
         menu.Group();
         AddBookmarkItem(menu, dir.Path);
-        if (dir.Exists) menu.Add("在资源管理器中显示", () => _ = RevealAsync(dir.Path), Key.S, P4ListMenu.CtrlShift);
-        menu.Add("复制本地路径", () => _ = CopyAsync(dir.Path), Key.C);
+        if (dir.Exists) menu.Add(Tr("common.showInExplorer"), () => _ = RevealAsync(dir.Path), Key.S, P4ListMenu.CtrlShift);
+        menu.Add(Tr("common.copyLocalPath"), () => _ = CopyAsync(dir.Path), Key.C);
     }
 }

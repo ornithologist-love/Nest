@@ -38,10 +38,10 @@ internal static class Output
     }
 
     internal static Task<string?> ChoosePathAsync(bool video, Window owner) =>
-        ChoosePathAsync(owner, NewPath(video), video ? "另存录屏" : "保存截图", video ? "MP4 视频" : "PNG 图片");
+        ChoosePathAsync(owner, NewPath(video), video ? Tr("recording.saveVideoTitle") : Tr("recording.saveImageTitle"), video ? Tr("recording.mp4Filter") : Tr("recording.pngFilter"));
 
     internal static Task<string?> ChooseGifPathAsync(Window owner) =>
-        ChoosePathAsync(owner, Path.ChangeExtension(NewPath(true), ".gif"), "导出 GIF", "GIF 动图");
+        ChoosePathAsync(owner, Path.ChangeExtension(NewPath(true), ".gif"), Tr("recording.exportGifTitle"), Tr("recording.gifFilter"));
 
     private static async Task<string?> ChoosePathAsync(Window owner, string suggested, string title, string fileType)
     {
@@ -116,16 +116,16 @@ internal sealed class CaptureToast : Window
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(4) };
     internal CaptureToast(string path, Bitmap? image, bool copied)
     {
-        Title = "Snap — Saved"; WindowDecorations = WindowDecorations.None; CanResize = false;
+        Title = Tr("toast.title"); WindowDecorations = WindowDecorations.None; CanResize = false;
         ShowInTaskbar = false; ShowActivated = false; Topmost = true; SizeToContent = SizeToContent.WidthAndHeight;
         Background = Brushes.Transparent; TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         if (image != null) content.Children.Add(new Image { Source = image, Width = 72, Height = 54, Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 14, 0) });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = image == null ? "Recording saved" : "Screenshot captured", Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, FontSize = 14 });
-        text.Children.Add(new TextBlock { Text = image == null ? "Saved in Videos / HeronSnapshot" : copied ? "Copied to clipboard · Saved to Pictures" : "Saved to Pictures · Clipboard busy", Foreground = new SolidColorBrush(Color.FromRgb(190, 190, 190)), FontSize = 12, Margin = new Thickness(0, 5, 0, 0) });
+        text.Children.Add(new TextBlock { Text = image == null ? Tr("toast.recordingSaved") : Tr("toast.screenshotCaptured"), Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, FontSize = 14 });
+        text.Children.Add(new TextBlock { Text = image == null ? Tr("toast.savedVideos") : copied ? Tr("toast.copiedAndSaved") : Tr("toast.savedClipboardBusy"), Foreground = new SolidColorBrush(Color.FromRgb(190, 190, 190)), FontSize = 12, Margin = new Thickness(0, 5, 0, 0) });
         content.Children.Add(text);
-        var open = CaptureUi.TextButton("打开目录", CaptureIconKind.Folder); open.Margin = new Thickness(12, 0, 0, 0); open.VerticalAlignment = VerticalAlignment.Center;
+        var open = CaptureUi.TextButton(Tr("recording.openFolder"), CaptureIconKind.Folder); open.Margin = new Thickness(12, 0, 0, 0); open.VerticalAlignment = VerticalAlignment.Center;
         open.Click += (_, _) => { Output.Reveal(path); Close(); }; content.Children.Add(open);
         Content = new Border
         {
@@ -149,7 +149,7 @@ internal sealed class RecordingFrameWindow : Window
     internal RecordingFrameWindow(CaptureRect bounds)
     {
         this.bounds = bounds;
-        Title = "HeronSnapshot — 录制边界";
+        Title = Tr("recording.frameTitle");
         Win32Properties.AddWindowStylesCallback(this, static (style, exStyle) =>
             (style | 0x80000000u, exStyle | NativeMethods.WsExTransparent | (uint)(NativeMethods.WsExToolWindow | NativeMethods.WsExNoActivate)));
         WindowDecorations = WindowDecorations.None;
@@ -242,7 +242,7 @@ internal sealed class RecordingIndicator : Window
     internal RecordingIndicator(CaptureRect bounds)
     {
         capture = bounds;
-        Title = "HeronSnapshot — 录屏中";
+        Title = Tr("recording.activeTitle");
         Win32Properties.AddWindowStylesCallback(this, static (style, exStyle) =>
             (style, exStyle | (uint)NativeMethods.WsExNoActivate));
         WindowDecorations = WindowDecorations.None;
@@ -250,7 +250,7 @@ internal sealed class RecordingIndicator : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = true;
-        Width = 282;
+        Width = 340;
         Height = 48;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         Background = Brushes.Transparent;
@@ -275,7 +275,7 @@ internal sealed class RecordingIndicator : Window
         };
         stateText = new TextBlock
         {
-            Text = "已暂停",
+            Text = Tr("recording.paused"),
             Foreground = CaptureUi.Annotation,
             FontSize = 11.5,
             FontWeight = FontWeight.SemiBold,
@@ -284,16 +284,16 @@ internal sealed class RecordingIndicator : Window
             IsVisible = false
         };
 
-        pauseBtn = CaptureUi.IconButton(CaptureIconKind.Pause, "暂停录屏");
+        pauseBtn = CaptureUi.IconButton(CaptureIconKind.Pause, Tr("recording.pauseRecording"));
         pauseBtn.Click += (_, _) => PauseRequested?.Invoke(this, EventArgs.Empty);
 
-        stopBtn = CaptureUi.TextButton("结束录屏", CaptureIconKind.Stop, tone: ButtonTone.Danger);
+        stopBtn = CaptureUi.TextButton(Tr("recording.stop"), CaptureIconKind.Stop, tone: ButtonTone.Danger);
         CaptureUi.Highlight(stopBtn, true, primary: true, tone: ButtonTone.Danger);
         stopBtn.Click += (_, _) =>
         {
             stopBtn.IsEnabled = false;
             pauseBtn.IsEnabled = false;
-            stopBtn.Content = "处理中…";
+            stopBtn.Content = Tr("recording.processing");
             timer.Stop();
             elapsed.Stop();
             StopRequested?.Invoke(this, EventArgs.Empty);
@@ -367,7 +367,7 @@ internal sealed class RecordingIndicator : Window
         dot.Opacity = 1.0;
         stateText.IsVisible = paused;
         pauseBtn.Content = CaptureIcons.Create(paused ? CaptureIconKind.Play : CaptureIconKind.Pause, 15);
-        string label = paused ? "继续录屏" : "暂停录屏";
+        string label = paused ? Tr("recording.resumeRecording") : Tr("recording.pauseRecording");
         CaptureUi.SetToolTip(pauseBtn, label);
         AutomationProperties.SetName(pauseBtn, label);
         CaptureUi.Highlight(pauseBtn, paused, tone: ButtonTone.Accent);

@@ -20,12 +20,12 @@ internal static class TopicLabels
     {
         var ink = colors.Tone(label switch
         {
-            "P1" or "紧急" => TopicTone.Red,
-            "P2" or "待确认" => TopicTone.Orange,
-            "P3" or "进行中" => TopicTone.Blue,
-            "已完成" => TopicTone.Green,
-            "重点" => TopicTone.Purple,
-            "待办" or "搁置" => TopicTone.Gray,
+            _ when label is "P1" || DefaultTitles.BadgeEquals(label, "紧急", "Urgent") => TopicTone.Red,
+            _ when label is "P2" || DefaultTitles.BadgeEquals(label, "待确认", "Pending") => TopicTone.Orange,
+            _ when label is "P3" || DefaultTitles.BadgeEquals(label, "进行中", "Doing") => TopicTone.Blue,
+            _ when DefaultTitles.BadgeEquals(label, "已完成", "Done") => TopicTone.Green,
+            _ when DefaultTitles.BadgeEquals(label, "重点", "Key") => TopicTone.Purple,
+            _ when DefaultTitles.BadgeEquals(label, "待办", "To-do") || DefaultTitles.BadgeEquals(label, "搁置", "Parked") => TopicTone.Gray,
             _ => TopicTone.Teal
         });
         return new Border

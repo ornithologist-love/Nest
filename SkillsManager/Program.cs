@@ -9,7 +9,16 @@ namespace SkillsManager;
 
 public sealed class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        L10n.Initialize();
+        Heron.ClientControls.Localization.ControlText.Use(L10n.Catalog.Language);
+        AvaloniaXamlLoader.Load(this);
+        foreach (var style in Styles.OfType<Semi.Avalonia.SemiTheme>())
+            style.Locale = L10n.Catalog.Language == Heron.ClientControls.Localization.TextCatalog.ChineseSimplified
+                ? System.Globalization.CultureInfo.GetCultureInfo("zh-CN")
+                : System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

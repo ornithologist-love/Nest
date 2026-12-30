@@ -1,0 +1,8 @@
+{
+  "import.column": { "zh-Hans": "列 {0}", "en": "Column {0}" },
+  "import.drawio": { "zh-Hans": "draw.io 图表", "en": "draw.io diagram" },
+  "import.diagram": { "zh-Hans": "图表", "en": "Diagram" },
+  "import.parseFailed": { "zh-Hans": "解析失败：{0}", "en": "Parse failed: {0}" },
+  "import.formatNote": { "zh-Hans": "格式：{0}", "en": "Format: {0}" },
+  "import.pathNote": { "zh-Hans": "路径：{0}", "en": "Path: {0}" }
+}

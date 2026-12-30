@@ -27,5 +27,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.1" />
     <AvaloniaResource Include="../../Assets/OpenMind.ico" Link="Assets/OpenMind.ico" />
     <AvaloniaResource Include="../../manual.md" Link="Assets/manual.md" />
+    <AvaloniaResource Include="../../manual.en.md" Link="Assets/manual.en.md" />
+    <HeronText Include="I18n/*.json" />
   </ItemGroup>
+  <Import Project="$(HeronSourceRoot)/Source/ClientControls/Localization.targets" />
 </Project>

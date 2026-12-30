@@ -15,6 +15,7 @@ public partial class MainWindowViewModel : CommunityToolkit.Mvvm.ComponentModel.
     private readonly ApplicationActions _applicationActionService;
     private readonly RecentFileStore _recentFileStore;
     private readonly string _dataDirectory;
+    internal string DataDirectory => _dataDirectory;
     private readonly HashSet<MindMapNode> _observedNodes = [];
     private bool _isApplyingMarkdown;
     private bool _isSyncingMarkdownFromTree;
@@ -56,11 +57,11 @@ public partial class MainWindowViewModel : CommunityToolkit.Mvvm.ComponentModel.
         RecentFiles = [];
 
         WatchTree();
-        StatusText = "就绪";
+        StatusText = Tr("status.ready");
         SelectedNode = Root;
         AutoLayout();
         SyncMarkdownFromTree();
-        RecordHistoryStep("空白脑图", initializing: true);
+        RecordHistoryStep(Tr("defaults.blankMap"), initializing: true);
         MarkDocumentClean();
         _ = LoadRecentFilesAsync();
         var explicitFiles = startupFilePaths is { Count: > 0 };
@@ -193,61 +194,61 @@ public partial class MainWindowViewModel : CommunityToolkit.Mvvm.ComponentModel.
 
     public bool IsOutlineMode => !IsMarkdownMode;
 
-    public string EditorPaneTitle => IsMarkdownMode ? MarkdownStatsSummary : "大纲";
+    public string EditorPaneTitle => IsMarkdownMode ? MarkdownStatsSummary : Tr("outline.title");
 
-    public string MarkdownOutlineStatus => $"{CountMarkdownLines(MarkdownText)} 行 · {CountMarkdownCharacters(MarkdownText)} 字";
+    public string MarkdownOutlineStatus => Tr("markdown.outlineStats", CountMarkdownLines(MarkdownText), CountMarkdownCharacters(MarkdownText));
 
     public string MarkdownStatsSummary => FormatText(
-        "Markdown · {0} 行 · {1} 字 · {2} 节点 · {3}",
+        Tr("markdown.stats"),
         CountMarkdownLines(MarkdownText),
         CountMarkdownCharacters(MarkdownText),
         NodeCount,
-        IsDirty ? "未保存" : "已保存");
+        IsDirty ? Tr("status.unsaved") : Tr("status.savedShort"));
 
-    public string NewFromTemplateText => "从模板新建";
+    public string NewFromTemplateText => Tr("files.newFromTemplate");
 
-    public string ProductPlanTemplateText => "产品方案";
+    public string ProductPlanTemplateText => Tr("template.productPlan.name");
 
-    public string ProductPlanTemplateDescriptionText => "适合梳理用户、目标、功能、体验和发布计划。";
+    public string ProductPlanTemplateDescriptionText => Tr("template.productPlan.menuDesc");
 
-    public string MeetingNotesTemplateText => "会议纪要";
+    public string MeetingNotesTemplateText => Tr("template.meeting.name");
 
-    public string MeetingNotesTemplateDescriptionText => "适合会前议题、会议结论、行动项和风险跟进。";
+    public string MeetingNotesTemplateDescriptionText => Tr("template.meeting.menuDesc");
 
-    public string StudyNotesTemplateText => "学习笔记";
+    public string StudyNotesTemplateText => Tr("template.study.name");
 
-    public string StudyNotesTemplateDescriptionText => "适合沉淀概念、资料、问题、案例和复盘。";
+    public string StudyNotesTemplateDescriptionText => Tr("template.study.menuDesc");
 
-    public string ToggleEditorToolTip => IsMarkdownMode ? "切换到大纲视图" : "切换到 Markdown 视图";
+    public string ToggleEditorToolTip => IsMarkdownMode ? Tr("view.toOutline") : Tr("view.toMarkdown");
 
-    public string CenterRootToolTip => $"定位到中心主题  {PrimaryCommandText} + L";
+    public string CenterRootToolTip => Tr("view.centerRoot", PrimaryCommandText);
 
-    public string ZoomOutToolTip => $"缩小  {PrimaryCommandText} + -";
+    public string ZoomOutToolTip => Tr("view.zoomOutTip", PrimaryCommandText);
 
-    public string ZoomInToolTip => $"放大  {PrimaryCommandText} + +";
+    public string ZoomInToolTip => Tr("view.zoomInTip", PrimaryCommandText);
 
-    public string ResetZoomToolTip => $"重置缩放  {PrimaryCommandText} + 0";
+    public string ResetZoomToolTip => Tr("view.resetZoomTip", PrimaryCommandText);
 
-    public string ToggleWorkspacePaneText => IsWorkspacePaneVisible ? "隐藏左侧视图" : "显示左侧视图";
+    public string ToggleWorkspacePaneText => IsWorkspacePaneVisible ? Tr("view.hideSidebar") : Tr("view.showSidebar");
 
-    public string ToggleWorkspacePaneToolTip => $"{(IsWorkspacePaneVisible ? "隐藏左侧视图" : "显示左侧视图")}  {PrimaryCommandText} + B";
+    public string ToggleWorkspacePaneToolTip => $"{(IsWorkspacePaneVisible ? Tr("view.hideSidebar") : Tr("view.showSidebar"))}  {PrimaryCommandText} + B";
 
     public string SelectedNodeSummary => SelectedNodes.Count > 1
-        ? $"已选 {SelectedNodes.Count} 个主题"
+        ? Tr("status.selectedTopics", SelectedNodes.Count)
         : SelectedNode is null
-        ? FormatText("{0} 个节点", NodeCount)
-        : FormatText("{0} 个节点 · 第 {1} 层 · {2} 个子节点", NodeCount, GetLevel(SelectedNode), SelectedNode.Children.Count(n => !n.Layout.Floating));
+        ? FormatText(Tr("status.nodeCount"), NodeCount)
+        : FormatText(Tr("status.nodeDetail"), NodeCount, GetLevel(SelectedNode), SelectedNode.Children.Count(n => !n.Layout.Floating));
 
     public int NodeCount => _observedNodes.Count;
-    public string OutlineStatus => $"{NodeCount} 个主题";
+    public string OutlineStatus => Tr("status.topicCount", NodeCount);
 
     public bool CanUndo => !IsPreview && HistoryIndex > 0;
 
     public bool CanRedo => !IsPreview && HistoryIndex >= 0 && HistoryIndex < History.Count - 1;
 
     public string HistorySummary => History.Count == 0
-        ? FormatText("步骤 {0}/{1}", 0, 0)
-        : FormatText("步骤 {0}/{1}", HistoryIndex + 1, History.Count);
+        ? FormatText(Tr("status.historyStep"), 0, 0)
+        : FormatText(Tr("status.historyStep"), HistoryIndex + 1, History.Count);
 
     public string WindowTitle => $"{DocumentTitle} - OpenMind";
 
@@ -260,8 +261,8 @@ public partial class MainWindowViewModel : CommunityToolkit.Mvvm.ComponentModel.
     public bool IsFolderEmpty => !HasFolderFiles;
 
     public string FolderSummary => HasFolderFiles
-        ? FormatText("{0} 个文件", FolderFiles.Count)
-        : "暂无文件";
+        ? FormatText(Tr("status.fileCount"), FolderFiles.Count)
+        : Tr("status.noFiles");
 
     public bool HasCurrentFile => !string.IsNullOrWhiteSpace(CurrentFilePath);
 

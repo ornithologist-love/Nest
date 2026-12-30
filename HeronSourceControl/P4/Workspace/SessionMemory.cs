@@ -28,16 +28,31 @@ internal sealed record ComparisonFocus(string ObjectId, bool IsDiagnostic, strin
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(WindowSessionState))]
+[JsonSerializable(typeof(PendingPreferences))]
 internal sealed partial class SessionJsonContext : JsonSerializerContext
 {
 }
 
-internal sealed class SessionMemory(string path)
+internal sealed record PendingPreferences(bool FoldersVisible = false, bool List = false, bool Expanded = false,
+    Dictionary<string, bool>? Overrides = null);
+
+internal sealed class SessionMemory(string path) : SessionMemory<WindowSessionState>(path, SessionJsonContext.Default.WindowSessionState)
+{
+    protected override WindowSessionState? Normalize(WindowSessionState state)
+    {
+        if (state.Tabs == null || state.Tabs.Any(tab => tab == null)) return null;
+        return state with { ActiveIndex = Math.Clamp(state.ActiveIndex, -1, state.Tabs.Length - 1) };
+    }
+}
+
+internal class SessionMemory<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : class
 {
     private readonly object gate = new();
     private byte[]? lastSaved;
 
-    internal WindowSessionState? Load()
+    protected virtual T? Normalize(T state) => state;
+
+    internal T? Load()
     {
         lock (gate)
         {
@@ -45,14 +60,8 @@ internal sealed class SessionMemory(string path)
             try
             {
                 using var file = File.OpenRead(path);
-                var state = JsonSerializer.Deserialize(file, SessionJsonContext.Default.WindowSessionState);
-                if (state?.Tabs == null || state.Tabs.Any(tab => tab == null)) return null;
-
-                var activeIndex = state.Tabs.Length == 0 || state.ActiveIndex < 0
-                    ? -1
-                    : Math.Clamp(state.ActiveIndex, 0, state.Tabs.Length - 1);
-                state = state with { ActiveIndex = activeIndex };
-                lastSaved = JsonSerializer.SerializeToUtf8Bytes(state, SessionJsonContext.Default.WindowSessionState);
+                if (JsonSerializer.Deserialize(file, type) is not { } raw || Normalize(raw) is not { } state) return null;
+                lastSaved = JsonSerializer.SerializeToUtf8Bytes(state, type);
                 return state;
             }
             catch (Exception error) when (error is JsonException || IsStorageError(error))
@@ -62,11 +71,11 @@ internal sealed class SessionMemory(string path)
         }
     }
 
-    internal void Save(WindowSessionState state)
+    internal void Save(T state)
     {
         lock (gate)
         {
-            var content = JsonSerializer.SerializeToUtf8Bytes(state, SessionJsonContext.Default.WindowSessionState);
+            var content = JsonSerializer.SerializeToUtf8Bytes(state, type);
             if (lastSaved is { } previous && content.AsSpan().SequenceEqual(previous)) return;
 
             string? ownedTemporary = null;

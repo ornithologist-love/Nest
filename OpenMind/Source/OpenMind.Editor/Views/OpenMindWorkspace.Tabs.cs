@@ -121,8 +121,8 @@ public partial class OpenMindWorkspace
         };
         close.AttachedToVisualTree += (_, _) => { tab.PropertyChanged += onTabChanged; SyncDirtyBadge(); };
         close.DetachedFromVisualTree += (_, _) => tab.PropertyChanged -= onTabChanged;
-        close.Bind(AutomationProperties.NameProperty, new Binding(nameof(DocumentTab.Name)) { StringFormat = "关闭 {0}" });
-        ToolTip.SetTip(close, "关闭标签页 · Ctrl+W");
+        close.Bind(AutomationProperties.NameProperty, new Binding(nameof(DocumentTab.Name)) { StringFormat = Tr("tabs.closeNamed") });
+        ToolTip.SetTip(close, Tr("tabs.closeTip"));
         close.Click += async (_, _) => { if (_viewModel is { } vm) await vm.CloseDocumentTabAsync(tab); };
 
         var header = new Border
@@ -137,10 +137,10 @@ public partial class OpenMindWorkspace
             if (_viewModel is { } vm) await vm.CloseDocumentTabAsync(tab);
         }, RoutingStrategies.Tunnel);
         var menu = new ContextMenu();
-        menu.Items.Add(MenuAction("关闭标签页", () => _viewModel?.CloseDocumentTabAsync(tab) ?? Task.CompletedTask));
-        var closeOthers = MenuAction("关闭其他标签页", () => _viewModel?.CloseOtherTabsAsync(tab) ?? Task.CompletedTask);
+        menu.Items.Add(MenuAction(Tr("tabs.close"), () => _viewModel?.CloseDocumentTabAsync(tab) ?? Task.CompletedTask));
+        var closeOthers = MenuAction(Tr("tabs.closeOthers"), () => _viewModel?.CloseOtherTabsAsync(tab) ?? Task.CompletedTask);
         menu.Items.Add(closeOthers);
-        var copyPath = MenuAction("复制文件路径", () => _viewModel?.CopyDocumentPathAsync(tab) ?? Task.CompletedTask);
+        var copyPath = MenuAction(Tr("tabs.copyPath"), () => _viewModel?.CopyDocumentPathAsync(tab) ?? Task.CompletedTask);
         menu.Items.Add(copyPath);
         menu.Opening += (_, _) =>
         {

@@ -1,0 +1,11 @@
+{
+  "pin.title": { "zh-Hans": "HeronSnapshot — 贴图", "en": "HeronSnapshot — Pin" },
+  "pin.automation": { "zh-Hans": "置顶截图", "en": "Pinned screenshot" },
+  "pin.copy": { "zh-Hans": "复制图像", "en": "Copy image" },
+  "pin.edit": { "zh-Hans": "继续编辑", "en": "Continue editing" },
+  "pin.actualSize": { "zh-Hans": "原始大小 (100%)", "en": "Actual size (100%)" },
+  "pin.close": { "zh-Hans": "关闭贴图", "en": "Close pin" },
+  "pin.createFailed": { "zh-Hans": "无法创建贴图窗口。", "en": "Could not create the pin window." },
+  "pin.clipboardBusy": { "zh-Hans": "剪贴板繁忙，请重试。", "en": "The clipboard is busy. Try again." },
+  "pin.copyFailed": { "zh-Hans": "无法复制图像：{0}", "en": "Could not copy the image: {0}" }
+}

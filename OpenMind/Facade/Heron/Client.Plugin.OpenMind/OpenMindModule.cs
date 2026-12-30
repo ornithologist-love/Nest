@@ -8,6 +8,7 @@ using Heron.ClientFramework.Abstractions;
 using Heron.ClientFramework.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using OpenMind.Views;
+using static OpenMind.L10n;
 
 namespace Heron.Plugins.OpenMind;
 
@@ -17,7 +18,7 @@ public sealed class OpenMindTabModule : OpenMindModule
     private readonly List<Task> _pendingFlushes = [];
 
     protected override void Register(IClientPluginContext context) =>
-        context.Export(new ClientPluginTab("脑图", "OrganizationHorizontal", CreateTab));
+        context.Export(new ClientPluginTab(Tr("refs.mindMap"), "OrganizationHorizontal", CreateTab));
 
     private ClientPluginTabView CreateTab(Action close)
     {
@@ -60,10 +61,10 @@ public sealed class OpenMindSidebarModule : OpenMindModule
 
     protected override void Register(IClientPluginContext context)
     {
-        var open = new ClientPluginCommand("heron.openmind.new-window", "新建脑图窗口", token =>
+        var open = new ClientPluginCommand("heron.openmind.new-window", Tr("plugin.newWindow"), token =>
             Dispatcher.UIThread.InvokeAsync(() => ShowEditorWindow(), DispatcherPriority.Normal, token).GetTask());
         _openEditor = context.RegisterCommand(open);
-        _page = context.RegisterPage(new ClientPluginPage("heron.openmind", "脑图", "OrganizationHorizontal", 62,
+        _page = context.RegisterPage(new ClientPluginPage("heron.openmind", Tr("refs.mindMap"), "OrganizationHorizontal", 62,
             CreatePage)
         {
             SidebarAction = open,
@@ -118,6 +119,7 @@ public abstract class OpenMindModule : IClientPluginModule
     public Task StartAsync(IClientPluginContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        global::OpenMind.L10n.Initialize(DataDirectory);
         if (OperatingSystem.IsWindows()) Register(context);
         return Task.CompletedTask;
     }
@@ -136,16 +138,16 @@ public abstract class OpenMindModule : IClientPluginModule
     {
         var openFile = new Button
         {
-            Content = "打开文件", Classes = { "contentButton", "buttonSecondary", "buttonSmall" },
+            Content = Tr("files.openFile"), Classes = { "contentButton", "buttonSecondary", "buttonSmall" },
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
-        ToolTip.SetTip(openFile, "打开脑图文件（Ctrl+O）");
+        ToolTip.SetTip(openFile, Tr("plugin.openTip"));
         openFile.Click += async (_, _) => await workspace.OpenDocumentAsync();
         var version = new TextBlock
         {
             Text = $"v{Version}", Classes = { "textMeta" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
-        ToolTip.SetTip(version, $"OpenMind 插件 {Version}");
+        ToolTip.SetTip(version, Tr("plugin.version", Version));
         var toolbar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 8,
             Children = { openFile, workspace.Header, version } };
         Grid.SetColumn(workspace.Header, 1);

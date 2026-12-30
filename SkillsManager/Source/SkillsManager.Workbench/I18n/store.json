@@ -1,0 +1,20 @@
+{
+  "store.rejectLink": { "zh-Hans": "不读取或覆盖链接：{0}", "en": "Links are not read or overwritten: {0}" },
+  "store.duplicateSkill": { "zh-Hans": "同名技能无法自动选择：{0}；{1}", "en": "Cannot choose among skills with the same name: {0}; {1}" },
+  "store.invalidSkillFolder": { "zh-Hans": "不是有效的技能目录：{0}", "en": "Not a valid skill folder: {0}" },
+  "store.versionChanged": { "zh-Hans": "版本已变化，请刷新后重试。", "en": "The version changed. Refresh and try again." },
+  "store.invalidName": { "zh-Hans": "目录名须为 1–64 个小写英文字母、数字或连字符，不允许 Windows 保留名称。", "en": "The folder name must be 1–64 lowercase letters, digits, or hyphens, and cannot be a Windows reserved name." },
+  "store.emptySkillMd": { "zh-Hans": "SKILL.md 不能为空。", "en": "SKILL.md cannot be empty." },
+  "store.editMismatch": { "zh-Hans": "编辑目标与选中的技能不一致。", "en": "The edit target does not match the selected skill." },
+  "store.skillChanged": { "zh-Hans": "技能已变化，请刷新后再编辑。", "en": "The skill changed. Refresh before editing." },
+  "store.copyChanged": { "zh-Hans": "复制期间技能发生变化。", "en": "The skill changed while it was being copied." },
+  "store.removeInvalid": { "zh-Hans": "移除目标不在指定安装位置，或与备份目录重叠。", "en": "The remove target is not in the specified install location, or it overlaps the backup folder." },
+  "store.backupVerifyRemove": { "zh-Hans": "备份校验失败，未移除。", "en": "Backup verification failed; nothing was removed." },
+  "store.targetChanged": { "zh-Hans": "目标已变化，请刷新后重试。", "en": "The target changed. Refresh and try again." },
+  "store.overlap": { "zh-Hans": "源、目标和备份目录不能重叠。", "en": "Source, target, and backup folders cannot overlap." },
+  "store.sourceChanged": { "zh-Hans": "源已变化，请刷新后重试。", "en": "The source changed. Refresh and try again." },
+  "store.sourceCopyChanged": { "zh-Hans": "复制期间源发生变化。", "en": "The source changed while it was being copied." },
+  "store.backupVerifyReplace": { "zh-Hans": "备份校验未通过，未替换目标。", "en": "Backup verification failed; the target was not replaced." },
+  "store.installRestoreFailed": { "zh-Hans": "安装和自动恢复失败；旧副本：{0}；另有备份：{1}。{2}", "en": "Install and automatic restore failed. Previous copy: {0}. Additional backup: {1}. {2}" },
+  "store.targetInvalid": { "zh-Hans": "目标已变化或不是技能目录，请刷新：{0}", "en": "The target changed or is not a skill folder. Refresh: {0}" }
+}

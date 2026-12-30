@@ -1,0 +1,16 @@
+{
+  "diff.added": { "zh-Hans": "新增", "en": "Added" },
+  "diff.removed": { "zh-Hans": "移除", "en": "Removed" },
+  "diff.modified": { "zh-Hans": "修改", "en": "Modified" },
+  "diff.none": { "zh-Hans": "无目录差异", "en": "No folder differences" },
+  "diff.identical": { "zh-Hans": "{0} 在 {1} 中的内容已完全一致。", "en": "{0} in {1} is already identical." },
+  "diff.incoming": { "zh-Hans": "即将写入：{0}", "en": "Incoming: {0}" },
+  "diff.current": { "zh-Hans": "当前目标（{0}）：{1}", "en": "Current target ({0}): {1}" },
+  "diff.changeCount": { "zh-Hans": "{0} 处文件变更", "en": "{0} file changes" },
+  "diff.title": { "zh-Hans": "差异对比 · {0} → {1}", "en": "Diff · {0} → {1}" },
+  "diff.allowOverwrite": { "zh-Hans": "允许覆盖此目标", "en": "Allow overwrite of this target" },
+  "diff.noLineDiff": { "zh-Hans": "文件内容无行级差异。", "en": "The file contents have no line-level differences." },
+  "diff.skipped": { "zh-Hans": "··· 省略 {0} 行未改动内容 ···", "en": "··· {0} unchanged lines omitted ···" },
+  "diff.tooLarge": { "zh-Hans": "[文件过大：{0}，已跳过文本对比]", "en": "[File too large: {0}; text comparison skipped]" },
+  "diff.binary": { "zh-Hans": "[二进制文件：{0}]", "en": "[Binary file: {0}]" }
+}

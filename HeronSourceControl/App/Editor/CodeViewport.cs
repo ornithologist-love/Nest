@@ -69,7 +69,7 @@ internal sealed partial class CodeView
             if (!labels.TryGetValue(count, out var label))
             {
                 if (labels.Count >= 128) labels.Clear();
-                string title = T($"↕  展开 {count} 行未改动内容", $"↕  Show {count} unchanged lines");
+                string title = Tr("editor.showUnchangedLines", count);
                 labels[count] = label = MeasureLine(title, owner.Editor.FontFamily, Math.Max(10, owner.Editor.FontSize - 1), Dim);
             }
             context.FillRectangle(Chrome, new Rect(0, y, owner.View.Bounds.Width, height));

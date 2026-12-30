@@ -139,7 +139,7 @@ internal sealed class AssetGraphCanvas : GraphViewport
             var focus = hovered?.Id ?? selection;
             bool focused = focus == wire.Route.From || focus == wire.Route.To;
             var color = DiffColor(wire.Kind) ?? PinColor(wire.Type);
-            bool dashed = wire.Kind == ComparisonKind.Removed || wire.Type == "软引用";
+            bool dashed = wire.Kind == ComparisonKind.Removed || wire.Type == AssetGraphWires.SoftWire;
             using var opacity = dc.PushOpacity(focused ? 1 : selection != null ? .32 : .86);
             double thickness = focused ? 3.4 : wire.Type == "exec" ? 2.6 : 2.1;
             dc.DrawGeometry(null, new Pen(color, thickness, dashed ? DashStyle.Dash : null), geometry);
@@ -180,15 +180,15 @@ internal sealed class AssetGraphCanvas : GraphViewport
         dc.DrawRectangle(Body, new Pen(outline, active ? 2.5 : change != null || match || card == hovered ? 1.8 : 1.25), rect);
         dc.DrawRectangle(accent, null, new Rect(rect.X + 12, rect.Y + 13, 3, 30));
         if (ZoomFactor < .16) return;
-        string tag = card.Warning != null ? "注意" : card.Kind switch
+        string tag = card.Warning != null ? Tr("diff.warning") : card.Kind switch
         {
-            ComparisonKind.Added => "新增", ComparisonKind.Removed => "移除", ComparisonKind.Modified => "修改", _ => "",
+            ComparisonKind.Added => Tr("diff.added"), ComparisonKind.Removed => Tr("diff.removed"), ComparisonKind.Modified => Tr("common.modified"), _ => "",
         };
         // Keep titles legible when a CL tree and the inspector share the window.
         // Fixed detail levels bound the number of cached text layouts while zooming.
         bool compact = ZoomFactor < .7;
         bool medium = ZoomFactor < .9;
-        double width = rect.Width - (tag == "" ? 34 : compact ? 60 : 80);
+        double width = rect.Width - (tag == "" ? 34 : compact ? 60 : 96);
         double titleSize = ZoomFactor < .43 ? 25 : compact ? 20 : medium ? 17 : 15;
         Label(dc, card.Title, rect.X + 24, rect.Y + (compact ? 27 - titleSize * .68 : 6), width, Text, titleSize, true);
         if (!compact)
@@ -198,14 +198,17 @@ internal sealed class AssetGraphCanvas : GraphViewport
             var fg = card.Warning != null ? Modified : change!;
             if (compact)
             {
-                var symbol = tag switch { "新增" => "+", "移除" => "−", "修改" => "Δ", _ => "!" };
+                var symbol = card.Warning != null ? "!" : card.Kind switch
+                {
+                    ComparisonKind.Added => "+", ComparisonKind.Removed => "−", ComparisonKind.Modified => "Δ", _ => "!",
+                };
                 Label(dc, symbol, rect.Right - 26, rect.Top + 12, 24, fg, 21, true);
             }
             else
             {
                 using (dc.PushOpacity(.12))
-                    dc.DrawRectangle(fg, null, new Rect(rect.Right - 47, rect.Top + 8, 37, 21));
-                Label(dc, tag, rect.Right - 41, rect.Top + 10, 32, fg, medium ? 13 : 12, true);
+                    dc.DrawRectangle(fg, null, new Rect(rect.Right - 70, rect.Top + 8, 60, 21));
+                Label(dc, tag, rect.Right - 64, rect.Top + 10, 54, fg, medium ? 13 : 12, true);
             }
         }
         if (box.Inputs.Length + box.Outputs.Length > 0)
@@ -268,7 +271,7 @@ internal sealed class AssetGraphCanvas : GraphViewport
     private IBrush PinColor(string category) => category switch
     {
         "exec" => Text, "bool" => Removed, "string" or "text" => GraphBrush("SyntaxStringBrush"), "name" or "class" => Violet,
-        "real" or "float" or "double" => Added, "int" or "int64" or "byte" or "软引用" => Aqua,
+        "real" or "float" or "double" => Added, "int" or "int64" or "byte" or AssetGraphWires.SoftWire => Aqua,
         "struct" => Modified, _ => Blue,
     };
 }

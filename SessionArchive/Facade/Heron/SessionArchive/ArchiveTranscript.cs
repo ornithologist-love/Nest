@@ -9,7 +9,7 @@ internal sealed record ArchiveTranscript(string Text, int[] SectionStarts, int M
         var text = new StringBuilder();
         var sections = new List<int>();
         var match = -1;
-        foreach (var message in ToolTranscript.Compact(messages, token))
+        foreach (var message in ToolTranscript.CompactDisplay(messages, token))
         {
             token.ThrowIfCancellationRequested();
             if (text.Length != 0)
@@ -17,7 +17,7 @@ internal sealed record ArchiveTranscript(string Text, int[] SectionStarts, int M
                 text.Append("\n\n");
                 sections.Add(text.Length);
             }
-            var role = message.Role switch { "user" or "assistant" or "tool" => ArchiveLibrary.Label(message.Role), _ => "消息" };
+            var role = message.Role switch { "user" or "assistant" or "tool" => ArchiveLibrary.DisplayLabel(message.Role), _ => Tr("archive.role.message") };
             if (message.Role == "tool") text.Append("> ");
             else text.Append("### ").Append(role).Append("\n\n");
             var at = match < 0 && query.Length > 0 ? message.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) : -1;

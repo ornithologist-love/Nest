@@ -1,0 +1,5 @@
+{
+  "plugin.newWindow": { "zh-Hans": "新建脑图窗口", "en": "New mind map window" },
+  "plugin.openTip": { "zh-Hans": "打开脑图文件（Ctrl+O）", "en": "Open a mind map file (Ctrl+O)" },
+  "plugin.version": { "zh-Hans": "OpenMind 插件 {0}", "en": "OpenMind plugin {0}" }
+}

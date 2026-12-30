@@ -36,8 +36,8 @@ internal sealed class TextDiffMinimap : Control
         Margin = new Thickness(4, 0, 0, 0);
         Focusable = false;
         Cursor = GrabCursor;
-        AutomationProperties.SetName(this, "文本改动分布");
-        ToolTip.SetTip(this, "改动分布 · 拖动滑块或点击跳转");
+        AutomationProperties.SetName(this, Tr("diff.textMinimap"));
+        ToolTip.SetTip(this, Tr("diff.textMinimapTip"));
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
     }
 

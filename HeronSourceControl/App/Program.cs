@@ -29,9 +29,14 @@ public partial class App : Application
             }
         }
         if (args is ["--install-p4v" or "--uninstall-p4v"])
+        {
+            L10n.Initialize();
             return RunP4VIntegration(args[0]);
+        }
+        // The JSON report is machine-read and keeps the library's default wording.
         if (args is ["--report", var left, var right, var report])
             return AssetDiffReport.Write(left, right, report, Console.Error.WriteLine);
+        L10n.Initialize();
         if (!TryPrepareLaunch(args, out var request)) return 1;
         var result = OperatingSystem.IsWindows()
             ? DesktopInstance.Run(AppInfo.ProductName, AppInfo.ProductName, request, _ => RunDesktop(request))
@@ -79,8 +84,15 @@ public partial class App : Application
 
     public override void Initialize()
     {
-        AvaloniaXamlLoader.Load(this);
         L10n.Initialize();
+        // Only the standalone executable owns the process formatting defaults.
+        System.Globalization.CultureInfo.CurrentCulture = L10n.Catalog.FormatCulture;
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = L10n.Catalog.FormatCulture;
+        Heron.ClientControls.Localization.ControlText.Use(L10n.Language);
+        AvaloniaXamlLoader.Load(this);
+        if (L10n.Language == Heron.ClientControls.Localization.TextCatalog.English)
+            foreach (var style in Styles)
+                if (style is Semi.Avalonia.SemiTheme theme) theme.Locale = new System.Globalization.CultureInfo("en-US");
         UI.ApplyTypography();
         ActualThemeVariantChanged += (_, _) => UI.Recolor();
         ApplyTheme();
@@ -137,9 +149,9 @@ public partial class App : Application
             exit = 0;
             win.Close();
         }
-        var ok = Btn(yesNo ? T("是", "Yes") : T("确定", "OK"), () => Respond(yesNo ? "yes" : field.Text ?? ""), true);
+        var ok = Btn(yesNo ? Tr("askpass.yes") : Tr("common.ok"), () => Respond(yesNo ? "yes" : field.Text ?? ""), true);
         ok.IsDefault = !yesNo;
-        var cancel = Btn(yesNo ? T("否", "No") : T("取消", "Cancel"), () => { if (yesNo) Respond("no"); else win.Close(); });
+        var cancel = Btn(yesNo ? Tr("askpass.no") : Tr("common.cancel"), () => { if (yesNo) Respond("no"); else win.Close(); });
         var buttons = Line(8, cancel, ok);
         buttons.HorizontalAlignment = H.Right;
         win.Content = Pad(Stack(12, Wrap(prompt), field, buttons), 18, 16);

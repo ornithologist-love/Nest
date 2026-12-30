@@ -29,7 +29,7 @@ public sealed class SkillsManagerModule : IClientPluginModule
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return Task.CompletedTask;
 
-        var open = new ClientPluginCommand("heron.skills-manager.new-window", "新建 Skills 管理器窗口", token =>
+        var open = new ClientPluginCommand("heron.skills-manager.new-window", L10n.Tr("app.command.newWindow"), token =>
             Dispatcher.UIThread.InvokeAsync(ShowStandaloneWindow, DispatcherPriority.Normal, token).GetTask());
         _openWindow = context.RegisterCommand(open);
         _page = context.RegisterPage(new ClientPluginPage(
@@ -71,7 +71,7 @@ public sealed class SkillsManagerModule : IClientPluginModule
         var workbench = new SkillsWorkbench(embeddedChrome: false);
         var window = new ShellWindow
         {
-            Title = $"Skills 管理器 · v{Version}",
+            Title = L10n.Tr("app.windowTitleVersion", Version),
             Width = 1180,
             Height = 780,
             MinWidth = 780,

@@ -84,7 +84,7 @@ internal static class P4PairDrag
             var label = source != null && Row(item) is T target && !ReferenceEquals(source, target)
                 ? describe(source, target) : null;
             if (label == null) item = null;
-            else hint.Text = $"松开{label}  ·  Esc 取消";
+            else hint.Text = Tr("controls.dropHint", label);
             highlighted = Row(item);
             if (item == marked) return;
             outline?.Dispose();

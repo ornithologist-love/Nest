@@ -81,14 +81,6 @@ public static class SnapshotHotkeys
         [SnapshotHotkeyAction.ToggleCapture] = "toggleCapture",
         [SnapshotHotkeyAction.ToggleRecording] = "toggleRecording"
     };
-    private static readonly Dictionary<SnapshotHotkeyAction, string> ActionTitles = new()
-    {
-        [SnapshotHotkeyAction.Capture] = "区域截图",
-        [SnapshotHotkeyAction.Window] = "窗口截图",
-        [SnapshotHotkeyAction.Desktop] = "全屏截图",
-        [SnapshotHotkeyAction.ToggleCapture] = "截图 / 结束录屏",
-        [SnapshotHotkeyAction.ToggleRecording] = "开始/结束录屏"
-    };
     private static readonly Dictionary<SnapshotHotkeyAction, string> ActionCommands = new()
     {
         [SnapshotHotkeyAction.Capture] = "capture",
@@ -105,14 +97,22 @@ public static class SnapshotHotkeys
          SnapshotHotkeyAction.ToggleCapture, SnapshotHotkeyAction.ToggleRecording];
 
     public static string ActionId(SnapshotHotkeyAction action) => ActionIds[action];
-    public static string ActionTitle(SnapshotHotkeyAction action) => ActionTitles[action];
+    public static string ActionTitle(SnapshotHotkeyAction action) => action switch
+    {
+        SnapshotHotkeyAction.Capture => Tr("hotkeys.action.capture"),
+        SnapshotHotkeyAction.Window => Tr("hotkeys.action.window"),
+        SnapshotHotkeyAction.Desktop => Tr("hotkeys.action.desktop"),
+        SnapshotHotkeyAction.ToggleCapture => Tr("hotkeys.action.toggleCapture"),
+        SnapshotHotkeyAction.ToggleRecording => Tr("hotkeys.action.toggleRecording"),
+        _ => ""
+    };
     public static string ActionDescription(SnapshotHotkeyAction action) => action switch
     {
-        SnapshotHotkeyAction.Capture => "打开截图选区",
-        SnapshotHotkeyAction.Window => "直接截取当前窗口",
-        SnapshotHotkeyAction.Desktop => "直接截取整个桌面",
-        SnapshotHotkeyAction.ToggleCapture => "打开截图；录屏中则结束录屏",
-        SnapshotHotkeyAction.ToggleRecording => "开始或结束录屏",
+        SnapshotHotkeyAction.Capture => Tr("hotkeys.desc.capture"),
+        SnapshotHotkeyAction.Window => Tr("hotkeys.desc.window"),
+        SnapshotHotkeyAction.Desktop => Tr("hotkeys.desc.desktop"),
+        SnapshotHotkeyAction.ToggleCapture => Tr("hotkeys.desc.toggleCapture"),
+        SnapshotHotkeyAction.ToggleRecording => Tr("hotkeys.desc.toggleRecording"),
         _ => ""
     };
     public static string ActionCommand(SnapshotHotkeyAction action) => ActionCommands[action];
@@ -131,7 +131,7 @@ public static class SnapshotHotkeys
         error = null;
         if (string.IsNullOrWhiteSpace(text))
         {
-            error = "快捷键不能为空。";
+            error = Tr("hotkeys.empty");
             return false;
         }
 
@@ -141,14 +141,14 @@ public static class SnapshotHotkeys
         {
             if (raw.Length == 0)
             {
-                error = "快捷键格式无效。";
+                error = Tr("hotkeys.badFormat");
                 return false;
             }
             if (TryParseModifier(raw, out var modifier))
             {
                 if ((modifiers & modifier) != 0)
                 {
-                    error = "快捷键包含重复的修饰键。";
+                    error = Tr("hotkeys.duplicateModifier");
                     return false;
                 }
                 modifiers |= modifier;
@@ -156,12 +156,12 @@ public static class SnapshotHotkeys
             }
             if (!TryParseKey(raw, out var parsedKey))
             {
-                error = $"不支持的按键：{raw}";
+                error = Tr("hotkeys.unsupportedKey", raw);
                 return false;
             }
             if (key != null)
             {
-                error = "快捷键只能包含一个主键。";
+                error = Tr("hotkeys.onePrimary");
                 return false;
             }
             key = parsedKey;
@@ -169,7 +169,7 @@ public static class SnapshotHotkeys
 
         if (key is not { } actualKey)
         {
-            error = "快捷键缺少主键。";
+            error = Tr("hotkeys.missingPrimary");
             return false;
         }
         return TryCreate(actualKey, modifiers, out hotkey, out error);
@@ -182,18 +182,18 @@ public static class SnapshotHotkeys
         error = null;
         if ((modifiers & ~KnownModifiers) != 0)
         {
-            error = "快捷键包含不支持的修饰键。";
+            error = Tr("hotkeys.unsupportedModifier");
             return false;
         }
         if (!KeyDisplayNames.ContainsKey(key))
         {
-            error = "不支持的快捷键按键。";
+            error = Tr("hotkeys.unsupportedHotkeyKey");
             return false;
         }
         bool functionKey = key is >= SnapshotHotkeyKey.F1 and <= SnapshotHotkeyKey.F24;
         if (modifiers == SnapshotHotkeyModifiers.None && key != SnapshotHotkeyKey.PrintScreen && !functionKey)
         {
-            error = "全局快捷键需要至少一个 Ctrl、Alt、Shift 或 Win 修饰键。";
+            error = Tr("hotkeys.needModifier");
             return false;
         }
         hotkey = new SnapshotHotkey(modifiers, key);
@@ -280,7 +280,7 @@ public static class SnapshotHotkeys
         {
             if (!TryParseAction(pair.Key, out var action))
             {
-                error = $"未知的截图快捷键动作：{pair.Key}";
+                error = Tr("hotkeys.unknownAction", pair.Key);
                 return false;
             }
             if (pair.Value == null) continue;
@@ -289,7 +289,7 @@ public static class SnapshotHotkeys
                 if (!TryParse(text, out var hotkey, out error)) return false;
                 if (seen.TryGetValue(hotkey, out var existing))
                 {
-                    error = $"快捷键 {Format(hotkey)} 已绑定到「{ActionTitle(existing)}」。";
+                    error = Tr("hotkeys.conflict", Format(hotkey), ActionTitle(existing));
                     return false;
                 }
                 seen[hotkey] = action;

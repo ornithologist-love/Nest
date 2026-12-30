@@ -1,0 +1,14 @@
+{
+  "markdown.outlineStats": { "zh-Hans": "{0} 行 · {1} 字", "en": "{0} lines · {1} characters" },
+  "markdown.stats": { "zh-Hans": "Markdown · {0} 行 · {1} 字 · {2} 节点 · {3}", "en": "Markdown · {0} lines · {1} characters · {2} nodes · {3}" },
+  "markdown.imageAlt": { "zh-Hans": "[图片：", "en": "[Picture: " },
+  "markdown.addBody": { "zh-Hans": "+ 正文", "en": "+ Body" },
+  "markdown.editTitle": { "zh-Hans": "编辑标题", "en": "Edit title" },
+  "markdown.addBodyAction": { "zh-Hans": "添加正文", "en": "Add body" },
+  "markdown.editBody": { "zh-Hans": "编辑正文", "en": "Edit body" },
+  "markdown.body": { "zh-Hans": "Markdown 正文", "en": "Markdown body" },
+  "markdown.source": { "zh-Hans": "源码", "en": "Source" },
+  "markdown.render": { "zh-Hans": "渲染", "en": "Render" },
+  "markdown.title": { "zh-Hans": "Markdown 标题", "en": "Markdown title" },
+  "markdown.sourceName": { "zh-Hans": "Markdown 源码", "en": "Markdown source" }
+}

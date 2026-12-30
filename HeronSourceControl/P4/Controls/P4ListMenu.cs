@@ -61,7 +61,7 @@ internal sealed class P4ListMenu
     }
 
     internal static string TimelineLabel(string path) =>
-        P4ChangelistSource.HasPictureHistory(path) ? "图片时间轴" : "时间轴 / 逐行作者";
+        P4ChangelistSource.HasPictureHistory(path) ? Tr("common.imageTimeline") : Tr("controls.timelineAuthors");
 
     internal void Group() => separator = true;
 
@@ -155,7 +155,7 @@ internal sealed class P4ListMenu
         {
             if (TopLevel.GetTopLevel(owner)?.Clipboard is not { } clipboard || string.IsNullOrEmpty(value)) return;
             await clipboard.SetTextAsync(value);
-            report("已复制到剪贴板。");
+            report(Tr("controls.copied"));
         }
         catch (Exception error) { report(error.GetBaseException().Message); }
     }

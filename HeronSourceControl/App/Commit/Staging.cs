@@ -5,13 +5,13 @@ internal sealed partial class WorkspaceView
     static bool IsStaged(Entry f) => f.Change.Conflict == null && f.Change.Staged != ChangeKind.Unmodified;
     static bool IsWorking(Entry f) => f.Change.Conflict == null && f.Change.Unstaged is not (ChangeKind.Unmodified or ChangeKind.Ignored);
     static string StageTitle(Side side, bool all = false) => side == Side.Index
-        ? all ? T("全部取消暂存", "Unstage All Changes") : T("取消暂存更改", "Unstage Changes")
-        : all ? T("全部暂存", "Stage All Changes") : T("暂存更改", "Stage Changes");
+        ? all ? Tr("commit.staging.unstageAllChanges") : Tr("commit.staging.unstageChanges")
+        : all ? Tr("commit.staging.stageAllChanges") : Tr("commit.staging.stageChanges");
 
     string StageHint(CommitRow row) => row.DirectoryPath is { } path
-        ? (row.Parent.Side == Side.Index ? T("取消暂存目录 ", "Unstage folder ") : T("暂存目录 ", "Stage folder ")) + path
+        ? (row.Parent.Side == Side.Index ? Tr("commit.staging.unstageFolder") : Tr("commit.staging.stageFolder")) + path
         : row.File == null && Empty(fileFilter.Text) != null
-        ? row.Parent.Side == Side.Index ? T("取消暂存筛选结果", "Unstage Filtered Changes") : T("暂存筛选结果", "Stage Filtered Changes")
+        ? row.Parent.Side == Side.Index ? Tr("commit.staging.unstageFilteredChanges") : Tr("commit.staging.stageFilteredChanges")
         : StageTitle(row.Parent.Side, row.File == null);
 
     void LayoutCommit()
@@ -19,9 +19,9 @@ internal sealed partial class WorkspaceView
         commitBody.RowDefinitions[0].MinHeight = 85;
         commitBody.RowDefinitions[2].MinHeight = 135;
         newGroup.IsVisible = !staging;
-        message.PlaceholderText = staging ? T("提交消息 (Ctrl+Enter)", "Message (Ctrl+Enter to commit)") : Tr("commit.message.placeholder");
-        Tip(commitButton, staging ? T("仅提交已暂存的更改", "Commit staged changes only") : Tr("commit.button.commit"));
-        Tip(commitPush, staging ? T("提交已暂存的更改并推送", "Commit staged changes and push") : Tr("commit.button.commitAndPush"));
+        message.PlaceholderText = staging ? Tr("commit.staging.messageCtrlEnterToCommit") : Tr("commit.message.placeholder");
+        Tip(commitButton, staging ? Tr("commit.staging.commitStagedChangesOnly") : Tr("commit.button.commit"));
+        Tip(commitPush, staging ? Tr("commit.staging.commitStagedChangesAndPush") : Tr("commit.button.commitAndPush"));
     }
 
     public void ApplyStaging(bool enabled)
@@ -51,7 +51,7 @@ internal sealed partial class WorkspaceView
         if (Busy || committing || !staging || files.Length == 0 || side == Side.Changelist) return;
         bool undo = side == Side.Index;
         if (!undo && files.Any(f => IsDirty(f.Key)))
-            throw new InvalidOperationException(T("请先保存要暂存的文件。", "Save the selected editors before staging."));
+            throw new InvalidOperationException(Tr("commit.staging.saveTheSelectedEditorsBefore"));
         var title = StageTitle(side, files.Length > 1);
         await ChangeIndex(title, files, (root, paths) => Task.Run(() =>
         {
@@ -76,14 +76,13 @@ internal sealed partial class WorkspaceView
         var chosen = DiscardCandidates();
         if (chosen.Length == 0)
         {
-            Notice(T("没有可还原的已跟踪文件。", "No tracked working tree changes to discard."));
+            Notice(Tr("commit.staging.noTrackedWorkingTreeChanges"));
             return;
         }
         if (chosen.Any(f => IsDirty(f.Key)))
-            throw new InvalidOperationException(T("请先保存选中的文件。", "Save the selected editors first."));
-        var title = T("放弃未暂存的更改", "Discard Unstaged Changes");
-        if (!await Forms.Confirm(host, title, T("以下文件将恢复到暂存区的版本。未暂存的修改会丢失。",
-            "Restore these files from the index? Unstaged changes will be lost.") +
+            throw new InvalidOperationException(Tr("commit.saveTheSelectedEditorsFirst"));
+        var title = Tr("commit.discardUnstagedChanges");
+        if (!await Forms.Confirm(host, title, Tr("commit.staging.restoreTheseFilesFromThe") +
             "\n\n" + string.Join("\n", chosen.Select(f => f.Root.Name + " / " + f.Path)), title)) return;
         await ChangeIndex(title, chosen, (root, paths) => Task.Run(() => root.Repo.DiscardUnstaged(paths)));
     }

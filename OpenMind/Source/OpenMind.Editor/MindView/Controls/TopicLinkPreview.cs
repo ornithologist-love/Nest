@@ -129,6 +129,6 @@ internal sealed class TopicLinkPreview : TextBlock
         {
             // 某些环境未配置默认浏览器。
         }
-        showMessage?.Invoke("无法在默认浏览器中打开此链接");
+        showMessage?.Invoke(Tr("topic.openLinkFailed"));
     }
 }

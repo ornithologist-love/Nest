@@ -46,7 +46,7 @@ public partial class WorkspaceOutlineView : UserControl
         RenderedMarkdown.SetModel(markdown && !_showSource ? _model : null);
         RenderedMarkdown.IsVisible = markdown && !_showSource;
         MarkdownEditor.IsVisible = markdown && _showSource;
-        ToggleMarkdownSource.Content = _showSource ? "渲染" : "源码";
+        ToggleMarkdownSource.Content = _showSource ? Tr("markdown.render") : Tr("markdown.source");
     }
 
     internal void CommitPendingMarkdownEdit() => RenderedMarkdown.CommitPendingEdit();

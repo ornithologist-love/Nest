@@ -35,17 +35,17 @@ public partial class MindMapEditor : UserControl
     public static readonly StyledProperty<string> CenterTopicPlaceholderProperty =
         AvaloniaProperty.Register<MindMapEditor, string>(
             nameof(CenterTopicPlaceholder),
-            "中心主题");
+            Tr("defaults.center"));
 
     public static readonly StyledProperty<string> TopicPlaceholderProperty =
         AvaloniaProperty.Register<MindMapEditor, string>(
             nameof(TopicPlaceholder),
-            "主题");
+            Tr("defaults.topic"));
 
     public static readonly StyledProperty<string> NotePlaceholderProperty =
         AvaloniaProperty.Register<MindMapEditor, string>(
             nameof(NotePlaceholder),
-            "备注");
+            Tr("defaults.note"));
 
     public static readonly DirectProperty<MindMapEditor, string> ZoomTextProperty =
         AvaloniaProperty.RegisterDirect<MindMapEditor, string>(

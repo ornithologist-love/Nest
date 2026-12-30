@@ -63,7 +63,7 @@ internal sealed class TextDiffModel
         var blocks = new List<AlignmentBlock>();
         var statistics = AlignSources(before, after, AppendBlock, token, out var approximate);
         return new(before.Lines, after.Lines, blocks.ToArray(), statistics, FormatChanges(document, before, after),
-            approximate ? "部分大范围变更仅标出区块，行数按当前对齐统计" : null, token);
+            approximate ? Tr("diff.approxAlign") : null, token);
 
         void AppendBlock(AlignmentBlock block)
         {
@@ -426,15 +426,15 @@ internal sealed class TextDiffModel
         if (document.LeftText == null || document.RightText == null) return null;
         var changes = new List<string>();
         if (document.LeftHasBom is { } oldBom && document.RightHasBom is { } newBom && oldBom != newBom)
-            changes.Add(newBom ? "新增 BOM" : "移除 BOM");
+            changes.Add(newBom ? Tr("diff.bomAdded") : Tr("diff.bomRemoved"));
         if (before.Endings != LineEnding.None && after.Endings != LineEnding.None && before.Endings != after.Endings)
-            changes.Add($"换行符 {EndingName(before.Endings)} → {EndingName(after.Endings)}");
-        else if (before.Endings == after.Endings && EndingName(before.Endings) == "混合" &&
+            changes.Add(Tr("diff.lineEndingChanged", EndingName(before.Endings), EndingName(after.Endings)));
+        else if (before.Endings == after.Endings && EndingName(before.Endings) == Tr("diff.mixedEndings") &&
                  before.LineEndings.Length == after.LineEndings.Length &&
                  !before.LineEndings.AsSpan().SequenceEqual(after.LineEndings))
-            changes.Add("混合换行符位置有变化");
+            changes.Add(Tr("diff.mixedEndingsMoved"));
         if (before.FinalNewline != after.FinalNewline)
-            changes.Add(after.FinalNewline ? "新增末尾换行" : "移除末尾换行");
+            changes.Add(after.FinalNewline ? Tr("diff.finalNewlineAdded") : Tr("diff.finalNewlineRemoved"));
         return changes.Count == 0 ? null : string.Join(" · ", changes);
     }
 
@@ -443,7 +443,7 @@ internal sealed class TextDiffModel
         LineEnding.Lf => "LF",
         LineEnding.Cr => "CR",
         LineEnding.CrLf => "CRLF",
-        _ => "混合",
+        _ => Tr("diff.mixedEndings"),
     };
 
     [Flags]
@@ -453,7 +453,7 @@ internal sealed class TextDiffModel
     {
         public static Source Read(string text, CancellationToken cancellationToken, bool split = true)
         {
-            if (text.Length > MaxCharacters) throw new InvalidDataException("文本超过 800 万字符，无法显示行对比。");
+            if (text.Length > MaxCharacters) throw new InvalidDataException(Tr("diff.textTooManyChars"));
             var lines = new List<string>();
             var lineEndings = new List<LineEnding>();
             var endings = LineEnding.None;
@@ -461,7 +461,7 @@ internal sealed class TextDiffModel
             while (start < text.Length)
             {
                 if ((lineEndings.Count & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
-                if (lineEndings.Count == MaxLines) throw new InvalidDataException("文本超过 10 万行，无法显示行对比。");
+                if (lineEndings.Count == MaxLines) throw new InvalidDataException(Tr("diff.textTooManyLines"));
                 var length = text.AsSpan(start).IndexOfAny('\r', '\n');
                 if (length < 0)
                 {

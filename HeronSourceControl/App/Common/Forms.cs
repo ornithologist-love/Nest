@@ -45,7 +45,7 @@ internal static class Forms
         var win = Dialog(title, width, height);
         var error = Wrap("", Red);
         error.IsVisible = false;
-        var ok = Btn(accept ?? T("确定", "OK"), () =>
+        var ok = Btn(accept ?? Tr("common.ok"), () =>
         {
             if (validate?.Invoke() is { Length: > 0 } reason)
             {
@@ -56,7 +56,7 @@ internal static class Forms
             win.Close(true);
         }, true);
         ok.IsDefault = true;
-        var back = Btn(T("取消", "Cancel"), () => win.Close(false));
+        var back = Btn(Tr("common.cancel"), () => win.Close(false));
         back.IsVisible = cancel;
         var actions = Line(8, back, ok);
         actions.HorizontalAlignment = H.Right;
@@ -85,7 +85,7 @@ internal static class Forms
         var field = Input(null, value, multi);
         if (multi) field.Height = 130;
         return await Show(owner, title, Field(label, field), action, focus: field,
-            validate: () => Empty(field.Text) == null ? T("请填写内容", "Enter a value") : null)
+            validate: () => Empty(field.Text) == null ? Tr("common.enterAValue") : null)
             ? Empty(field.Text) : null;
     }
 
@@ -102,7 +102,7 @@ internal static class Forms
     }
 
     public static Control PathField(TextBox box, bool directory = true) => Columns("*,Auto", box,
-        Tool(Icon.Folder, T("浏览", "Browse"), async () =>
+        Tool(Icon.Folder, Tr("common.browse"), async () =>
         {
             var w = (Window)TopLevel.GetTopLevel(box)!;
             var path = directory ? await Folder(w) : await OpenFile(w);
@@ -113,7 +113,7 @@ internal static class Forms
         Func<TItem, string> name, Func<TItem,Control>? template = null) where TItem : class
     {
         var win = Dialog(title, 530, 475);
-        var filter = Input(T("搜索", "Search"));
+        var filter = Input(Tr("ai.tool.search"));
         var values = items.ToArray();
         var list = List(template ?? (x => Pad(Label(name(x)), 6, 5)));
         void Update()

@@ -19,7 +19,7 @@ public partial class MainWindowViewModel
 
     public bool HasSelection => SelectedNodes.Count != 0;
     public bool CanResetPosition => !IsPreview && SelectedNodes.Any(HasRootOffset);
-    public string BoundaryCommandText => SelectedBoundary == 0 ? "添加外框" : "移除外框";
+    public string BoundaryCommandText => SelectedBoundary == 0 ? Tr("topic.addBoundary") : Tr("topic.removeBoundary");
 
     private int SelectedBoundary
     {
@@ -48,7 +48,7 @@ public partial class MainWindowViewModel
     {
         if (IsPreview) return;
         Root.Layout = Root.Layout with { Palette = palette };
-        RecordLayout("切换配色");
+        RecordLayout(Tr("history.palette"));
     }
 
     public void SetLine(BranchLine line)
@@ -62,7 +62,7 @@ public partial class MainWindowViewModel
             node.Layout = node.Layout with { Style = style with { Visual = visual } };
         }
         Root.Layout = Root.Layout with { Line = line };
-        RecordLayout("切换连线");
+        RecordLayout(Tr("history.lines"));
     }
 
     public void SetArrangement(MapArrangement arrangement)
@@ -73,7 +73,7 @@ public partial class MainWindowViewModel
         foreach (var node in _observedNodes)
             if (HasRootOffset(node)) ResetRootOffset(node);
         Root.Layout = Root.Layout with { Arrangement = arrangement };
-        RecordLayout(changed ? "切换排列方式" : "恢复自动排列");
+        RecordLayout(changed ? Tr("history.arrange") : Tr("history.relayout"));
     }
 
     public void StyleSelection(Func<TopicStyle, TopicStyle> update, string label)
@@ -121,7 +121,7 @@ public partial class MainWindowViewModel
             var style = node.Layout.Style;
             node.Layout = node.Layout with { Style = style with { Visual = (style.Visual ?? new TopicVisual()) with { Boundary = next } } };
         }
-        RecordLayout("修改分支外框");
+        RecordLayout(Tr("history.boundary"));
     }
 
     public void CopyFormatting(bool toChildren)
@@ -146,8 +146,8 @@ public partial class MainWindowViewModel
             node.Layout = node.Layout with { Style = style with { Shape = template.Shape, Tone = template.Tone, Visual = visual } };
             changed = true;
         }
-        if (changed) RecordLayout(toChildren ? "将格式应用到子主题" : "将格式应用到同级主题");
-        else ShowMessage(toChildren ? "没有可应用的子主题" : "没有可应用的同级主题");
+        if (changed) RecordLayout(toChildren ? Tr("history.applyChildren") : Tr("history.applySiblings"));
+        else ShowMessage(toChildren ? Tr("status.noChildren") : Tr("status.noSiblings"));
     }
 
     public void ShowMessage(string message) => StatusText = message;
@@ -158,7 +158,7 @@ public partial class MainWindowViewModel
         SelectNodes([node]);
         if (IsPreview) { node.TogglePreviewFold(); return; }
         node.Layout = node.Layout with { Collapsed = !node.IsCollapsed };
-        RecordLayout(node.IsCollapsed ? "折叠分支" : "展开分支");
+        RecordLayout(node.IsCollapsed ? Tr("topic.collapseBranch") : Tr("topic.expandBranch"));
     }
 
     public void ToggleBoundary()
@@ -175,7 +175,7 @@ public partial class MainWindowViewModel
                     node.Layout = node.Layout with { BoundaryId = 0, BoundaryComment = null,
                         Style = style.Visual == null ? style : style with { Visual = style.Visual with { Boundary = null } } };
                 }
-            RecordLayout("移除外框");
+            RecordLayout(Tr("topic.removeBoundary"));
             return;
         }
 
@@ -183,7 +183,7 @@ public partial class MainWindowViewModel
         var id = 1;
         while (ids.Contains(id)) id++;
         foreach (var node in SelectedNodes) node.Layout = node.Layout with { BoundaryId = id, BoundaryComment = null };
-        RecordLayout("添加外框");
+        RecordLayout(Tr("topic.addBoundary"));
     }
 
     public void SetBoundaryComment(int id, string? comment)
@@ -198,7 +198,7 @@ public partial class MainWindowViewModel
             node.Layout = node.Layout with { BoundaryComment = text };
             changed = true;
         }
-        if (changed) RecordLayout("修改外框注释");
+        if (changed) RecordLayout(Tr("history.boundaryComment"));
     }
 
     public void MoveOnCanvas(MindMapNode node, double deltaX, double deltaY)
@@ -208,14 +208,14 @@ public partial class MainWindowViewModel
         var layout = node.Layout with { OffsetX = node.Layout.OffsetX + deltaX, OffsetY = node.Layout.OffsetY + deltaY, Anchor = null };
         if (!layout.IsValid || layout == node.Layout) return;
         node.Layout = layout;
-        RecordLayout("移动根主题");
+        RecordLayout(Tr("history.moveRoot"));
     }
 
     public void ResetPosition()
     {
         if (!CanResetPosition) return;
         foreach (var node in SelectedNodes.Where(HasRootOffset)) ResetRootOffset(node);
-        RecordLayout("重置根主题位置");
+        RecordLayout(Tr("history.resetRoot"));
     }
 
     private bool HasRootOffset(MindMapNode node) => IsRoot(node) && (node.Layout.OffsetX != 0 || node.Layout.OffsetY != 0);

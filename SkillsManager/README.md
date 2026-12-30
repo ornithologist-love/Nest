@@ -15,4 +15,4 @@ dotnet publish SkillsManager/SkillsManager.csproj -c Release -r win-x64 --self-c
 dotnet run --project SkillsManager/Tests/SkillsManager.Smoke.csproj
 ```
 
-若需要使用其他 Heron 源码目录，可传 `-p:HeronSourceRoot=<Heron 仓根>`，打包插件时可向 `Build-Plugin.ps1` 传 `-HeronRoot`。发布产物位于 `Binaries/SkillsManager/`。 可在启动进程前将 `HERON_SKILLS_MANAGER_DATA_DIR` 设为绝对路径，隔离工作台配置、默认技能源和备份。工具目录仍按配置解析；验收时应把要写入的工具目录也指向测试路径。
+若需要使用其他 Heron 源码目录，可传 `-p:HeronSourceRoot=<Heron 仓根>`，打包插件时可向 `Build-Plugin.ps1` 传 `-HeronRoot`。发布产物位于 `Binaries/SkillsManager/`。 可在启动进程前将 `HERON_SKILLS_MANAGER_DATA_DIR` 设为绝对路径，隔离工作台配置、默认技能源和备份。工具目录仍按配置解析；验收时应把要写入的工具目录也指向测试路径。界面语言可在「工作区设置」中选择跟随系统、简体中文或 English，更改后需重启应用。

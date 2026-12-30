@@ -105,11 +105,11 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
         {
             AssetList.SelectedItem = null;
             if (attached) _ = ActivateSelectionAsync();
-            SetRefreshMessage($"CL {changelistNumber} 没有可定位的文件 {P4ChangelistSource.DisplayPath(depotPath)}。");
+            SetRefreshMessage(Tr("changelists.fileNotFound", changelistNumber, P4ChangelistSource.DisplayPath(depotPath)));
             return;
         }
         if (target.DepotPath != depotPath)
-            SetRefreshMessage($"{P4ChangelistSource.DisplayPath(depotPath)} 已移至 {P4ChangelistSource.DisplayPath(target.DepotPath)}。");
+            SetRefreshMessage(Tr("changelists.fileMoved", P4ChangelistSource.DisplayPath(depotPath), P4ChangelistSource.DisplayPath(target.DepotPath)));
         if (!visibleRows.Contains(target) || !displayItems.Contains(target))
         {
             updatingAssets = true;
@@ -144,7 +144,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
         updatingAssets = true;
         try
         {
-            activeCategory = string.IsNullOrWhiteSpace(state.Category) ? "全部" : state.Category;
+            activeCategory = ChangelistFileRow.NormalizeCategory(state.Category);
             AssetFilter.Text = state.Query ?? "";
         }
         finally
@@ -273,7 +273,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
             var isSelected = activeCategory == name;
             var btn = new Button
             {
-                Content = name == "全部" ? $"全部 {count}" : $"{name} {count}",
+                Content = name == "全部" ? Tr("changelists.categoryAllCount", count) : $"{ChangelistFileRow.CategoryDisplayName(name)} {count}",
                 Classes = { "contentButton", isSelected ? "buttonPrimary" : "buttonQuiet", "buttonSmall" },
             };
             btn.Click += (_, _) =>
@@ -314,8 +314,8 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
     {
         ChangeTitle.Text = changelistNumber == 0 ? "CL default" : $"CL {changelistNumber}";
         ChangeFileCount.Text = visibleRows.Count == allRows.Count
-            ? $"{allRows.Count} 个文件"
-            : $"{visibleRows.Count} / {allRows.Count} 个文件";
+            ? Tr("common.fileCount", allRows.Count)
+            : Tr("changelists.filteredFileCount", visibleRows.Count, allRows.Count);
 
         ResetStatsHeader();
     }
@@ -373,7 +373,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
     {
         var hasBody = descriptionBody != null;
         DescriptionQuoteHost.IsVisible = hasBody && descriptionExpanded;
-        DescriptionToggle.Content = descriptionExpanded ? "▾ 收起" : "▸ 详情";
+        DescriptionToggle.Content = descriptionExpanded ? Tr("changelists.collapseDetails") : Tr("changelists.details");
         ChangeQuote.Text = descriptionBody ?? "";
         DescriptionFade.IsVisible = false;
         DescriptionFold.IsVisible = false;
@@ -397,7 +397,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
         DescriptionQuoteClip.MaxHeight = QuoteClipLines * QuoteLineHeight;
         DescriptionFade.IsVisible = true;
         DescriptionFold.IsVisible = true;
-        DescriptionFold.Content = $"⋯ 还有 {hidden} 行";
+        DescriptionFold.Content = Tr("changelists.moreLines", hidden);
         UpdateDescriptionFade();
     }
 
@@ -827,8 +827,8 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
 
         var row = AssetList.SelectedItem as ChangelistFileRow ?? selected;
         var error = row?.Error;
-        LoadStatus.Text = row == null ? (allRows.Count == 0 ? "这个 CL 没有可比较的文件。" : "没有符合筛选条件的文件。")
-            : error == null ? "正在读取提交版本…" : "无法读取所选文件的版本。";
+        LoadStatus.Text = row == null ? (allRows.Count == 0 ? Tr("changelists.noComparableFiles") : Tr("changelists.noFilterMatch"))
+            : error == null ? Tr("changelists.readingRevision") : Tr("changelists.cannotReadRevision");
         var failed = error != null;
         LoadProgress.IsVisible = row != null && !failed;
         LoadErrorPanel.IsVisible = Retry.IsVisible = failed;
@@ -1054,8 +1054,8 @@ internal sealed class ChangelistDirRow(string name, string fullPath, int count, 
     public string Chevron => IsExpanded ? "▾" : "▸";
     public string CountLabel => Count.ToString(CultureInfo.InvariantCulture);
     public string Tooltip => FullPath.StartsWith("virtual:", StringComparison.Ordinal)
-        ? $"虚拟分组 · 按 CL 描述里的可读名聚合\n{Count} 个文件"
-        : $"//{FullPath}\n{Count} 个文件";
+        ? Tr("changelists.virtualGroupTip", Count)
+        : Tr("changelists.folderTip", FullPath, Count);
 }
 
 internal sealed class ChangelistFileRow(P4ChangelistAsset asset) : ChangelistRowItem
@@ -1245,11 +1245,41 @@ internal sealed class ChangelistFileRow(P4ChangelistAsset asset) : ChangelistRow
     public bool IsAdded => Asset.Left == null && (Asset.Right != null || Asset.UsesLocalRight);
     public bool IsRemoved => Asset.Left != null && Asset.Right == null && !Asset.UsesLocalRight;
     private bool IsMoved => Asset.Action == "move/add" && Asset.Left != null && (Asset.Right != null || Asset.UsesLocalRight);
-    public string ActionLabel => IsAdded ? "新增" : IsRemoved ? "删除" : IsMoved ? "移动" : "修改";
+    public string ActionLabel => IsAdded ? Tr("common.added") : IsRemoved ? Tr("common.deleted") : IsMoved ? Tr("common.moved") : Tr("common.modified");
     public Bitmap ActionIcon => P4VIcons.ForAction(Asset.Action, IsAdded, IsRemoved);
     public string CategoryLabel => Asset.IsText ? "文本" : Asset.IsImage ? "图片" : ClassifyAsset(DepotPath, FileName);
+    public string CategoryDisplay => CategoryDisplayName(CategoryLabel);
+
+    internal static string NormalizeCategory(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category)) return "全部";
+        foreach (var id in CategoryIds)
+            if (category == id || category == CategoryDisplayName(id)) return id;
+        return category;
+    }
+
+    internal static string CategoryDisplayName(string category) => category switch
+    {
+        "全部" => Tr("changelists.categoryAll"),
+        "文本" => Tr("common.text"),
+        "图片" => Tr("changelists.image"),
+        "关卡" => Tr("changelists.level"),
+        "材质" => Tr("common.material"),
+        "贴图" => Tr("common.texture"),
+        "模型" => Tr("common.model"),
+        "蓝图" => Tr("common.blueprint"),
+        "数据表" => Tr("changelists.dataTable"),
+        "配置" => Tr("changelists.config"),
+        "特效" => Tr("changelists.effect"),
+        "动画" => Tr("changelists.animation"),
+        "资产" => Tr("common.asset"),
+        _ => category,
+    };
+
+    private static readonly string[] CategoryIds =
+        ["全部", "文本", "图片", "关卡", "材质", "贴图", "模型", "蓝图", "数据表", "配置", "特效", "动画", "资产"];
     public string RevisionLabel => Asset.UsesLocalRight
-        ? (Asset.Left == null ? "本地新增" : $"{Revision(Asset.Left)} → 本地")
+        ? (Asset.Left == null ? Tr("changelists.localAdd") : Tr("changelists.revToLocal", Revision(Asset.Left)))
         : IsAdded ? Revision(Asset.Right)
         : IsRemoved ? Revision(Asset.Left)
         : $"{Revision(Asset.Left)} → {Revision(Asset.Right)}";
@@ -1268,8 +1298,8 @@ internal sealed class ChangelistFileRow(P4ChangelistAsset asset) : ChangelistRow
     /// <summary>行内只留图标、文件名和改动量，其余信息收进 tooltip。</summary>
     public string RowTooltip =>
         (HasDisplayName ? $"{displayName}\n" : "") +
-        $"{PathTooltip}\n{ActionLabel} · {CategoryLabel} · {RevisionLabel}" +
-        (HasStats ? ShowStats ? $"\n+{AddedLines}  −{RemovedLines}" : "\n行数无变化" : "");
+        $"{PathTooltip}\n{ActionLabel} · {CategoryDisplay} · {RevisionLabel}" +
+        (HasStats ? ShowStats ? $"\n+{AddedLines}  −{RemovedLines}" : Tr("changelists.noLineChange") : "");
 
     private static string ListDirectory(string depotPath)
     {
@@ -1280,7 +1310,7 @@ internal sealed class ChangelistFileRow(P4ChangelistAsset asset) : ChangelistRow
     }
 
     private static string Revision(P4AssetRevision? value) =>
-        value == null ? "无版本" : "#" + value.Revision.ToString(CultureInfo.InvariantCulture);
+        value == null ? Tr("changelists.noRevision") : "#" + value.Revision.ToString(CultureInfo.InvariantCulture);
 
     private static string ClassifyAsset(string depotPath, string name)
     {

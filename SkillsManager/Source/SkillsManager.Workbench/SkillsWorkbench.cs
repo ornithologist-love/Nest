@@ -27,7 +27,7 @@ public sealed partial class SkillsWorkbench : UserControl
     private readonly ComboBox scopeBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Height = 28, MinHeight = 28, FontSize = 12 };
     private readonly ListBox skillList = new();
     private readonly Border detailHost = new();
-    private readonly TextBlock catalogCount = HeronUi.Text("0 项", "textMeta", wrap: false);
+    private readonly TextBlock catalogCount = HeronUi.Text(Tr("catalog.count", 0), "textMeta", wrap: false);
     private readonly IconButton refreshButton;
     private readonly IconButton syncAllButton;
     private readonly TextBlock titleCountText = HeronUi.Text("", "textMeta", wrap: false);
@@ -68,7 +68,7 @@ public sealed partial class SkillsWorkbench : UserControl
 
     private sealed record Version(string Label, Skill Skill, Agent Location, bool IsSource = false)
     {
-        public override string ToString() => Label;
+        public override string ToString() => SkillLabels.Location(Label);
     }
 
     private sealed record SkillHealth(int InstalledCount, int SyncedCount, int UpdatableCount, int AttentionCount, int ConflictCount, bool InSource, bool Ambiguous);
@@ -97,13 +97,13 @@ public sealed partial class SkillsWorkbench : UserControl
         catch (Exception error)
         {
             settings = new();
-            Notify("配置读取失败", error.Message, ToastKind.Warning);
+            Notify(Tr("settings.loadFailed"), error.Message, ToastKind.Warning);
         }
 
-        footerSourceButton = HeronUi.Button(settings.SourceRoot, Glyph.Library, ButtonRole.Link, ButtonSize.Small, "点击打开工作区设置切换技能源");
+        footerSourceButton = HeronUi.Button(settings.SourceRoot, Glyph.Library, ButtonRole.Link, ButtonSize.Small, Tr("catalog.sourceTip"));
         footerSourceButton.Click += async (_, _) => await Run(WorkspaceSettings);
 
-        footerWarningButton = HeronUi.Button("", Glyph.Warning, ButtonRole.Link, ButtonSize.Small, "查看扫描问题详情");
+        footerWarningButton = HeronUi.Button("", Glyph.Warning, ButtonRole.Link, ButtonSize.Small, Tr("catalog.scanIssuesTip"));
         footerWarningButton.IsVisible = false;
         footerWarningButton.Bind(TemplatedControl.ForegroundProperty, new DynamicResourceExtension("WarningFgBrush"));
         footerWarningButton.Click += async (_, _) => await Run(ScanDetails);
@@ -112,29 +112,29 @@ public sealed partial class SkillsWorkbench : UserControl
         footerTrailing = footerWarningButton;
 
         // Left sidebar (catalog header + search + scope + skill list)
-        var newSkillBtn = HeronUi.Button(null, Glyph.Add, ButtonRole.Flat, ButtonSize.CompactIcon, "新建技能 (Ctrl+N)", iconSize: 15);
+        var newSkillBtn = HeronUi.Button(null, Glyph.Add, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("catalog.newSkill"), iconSize: 15);
         newSkillBtn.Click += async (_, _) => await Run(CreateSkill);
 
-        var importBtn = HeronUi.Button(null, Glyph.FolderAdd, ButtonRole.Flat, ButtonSize.CompactIcon, "导入技能文件夹", iconSize: 15);
+        var importBtn = HeronUi.Button(null, Glyph.FolderAdd, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("catalog.importFolder"), iconSize: 15);
         importBtn.Click += async (_, _) => await Run(ImportFolder);
 
-        syncAllButton = HeronUi.Button(null, Glyph.ArrowSync, ButtonRole.Flat, ButtonSize.CompactIcon, "一键同步所有可更新的技能", iconSize: 15);
+        syncAllButton = HeronUi.Button(null, Glyph.ArrowSync, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("catalog.syncAll"), iconSize: 15);
         syncAllButton.IsVisible = false;
         syncAllButton.ShowDot = true;
         syncAllButton.Bind(IconButton.DotBrushProperty, new DynamicResourceExtension("InfoIconBrush"));
         syncAllButton.Click += async (_, _) => await Run(SyncAllSafeUpdates);
 
-        refreshButton = HeronUi.Button(null, Glyph.ArrowClockwise, ButtonRole.Flat, ButtonSize.CompactIcon, "刷新技能目录 (F5)", iconSize: 15);
+        refreshButton = HeronUi.Button(null, Glyph.ArrowClockwise, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("catalog.refresh"), iconSize: 15);
         refreshButton.Click += async (_, _) => await Run(Refresh);
 
         var sideHeader = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(10, 6, 6, 4) };
-        var catalogTitle = HeronUi.Text("技能目录", "textBody", wrap: false);
+        var catalogTitle = HeronUi.Text(Tr("catalog.title"), "textBody", wrap: false);
         catalogTitle.FontWeight = FontWeight.SemiBold;
         catalogTitle.FontSize = 12.5;
         sideHeader.Children.Add(HeronUi.Row(6, catalogTitle, catalogCount));
         HeronUi.SetCol(sideHeader, HeronUi.Row(1, newSkillBtn, importBtn, syncAllButton, refreshButton), 1);
 
-        filterBox = HeronUi.SearchInput("搜索技能名称或描述…", out _);
+        filterBox = HeronUi.SearchInput(Tr("catalog.search"), out _);
         filterBox.TextChanged += (_, _) => RebuildList();
         scopeBox.SelectionChanged += (_, _) => { if (!rebuildingList) RebuildList(); };
 
@@ -162,7 +162,7 @@ public sealed partial class SkillsWorkbench : UserControl
 
         var splitter = new GridSplitter();
         splitter.Classes.Add("columnSplitter");
-        ToolTip.SetTip(splitter, "拖拽调整侧栏宽度");
+        ToolTip.SetTip(splitter, Tr("catalog.splitter"));
 
         columnsGrid.Children.Add(leftPane);
         HeronUi.SetCol(columnsGrid, splitter, 1);
@@ -174,16 +174,16 @@ public sealed partial class SkillsWorkbench : UserControl
             topGrid.Children.Add(CreateStandaloneTitleContent(includeBadge: false));
 
             var rightActions = HeronUi.Row(4);
-            var backupBtn = HeronUi.Button("备份", Glyph.History, ButtonRole.Flat, ButtonSize.Small, "查看备份历史与恢复");
+            var backupBtn = HeronUi.Button(Tr("settings.backups"), Glyph.History, ButtonRole.Flat, ButtonSize.Small, Tr("settings.backupsTip"));
             backupBtn.Click += async (_, _) => await Run(RestoreBackup);
-            var settingsBtn = HeronUi.Button("设置", Glyph.Settings, ButtonRole.Flat, ButtonSize.Small, "工作区与工具目录设置 (Ctrl+,)");
+            var settingsBtn = HeronUi.Button(Tr("settings.button"), Glyph.Settings, ButtonRole.Flat, ButtonSize.Small, Tr("settings.buttonTip"));
             settingsBtn.Click += async (_, _) => await Run(WorkspaceSettings);
             rightActions.Children.Add(backupBtn);
             rightActions.Children.Add(settingsBtn);
 
             if (onOpenNewWindow is not null)
             {
-                var popoutBtn = HeronUi.Button(null, Glyph.Open, ButtonRole.Flat, ButtonSize.CompactIcon, "在独立窗口打开 Skills 管理器");
+                var popoutBtn = HeronUi.Button(null, Glyph.Open, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("app.openStandalone"));
                 popoutBtn.Click += (_, _) => onOpenNewWindow();
                 rightActions.Children.Add(popoutBtn);
             }
@@ -225,7 +225,7 @@ public sealed partial class SkillsWorkbench : UserControl
 
     public Control CreateStandaloneTitleContent(bool includeBadge = true)
     {
-        var titleText = HeronUi.Text("Skills 管理器", "textBody", wrap: false);
+        var titleText = HeronUi.Text(Tr("app.title"), "textBody", wrap: false);
         titleText.FontWeight = FontWeight.SemiBold;
         titleText.FontSize = 13;
 
@@ -246,17 +246,17 @@ public sealed partial class SkillsWorkbench : UserControl
     }
 
     public Control CreateStandaloneTitleActions() => HeronUi.Row(6,
-        HeronUi.TitleAction(Glyph.History, "备份", "查看备份历史与恢复", () => _ = Run(RestoreBackup)),
-        HeronUi.TitleAction(Glyph.Settings, "设置", "工作区与工具目录设置 (Ctrl+,)", () => _ = Run(WorkspaceSettings)));
+        HeronUi.TitleAction(Glyph.History, Tr("settings.backups"), Tr("settings.backupsTip"), () => _ = Run(RestoreBackup)),
+        HeronUi.TitleAction(Glyph.Settings, Tr("settings.button"), Tr("settings.buttonTip"), () => _ = Run(WorkspaceSettings)));
 
     public Task RefreshAsync() => Run(Refresh);
 
     public void PersistState() => TryPersistSidebarWidth();
 
     public Task<bool> ConfirmCloseAsync() => ShowDialogAsync(
-        "关闭技能管理器",
-        HeronUi.Text($"当前有 {drafts.Count} 份未保存的文档草稿。关闭将丢弃这些草稿，磁盘上的 SKILL.md 保持不变。"),
-        "丢弃并关闭",
+        Tr("app.closeTitle"),
+        HeronUi.Text(Tr("app.closeDrafts", drafts.Count)),
+        Tr("app.discardAndClose"),
         ButtonRole.DangerSolid,
         Glyph.Dismiss,
         Glyph.Warning,
@@ -340,7 +340,7 @@ public sealed partial class SkillsWorkbench : UserControl
         try { await action(); }
         catch (Exception error)
         {
-            Notify("操作失败", error.Message, ToastKind.Error);
+            Notify(Tr("common.failed"), error.Message, ToastKind.Error);
         }
         finally
         {
@@ -359,7 +359,7 @@ public sealed partial class SkillsWorkbench : UserControl
 
     private async Task ChooseSource()
     {
-        var folder = await Pick("选择唯一技能源目录（例如仓库的 skills 子目录）");
+        var folder = await Pick(Tr("settings.pickSource"));
         if (folder is not null) await SetSource(folder);
     }
 
@@ -368,10 +368,10 @@ public sealed partial class SkillsWorkbench : UserControl
         var root = SkillStore.Full(folder ?? Settings.DefaultSourceRoot);
         SkillStore.CheckPath(root);
         if (SkillStore.Overlaps(root, BackupRoot) || settings.Agents().Any(a => SkillStore.Overlaps(root, a.Root)))
-            throw new IOException("源目录不能与备份或工具安装目录重叠。");
+            throw new IOException(Tr("settings.sourceOverlap"));
         settings.Source = folder is null ? null : root;
         settings.Save();
-        Notify("技能源已切换", $"{settings.SourceRoot}（未移动或复制任何文件）", ToastKind.Success);
+        Notify(Tr("settings.sourceChanged"), Tr("settings.sourceChangedDetail", settings.SourceRoot), ToastKind.Success);
         await Refresh();
     }
 
@@ -386,9 +386,9 @@ public sealed partial class SkillsWorkbench : UserControl
             installed++;
             if (!inSource) continue;
             var st = VersionState(upstream, copy, agent.Root, name);
-            if (st == "与源一致") synced++;
-            else if (st == "可更新") updatable++;
-            else if (st.StartsWith("冲突")) conflict++;
+            if (st == SkillLabels.StatusInSync) synced++;
+            else if (st == SkillLabels.StatusUpdatable) updatable++;
+            else if (SkillLabels.IsConflict(st)) conflict++;
             else attention++;
         }
         return new(installed, synced, updatable, attention, conflict, inSource, ambiguous);
@@ -435,23 +435,23 @@ public sealed partial class SkillsWorkbench : UserControl
         {
             var draftMark = new Border { Width = 5, Height = 5, VerticalAlignment = VerticalAlignment.Center };
             draftMark.Bind(Border.BackgroundProperty, new DynamicResourceExtension("WarningIconBrush"));
-            ToolTip.SetTip(draftMark, "有未保存草稿");
+            ToolTip.SetTip(draftMark, Tr("catalog.draftTip"));
             indicators.Children.Add(draftMark);
         }
         if (health.ConflictCount > 0 || health.Ambiguous)
-            indicators.Children.Add(HeronUi.CountPill(health.Ambiguous ? "冲突" : $"冲突 {health.ConflictCount}", "warning"));
+            indicators.Children.Add(HeronUi.CountPill(health.Ambiguous ? Tr("catalog.conflict") : Tr("catalog.conflictCount", health.ConflictCount), "warning"));
         else if (health.UpdatableCount > 0)
-            indicators.Children.Add(HeronUi.CountPill($"更新 {health.UpdatableCount}", "accent"));
+            indicators.Children.Add(HeronUi.CountPill(Tr("catalog.updateCount", health.UpdatableCount), "accent"));
         else if (health.AttentionCount > 0)
-            indicators.Children.Add(HeronUi.CountPill($"差异 {health.AttentionCount}", "warning"));
+            indicators.Children.Add(HeronUi.CountPill(Tr("catalog.diffCount", health.AttentionCount), "warning"));
         else if (!health.InSource)
-            indicators.Children.Add(HeronUi.CountPill("未纳管"));
+            indicators.Children.Add(HeronUi.CountPill(Tr("status.unmanaged")));
         HeronUi.SetCol(titleRow, indicators, 1);
 
         var desc = descriptions.GetValueOrDefault(name, "");
         var subText = string.IsNullOrEmpty(desc)
-            ? (health.InSource ? $"已装 {health.InstalledCount} 个工具" : $"仅在 {health.InstalledCount} 个工具中")
-            : $"{health.InstalledCount} 工具 · {desc}";
+            ? (health.InSource ? Tr("catalog.installedTools", health.InstalledCount) : Tr("catalog.onlyInTools", health.InstalledCount))
+            : Tr("catalog.toolsAndDesc", health.InstalledCount, desc);
         var sub = HeronUi.Text(subText, "textMeta", ellipsis: true);
 
         var textCol = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { titleRow, sub } };
@@ -480,21 +480,21 @@ public sealed partial class SkillsWorkbench : UserControl
         if (primarySkill is not null)
         {
             var version = inSource
-                ? new Version("技能源", upstream!, SourceLocation(upstream), IsSource: true)
+                ? new Version(SkillLabels.SourceName, upstream!, SourceLocation(upstream), IsSource: true)
                 : targets.Where(t => t.Snapshot.Skills.ContainsKey(name))
                     .Select(t => new Version(t.Agent.Name, t.Snapshot.Skills[name], t.Agent))
                     .First();
 
-            menu.Items.Add(MenuItem(inSource ? "从源下发到工具…" : "复制到其他工具…", Glyph.ArrowUpload, () => _ = Run(() => Deploy(version))));
+            menu.Items.Add(MenuItem(inSource ? Tr("skill.deployFromSourceMenu") : Tr("skill.copyToOtherTools"), Glyph.ArrowUpload, () => _ = Run(() => Deploy(version))));
             if (!inSource && source.Ambiguous?.Contains(name) != true)
-                menu.Items.Add(MenuItem("收录到技能源", Glyph.ArrowImport, () => _ = Run(() => Transfer(primarySkill, [(SourceLocation(null, name), null)]))));
+                menu.Items.Add(MenuItem(Tr("skill.adoptMenu"), Glyph.ArrowImport, () => _ = Run(() => Transfer(primarySkill, [(SourceLocation(null, name), null)]))));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuItem("打开目录", Glyph.FolderOpen, () => _ = Run(() => OpenPath(primarySkill.Folder))));
-            menu.Items.Add(MenuItem("复制路径", Glyph.Copy, () => _ = CopyTextAsync(primarySkill.Folder, "技能路径")));
+            menu.Items.Add(MenuItem(Tr("skill.openFolder"), Glyph.FolderOpen, () => _ = Run(() => OpenPath(primarySkill.Folder))));
+            menu.Items.Add(MenuItem(Tr("skill.copyPath"), Glyph.Copy, () => _ = CopyTextAsync(primarySkill.Folder, Tr("skill.pathLabel"))));
             if (inSource)
             {
                 menu.Items.Add(new Separator());
-                menu.Items.Add(MenuItem("从技能源移除…", Glyph.Delete, () => _ = Run(() => Remove(version))));
+                menu.Items.Add(MenuItem(Tr("skill.removeFromSourceMenu"), Glyph.Delete, () => _ = Run(() => Remove(version))));
             }
         }
         return menu;
@@ -508,8 +508,8 @@ public sealed partial class SkillsWorkbench : UserControl
     }
 
     private string BuildScanSummaryText() =>
-        $"技能源：{settings.SourceRoot}  ·  {targets.Length} 个 Agent  ·  源 {source.Skills.Count} 项" +
-        (scanWarnings.Length == 0 ? "" : $"  ·  {scanWarnings.Length} 个扫描问题");
+        Tr("settings.scanSummary", settings.SourceRoot, targets.Length, source.Skills.Count) +
+        (scanWarnings.Length == 0 ? "" : Tr("settings.scanSummaryIssues", scanWarnings.Length));
 
     private async Task Refresh()
     {
@@ -547,24 +547,24 @@ public sealed partial class SkillsWorkbench : UserControl
                 needAttentionSkills++;
         }
 
-        titleCountText.Text = $"{allNames.Length} 技能";
+        titleCountText.Text = Tr("catalog.skillCount", allNames.Length);
         syncAllButton.IsVisible = totalSafeUpdates > 0;
-        ToolTip.SetTip(syncAllButton, $"一键同步 {totalSafeUpdates} 处可更新的 Agent 副本");
+        ToolTip.SetTip(syncAllButton, Tr("catalog.syncAllTip", totalSafeUpdates));
 
         footerSourceButton.Text = settings.SourceRoot;
-        ToolTip.SetTip(footerSourceButton, $"当前技能源：{settings.SourceRoot}（点击切换）");
-        footerSummary.Text = $"{targets.Length} 个 Agent  ·  源 {source.Skills.Count} 项";
+        ToolTip.SetTip(footerSourceButton, Tr("catalog.currentSourceTip", settings.SourceRoot));
+        footerSummary.Text = Tr("catalog.footerSummary", targets.Length, source.Skills.Count);
         footerWarningButton.IsVisible = scanWarnings.Length > 0;
-        footerWarningButton.Text = $"{scanWarnings.Length} 个扫描问题";
+        footerWarningButton.Text = Tr("catalog.scanIssues", scanWarnings.Length);
 
         var unmanagedCount = allNames.Count(n => !source.Skills.ContainsKey(n));
         var chosenKey = (scopeBox.SelectedItem as ScopeOption)?.Key ?? "all";
         var scopes = new List<ScopeOption>
         {
-            new("all", $"全部技能 ({allNames.Length})"),
-            new("attention", $"需处理 / 有差异 ({needAttentionSkills})"),
-            new("managed", $"已纳管 · 源内 ({source.Skills.Count})"),
-            new("unmanaged", $"未纳管 · 仅工具 ({unmanagedCount})")
+            new("all", Tr("scope.all", allNames.Length)),
+            new("attention", Tr("scope.attention", needAttentionSkills)),
+            new("managed", Tr("scope.managed", source.Skills.Count)),
+            new("unmanaged", Tr("scope.unmanaged", unmanagedCount))
         };
         foreach (var (agent, snap) in targets)
             scopes.Add(new("agent:" + agent.Name, $"{agent.Name} ({snap.Skills.Count})"));
@@ -611,7 +611,7 @@ public sealed partial class SkillsWorkbench : UserControl
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        catalogCount.Text = $"{display.Length} 项";
+        catalogCount.Text = Tr("catalog.count", display.Length);
         rebuildingList = true;
         try
         {
@@ -639,7 +639,7 @@ public sealed partial class SkillsWorkbench : UserControl
 
         source.Skills.TryGetValue(name, out var upstream);
         List<Version> versions = [];
-        if (upstream is not null) versions.Add(new("技能源", upstream, SourceLocation(upstream), IsSource: true));
+        if (upstream is not null) versions.Add(new(SkillLabels.SourceName, upstream, SourceLocation(upstream), IsSource: true));
         foreach (var (agent, snapshot) in targets)
             if (snapshot.Skills.TryGetValue(name, out var installed))
                 versions.Add(new(agent.Name, installed, agent));
@@ -658,7 +658,7 @@ public sealed partial class SkillsWorkbench : UserControl
         {
             ItemsSource = versions,
             SelectedIndex = Math.Max(0, initialIdx),
-            MinWidth = 144,
+            MinWidth = 168,
             Height = 26,
             MinHeight = 26,
             FontSize = 12
@@ -668,13 +668,13 @@ public sealed partial class SkillsWorkbench : UserControl
         var detailGrid = new Grid { RowDefinitions = new("Auto,*") };
 
         // Header actions: ALL uniform 28px sharp square buttons (KsfSourceControl style)
-        var deployBtn = HeronUi.Button("从源下发…", Glyph.ArrowUpload, ButtonRole.Success, ButtonSize.Medium);
+        var deployBtn = HeronUi.Button(Tr("skill.deployFromSource"), Glyph.ArrowUpload, ButtonRole.Success, ButtonSize.Medium);
         deployBtn.Click += async (_, _) =>
         {
             if (versionSelector.SelectedItem is Version v) await Run(() => Deploy(v));
         };
 
-        var adoptBtn = HeronUi.Button("收录到源", Glyph.ArrowImport, ButtonRole.Secondary, ButtonSize.Medium, "将当前副本收录为权威技能源");
+        var adoptBtn = HeronUi.Button(Tr("skill.adopt"), Glyph.ArrowImport, ButtonRole.Secondary, ButtonSize.Medium, Tr("skill.adoptTip"));
         adoptBtn.IsVisible = upstream is null && source.Ambiguous?.Contains(name) != true;
         adoptBtn.Click += async (_, _) =>
         {
@@ -682,19 +682,19 @@ public sealed partial class SkillsWorkbench : UserControl
                 await Run(() => Transfer(v.Skill, [(SourceLocation(null, name), null)]));
         };
 
-        var openFolderBtn = HeronUi.Button(null, Glyph.FolderOpen, ButtonRole.Flat, ButtonSize.Icon, "在资源管理器中打开目录");
+        var openFolderBtn = HeronUi.Button(null, Glyph.FolderOpen, ButtonRole.Flat, ButtonSize.Icon, Tr("skill.openInExplorer"));
         openFolderBtn.Click += async (_, _) =>
         {
             if (versionSelector.SelectedItem is Version v) await Run(() => OpenPath(v.Skill.Folder));
         };
 
-        var copyPathBtn = HeronUi.Button(null, Glyph.Copy, ButtonRole.Flat, ButtonSize.Icon, "复制技能目录路径");
+        var copyPathBtn = HeronUi.Button(null, Glyph.Copy, ButtonRole.Flat, ButtonSize.Icon, Tr("skill.copyFolderPath"));
         copyPathBtn.Click += async (_, _) =>
         {
-            if (versionSelector.SelectedItem is Version v) await CopyTextAsync(v.Skill.Folder, "技能路径");
+            if (versionSelector.SelectedItem is Version v) await CopyTextAsync(v.Skill.Folder, Tr("skill.pathLabel"));
         };
 
-        var removeBtn = HeronUi.Button(null, Glyph.Delete, ButtonRole.DangerIcon, ButtonSize.Icon, "移除或卸载当前选中版本");
+        var removeBtn = HeronUi.Button(null, Glyph.Delete, ButtonRole.DangerIcon, ButtonSize.Icon, Tr("skill.removeOrUninstall"));
         removeBtn.Click += async (_, _) =>
         {
             if (versionSelector.SelectedItem is Version v) await Run(() => Remove(v));
@@ -703,7 +703,7 @@ public sealed partial class SkillsWorkbench : UserControl
         var headerTitleRow = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 12 };
         var titleLeft = HeronUi.Row(8,
             HeronUi.Text(name, "textPageTitle", ellipsis: true),
-            HeronUi.StatusBadge(source.Ambiguous?.Contains(name) == true ? "冲突 · 同名目录" : upstream is null ? "未纳管" : "已纳管"));
+            HeronUi.StatusBadge(source.Ambiguous?.Contains(name) == true ? SkillLabels.StatusNameConflict : upstream is null ? SkillLabels.StatusUnmanaged : SkillLabels.StatusManaged));
         headerTitleRow.Children.Add(titleLeft);
         HeronUi.SetCol(headerTitleRow, HeronUi.Row(2,
             adoptBtn,
@@ -738,15 +738,15 @@ public sealed partial class SkillsWorkbench : UserControl
                     _ => docView
                 };
             },
-            ("doc", Glyph.DocumentEdit, "文档", null),
-            ("installs", Glyph.Apps, "安装位置", installedCount.ToString()),
-            ("files", Glyph.FolderOpen, "目录文件", null));
+            ("doc", Glyph.DocumentEdit, Tr("skill.tab.doc"), null),
+            ("installs", Glyph.Apps, Tr("skill.tab.installs"), installedCount.ToString()),
+            ("files", Glyph.FolderOpen, Tr("skill.tab.files"), null));
 
         // Flush IDE tab strip on the left, compact version + path meta on the right
         var controlRow = new Grid { ColumnDefinitions = new("Auto,*,Auto,Auto"), ColumnSpacing = 10, Margin = new Thickness(0, 6, 0, 0) };
         controlRow.Children.Add(tabSwitch);
         HeronUi.SetCol(controlRow, pathLabel, 1);
-        HeronUi.SetCol(controlRow, HeronUi.Text("版本", "textMeta", wrap: false), 2);
+        HeronUi.SetCol(controlRow, HeronUi.Text(Tr("skill.version"), "textMeta", wrap: false), 2);
         HeronUi.SetCol(controlRow, versionSelector, 3);
 
         var headerStack = new StackPanel { Spacing = 2, Children = { headerTitleRow, controlRow } };
@@ -765,25 +765,25 @@ public sealed partial class SkillsWorkbench : UserControl
 
         var savedLabel = HeronUi.Row(4,
             HeronUi.Icon(Glyph.Checkmark, 13, "FgMetaBrush"),
-            HeronUi.Text("已保存", "textMeta", wrap: false));
-        var saveBtn = HeronUi.Button("保存草稿", Glyph.Save, ButtonRole.Primary, ButtonSize.Small, "保存 SKILL.md (Ctrl+S)");
+            HeronUi.Text(Tr("skill.saved"), "textMeta", wrap: false));
+        var saveBtn = HeronUi.Button(Tr("skill.saveDraft"), Glyph.Save, ButtonRole.Primary, ButtonSize.Small, Tr("skill.saveTip"));
         saveBtn.IsVisible = false;
-        var discardBtn = HeronUi.Button("丢弃", Glyph.ArrowUndo, ButtonRole.Flat, ButtonSize.Small, "丢弃未保存的修改");
+        var discardBtn = HeronUi.Button(Tr("skill.discard"), Glyph.ArrowUndo, ButtonRole.Flat, ButtonSize.Small, Tr("skill.discardTip"));
         discardBtn.IsVisible = false;
-        var draftPill = HeronUi.CountPill("未保存", "warning");
+        var draftPill = HeronUi.CountPill(Tr("skill.unsaved"), "warning");
         draftPill.IsVisible = false;
 
-        var undoBtn = HeronUi.Button(null, Glyph.ArrowUndo, ButtonRole.Flat, ButtonSize.CompactIcon, "撤销 (Ctrl+Z)", iconSize: 14);
-        var redoBtn = HeronUi.Button(null, Glyph.ArrowRedo, ButtonRole.Flat, ButtonSize.CompactIcon, "重做 (Ctrl+Y)", iconSize: 14);
-        var findToggleBtn = HeronUi.Button(null, Glyph.Search, ButtonRole.Flat, ButtonSize.CompactIcon, "文档内查找 (Ctrl+F)", iconSize: 14);
+        var undoBtn = HeronUi.Button(null, Glyph.ArrowUndo, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.undo"), iconSize: 14);
+        var redoBtn = HeronUi.Button(null, Glyph.ArrowRedo, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.redo"), iconSize: 14);
+        var findToggleBtn = HeronUi.Button(null, Glyph.Search, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.find"), iconSize: 14);
 
         // Inline Find Bar
-        var findInput = HeronUi.SearchInput("在文档中查找…", out _);
+        var findInput = HeronUi.SearchInput(Tr("skill.findPlaceholder"), out _);
         findInput.Width = 220;
         var findCountLabel = HeronUi.Text("", "textMeta", wrap: false);
-        var findPrevBtn = HeronUi.Button(null, Glyph.ChevronRight, ButtonRole.Flat, ButtonSize.CompactIcon, "上一个", iconSize: 13);
-        var findNextBtn = HeronUi.Button(null, Glyph.ChevronDown, ButtonRole.Flat, ButtonSize.CompactIcon, "下一个", iconSize: 13);
-        var findCloseBtn = HeronUi.Button(null, Glyph.Dismiss, ButtonRole.Flat, ButtonSize.CompactIcon, "关闭查找 (Esc)", iconSize: 13);
+        var findPrevBtn = HeronUi.Button(null, Glyph.ChevronRight, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.findPrev"), iconSize: 13);
+        var findNextBtn = HeronUi.Button(null, Glyph.ChevronDown, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.findNext"), iconSize: 13);
+        var findCloseBtn = HeronUi.Button(null, Glyph.Dismiss, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.findClose"), iconSize: 13);
         var findBar = new Border
         {
             IsVisible = false,
@@ -806,8 +806,8 @@ public sealed partial class SkillsWorkbench : UserControl
                 rawEditMode = nextRaw;
                 if (renderEditor is not null) renderEditor.ShowSource = rawEditMode;
             },
-            ("render", Glyph.Eye, "渲染编辑", null),
-            ("raw", Glyph.CodeText, "源码", null));
+            ("render", Glyph.Eye, Tr("skill.mode.render"), null),
+            ("raw", Glyph.CodeText, Tr("skill.mode.raw"), null));
 
         var editorBarGrid = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = 8 };
         editorBarGrid.Children.Add(HeronUi.Row(2,
@@ -834,7 +834,7 @@ public sealed partial class SkillsWorkbench : UserControl
                 if (findMatches.Count == 0)
                 {
                     findIndex = -1;
-                    findCountLabel.Text = string.IsNullOrEmpty(q) ? "" : "无匹配";
+                    findCountLabel.Text = string.IsNullOrEmpty(q) ? "" : Tr("skill.noMatch");
                     return;
                 }
                 if (jump)
@@ -938,7 +938,7 @@ public sealed partial class SkillsWorkbench : UserControl
             saveBtn.IsEnabled = false;
             editorSurfaceHost.Content = new Border
             {
-                Child = HeronUi.Row(8, HeronUi.Icon(Glyph.DocumentText, 16, "FgMetaBrush"), HeronUi.Text("正在读取 SKILL.md…", "textSecondary")),
+                Child = HeronUi.Row(8, HeronUi.Icon(Glyph.DocumentText, 16, "FgMetaBrush"), HeronUi.Text(Tr("skill.reading"), "textSecondary")),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -952,7 +952,7 @@ public sealed partial class SkillsWorkbench : UserControl
             catch (Exception error)
             {
                 if (!request.IsCancellationRequested)
-                    editorSurfaceHost.Content = HeronUi.Text($"无法读取 SKILL.md：{error.Message}", "textSecondary");
+                    editorSurfaceHost.Content = HeronUi.Text(Tr("skill.readFailed", error.Message), "textSecondary");
             }
             finally { if (ReferenceEquals(previewLoad, request)) previewLoad = null; }
         }
@@ -969,13 +969,13 @@ public sealed partial class SkillsWorkbench : UserControl
             {
                 drafts.Remove(version.Skill.Folder);
                 RefreshDraftUi(version.Skill);
-                Notify("无未保存改动", "文档与磁盘一致。", ToastKind.Information);
+                Notify(Tr("skill.noUnsaved"), Tr("skill.matchesDisk"), ToastKind.Information);
                 return;
             }
             drafts[version.Skill.Folder] = (snapshot, content);
             var receipt = await Task.Run(() => SkillStore.SaveText(version.Location.Root, version.Skill.Name, content, snapshot, BackupRoot));
             drafts.Remove(version.Skill.Folder);
-            Notify("已保存 SKILL.md", $"{version.Skill.Name} · {version.Label}（已自动备份旧版）", ToastKind.Success);
+            Notify(Tr("skill.savedTitle"), Tr("skill.savedDetail", version.Skill.Name, SkillLabels.Location(version.Label)), ToastKind.Success);
             await Refresh();
         }
 
@@ -984,7 +984,7 @@ public sealed partial class SkillsWorkbench : UserControl
         discardBtn.Click += async (_, _) =>
         {
             if (versionSelector.SelectedItem is not Version version || !drafts.ContainsKey(version.Skill.Folder)) return;
-            if (!await ShowDialogAsync("丢弃草稿", HeronUi.Text("仅丢弃此版本的未保存修改，磁盘上的 SKILL.md 保持不变。"), "确认丢弃", ButtonRole.DangerSolid, Glyph.ArrowUndo, Glyph.Warning, width: 440))
+            if (!await ShowDialogAsync(Tr("skill.discardTitle"), HeronUi.Text(Tr("skill.discardBody")), Tr("skill.discardConfirm"), ButtonRole.DangerSolid, Glyph.ArrowUndo, Glyph.Warning, width: 440))
                 return;
             drafts.Remove(version.Skill.Folder);
             await LoadDocument(version.Skill);
@@ -1001,24 +1001,24 @@ public sealed partial class SkillsWorkbench : UserControl
                 var inst = snap.Skills.GetValueOrDefault(name);
                 if (inst is null) continue;
                 var st = VersionState(upstream, inst, agent.Root, name);
-                if (st == "与源一致") synced++;
-                else if (st == "可更新") updatableAgents.Add((agent, inst));
-                else if (st.StartsWith("冲突")) conflict++;
+                if (st == SkillLabels.StatusInSync) synced++;
+                else if (st == SkillLabels.StatusUpdatable) updatableAgents.Add((agent, inst));
+                else if (SkillLabels.IsConflict(st)) conflict++;
                 else if (upstream is not null) attention++;
             }
 
             var topBar = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
             var summaryStr = upstream is null
-                ? $"未纳管技能 · 已发现于 {installedCount} 个 Agent 目录"
-                : $"已安装 {installedCount}/{targets.Length}  ·  一致 {synced}" +
-                  (updatableAgents.Count > 0 ? $"  ·  可更新 {updatableAgents.Count}" : "") +
-                  (attention > 0 ? $"  ·  需核对 {attention}" : "") +
-                  (conflict > 0 ? $"  ·  冲突 {conflict}" : "");
+                ? Tr("skill.unmanagedSummary", installedCount)
+                : Tr("skill.installSummary", installedCount, targets.Length, synced) +
+                  (updatableAgents.Count > 0 ? Tr("skill.installUpdatable", updatableAgents.Count) : "") +
+                  (attention > 0 ? Tr("skill.installReview", attention) : "") +
+                  (conflict > 0 ? Tr("skill.installConflict", conflict) : "");
             topBar.Children.Add(HeronUi.Text(summaryStr, "textSecondary", ellipsis: true));
 
             if (upstream is not null && updatableAgents.Count > 0)
             {
-                var syncSkillBtn = HeronUi.Button($"一键更新 {updatableAgents.Count} 个位置", Glyph.ArrowSync, ButtonRole.Primary, ButtonSize.Small);
+                var syncSkillBtn = HeronUi.Button(Tr("skill.updateLocations", updatableAgents.Count), Glyph.ArrowSync, ButtonRole.Primary, ButtonSize.Small);
                 syncSkillBtn.Click += async (_, _) => await Run(() => Transfer(upstream, updatableAgents.ToArray(), confirmed: true, fromSource: true));
                 HeronUi.SetCol(topBar, syncSkillBtn, 1);
             }
@@ -1028,11 +1028,11 @@ public sealed partial class SkillsWorkbench : UserControl
             installsView.Children.Add(topBorder);
 
             var rowsStack = new StackPanel { Spacing = 0, Margin = new Thickness(20, 12, 20, 20) };
-            var tableHeader = new Grid { ColumnDefinitions = new("24,160,*,180,Auto"), ColumnSpacing = 10, Margin = new Thickness(12, 0, 12, 6) };
-            HeronUi.SetCol(tableHeader, HeronUi.Text("Agent 工具", "textFieldLabel", wrap: false), 1);
-            HeronUi.SetCol(tableHeader, HeronUi.Text("安装路径", "textFieldLabel", wrap: false), 2);
-            HeronUi.SetCol(tableHeader, HeronUi.Text(upstream is null ? "状态 · 无源版本" : "状态 · 对照技能源", "textFieldLabel", wrap: false), 3);
-            HeronUi.SetCol(tableHeader, HeronUi.Text("操作", "textFieldLabel", wrap: false), 4);
+            var tableHeader = new Grid { ColumnDefinitions = new("24,160,*,220,Auto"), ColumnSpacing = 10, Margin = new Thickness(12, 0, 12, 6) };
+            HeronUi.SetCol(tableHeader, HeronUi.Text(Tr("skill.col.agent"), "textFieldLabel", wrap: false), 1);
+            HeronUi.SetCol(tableHeader, HeronUi.Text(Tr("skill.col.path"), "textFieldLabel", wrap: false), 2);
+            HeronUi.SetCol(tableHeader, HeronUi.Text(upstream is null ? Tr("skill.col.statusNoSource") : Tr("skill.col.statusVsSource"), "textFieldLabel", wrap: false), 3);
+            HeronUi.SetCol(tableHeader, HeronUi.Text(Tr("skill.col.actions"), "textFieldLabel", wrap: false), 4);
             rowsStack.Children.Add(tableHeader);
             rowsStack.Children.Add(HeronUi.HLine());
 
@@ -1042,7 +1042,7 @@ public sealed partial class SkillsWorkbench : UserControl
                 var st = VersionState(upstream, installed, agent.Root, name);
                 var destPath = installed?.Folder ?? Path.Combine(agent.Root, name);
 
-                var row = new Grid { ColumnDefinitions = new("24,160,*,180,Auto"), ColumnSpacing = 10, MinHeight = 36 };
+                var row = new Grid { ColumnDefinitions = new("24,160,*,220,Auto"), ColumnSpacing = 10, MinHeight = 36 };
                 HeronUi.SetCol(row, HeronUi.AgentIconControl(agent.Name, 16, installed is not null), 0);
 
                 var agentLabel = HeronUi.Text(agent.Name, "textBody", ellipsis: true);
@@ -1061,21 +1061,21 @@ public sealed partial class SkillsWorkbench : UserControl
 
                 if (installed is null && upstream is not null)
                 {
-                    var quickInstall = HeronUi.Button("安装", Glyph.ArrowDownload, ButtonRole.Secondary, ButtonSize.Small, $"从技能源安装到 {agent.Name}");
+                    var quickInstall = HeronUi.Button(Tr("skill.install"), Glyph.ArrowDownload, ButtonRole.Secondary, ButtonSize.Small, Tr("skill.installTip", agent.Name));
                     quickInstall.Click += async (_, _) => await Run(() => Transfer(upstream, [(capturedAgent, null)], confirmed: true, fromSource: true));
                     actions.Children.Add(quickInstall);
                 }
                 else if (installed is { } capturedInstalled)
                 {
-                    if (upstream is not null && st == "可更新")
+                    if (upstream is not null && st == SkillLabels.StatusUpdatable)
                     {
-                        var quickUpdate = HeronUi.Button("更新", Glyph.ArrowSync, ButtonRole.Primary, ButtonSize.Small, $"从技能源更新 {agent.Name}");
+                        var quickUpdate = HeronUi.Button(Tr("skill.update"), Glyph.ArrowSync, ButtonRole.Primary, ButtonSize.Small, Tr("skill.updateTip", agent.Name));
                         quickUpdate.Click += async (_, _) => await Run(() => Transfer(upstream, [(capturedAgent, capturedInstalled)], confirmed: true, fromSource: true));
                         actions.Children.Add(quickUpdate);
                     }
-                    else if (upstream is not null && st != "与源一致")
+                    else if (upstream is not null && st != SkillLabels.StatusInSync)
                     {
-                        var diffBtn = HeronUi.Button("对比", Glyph.BranchCompare, ButtonRole.Secondary, ButtonSize.Small, "查看与技能源的文件差异");
+                        var diffBtn = HeronUi.Button(Tr("skill.compare"), Glyph.BranchCompare, ButtonRole.Secondary, ButtonSize.Small, Tr("skill.compareTip"));
                         diffBtn.Click += async (_, _) => await Run(async () =>
                         {
                             if (await ShowDiffReviewAsync(upstream, capturedInstalled, capturedAgent.Name, allowApprove: true))
@@ -1084,17 +1084,17 @@ public sealed partial class SkillsWorkbench : UserControl
                         actions.Children.Add(diffBtn);
                     }
 
-                    var viewBtn = HeronUi.Button(null, Glyph.Eye, ButtonRole.Flat, ButtonSize.CompactIcon, $"切换到 {agent.Name} 副本查看文档");
+                    var viewBtn = HeronUi.Button(null, Glyph.Eye, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.viewCopyTip", agent.Name));
                     viewBtn.Click += (_, _) =>
                     {
                         var match = versions.FirstOrDefault(v => v.Location == capturedAgent);
                         if (match is not null) versionSelector.SelectedItem = match;
                         selectTab("doc");
                     };
-                    var openBtn = HeronUi.Button(null, Glyph.FolderOpen, ButtonRole.Flat, ButtonSize.CompactIcon, "打开此工具中的技能目录");
+                    var openBtn = HeronUi.Button(null, Glyph.FolderOpen, ButtonRole.Flat, ButtonSize.CompactIcon, Tr("skill.openToolFolder"));
                     openBtn.Click += async (_, _) => await Run(() => OpenPath(capturedInstalled.Folder));
 
-                    var uninstallBtn = HeronUi.Button(null, Glyph.Delete, ButtonRole.DangerIcon, ButtonSize.CompactIcon, $"从 {agent.Name} 卸载");
+                    var uninstallBtn = HeronUi.Button(null, Glyph.Delete, ButtonRole.DangerIcon, ButtonSize.CompactIcon, Tr("skill.uninstallFrom", agent.Name));
                     uninstallBtn.Click += async (_, _) => await Run(() => Remove(new Version(capturedAgent.Name, capturedInstalled, capturedAgent)));
 
                     actions.Children.Add(viewBtn);
@@ -1134,7 +1134,7 @@ public sealed partial class SkillsWorkbench : UserControl
             {
                 Child = HeronUi.Row(6,
                     HeronUi.Icon(Glyph.Folder, 14, "FgSecondaryBrush"),
-                    HeronUi.Text($"共 {entries.Length} 个文件", "textMeta", wrap: false))
+                    HeronUi.Text(Tr("skill.fileCount", entries.Length), "textMeta", wrap: false))
             };
             leftHeader.Classes.Add("editorToolbar");
 
@@ -1159,7 +1159,7 @@ public sealed partial class SkillsWorkbench : UserControl
             {
                 if (fileList.SelectedItem is not SkillFileEntry entry)
                 {
-                    previewHeader.Child = HeronUi.Text("选择左侧文件预览内容", "textMeta");
+                    previewHeader.Child = HeronUi.Text(Tr("skill.pickFile"), "textMeta");
                     previewBody.Content = null;
                     return;
                 }
@@ -1171,9 +1171,9 @@ public sealed partial class SkillsWorkbench : UserControl
                     HeronUi.SelectableText(entry.RelativePath, "textValue"),
                     HeronUi.CountPill(TextDiff.FormatSize(entry.SizeBytes))));
 
-                var copyRelBtn = HeronUi.Button("复制相对路径", Glyph.Copy, ButtonRole.Quiet, ButtonSize.Small);
-                copyRelBtn.Click += async (_, _) => await CopyTextAsync(entry.RelativePath, "相对路径");
-                var openFileDirBtn = HeronUi.Button("打开所在目录", Glyph.FolderOpen, ButtonRole.Quiet, ButtonSize.Small);
+                var copyRelBtn = HeronUi.Button(Tr("skill.copyRelative"), Glyph.Copy, ButtonRole.Quiet, ButtonSize.Small);
+                copyRelBtn.Click += async (_, _) => await CopyTextAsync(entry.RelativePath, Tr("skill.relativePath"));
+                var openFileDirBtn = HeronUi.Button(Tr("skill.openContaining"), Glyph.FolderOpen, ButtonRole.Quiet, ButtonSize.Small);
                 openFileDirBtn.Click += async (_, _) => await Run(() => OpenPath(Path.GetDirectoryName(fullPath) ?? skill.Folder));
                 HeronUi.SetCol(headerRow, HeronUi.Row(4, copyRelBtn, openFileDirBtn), 1);
                 previewHeader.Child = headerRow;
@@ -1184,7 +1184,7 @@ public sealed partial class SkillsWorkbench : UserControl
                     var bmp = SkillImage.Load(skill.Folder, entry.RelativePath.Replace('\\', '/'));
                     previewBody.Content = bmp is not null
                         ? new ScrollViewer { Content = new Image { Source = bmp, MaxWidth = 640, MaxHeight = 460, Margin = new Thickness(20), Stretch = Stretch.Uniform } }
-                        : HeronUi.Text("无法预览该图片文件。", "textSecondary");
+                        : HeronUi.Text(Tr("skill.previewImageFailed"), "textSecondary");
                 }
                 else
                 {
@@ -1212,9 +1212,9 @@ public sealed partial class SkillsWorkbench : UserControl
             if (versionSelector.SelectedItem is not Version version) return;
             pathLabel.Text = version.Skill.Folder;
             ToolTip.SetTip(pathLabel, version.Skill.Folder);
-            deployBtn.Text = version.IsSource ? "从源下发…" : "复制到工具…";
+            deployBtn.Text = version.IsSource ? Tr("skill.deployFromSource") : Tr("skill.copyToTools");
             deployBtn.Icon = HeronUi.Icon(version.IsSource ? Glyph.ArrowUpload : Glyph.Copy, 15);
-            ToolTip.SetTip(removeBtn, version.IsSource ? "从技能源移除此技能" : $"从 {version.Label} 卸载此副本");
+            ToolTip.SetTip(removeBtn, version.IsSource ? Tr("skill.removeFromSourceTip") : Tr("skill.uninstallCopyTip", SkillLabels.Location(version.Label)));
             _ = LoadDocument(version.Skill);
             BuildInstallationsTab();
             BuildFilesTab(version.Skill);
@@ -1228,11 +1228,11 @@ public sealed partial class SkillsWorkbench : UserControl
 
     private Control BuildEmptyState()
     {
-        var newBtn = HeronUi.Button("新建技能", Glyph.Add, ButtonRole.Primary, ButtonSize.Medium);
+        var newBtn = HeronUi.Button(Tr("catalog.newSkillButton"), Glyph.Add, ButtonRole.Primary, ButtonSize.Medium);
         newBtn.Click += async (_, _) => await Run(CreateSkill);
-        var importBtn = HeronUi.Button("导入文件夹", Glyph.FolderAdd, ButtonRole.Secondary, ButtonSize.Medium);
+        var importBtn = HeronUi.Button(Tr("catalog.importFolderButton"), Glyph.FolderAdd, ButtonRole.Secondary, ButtonSize.Medium);
         importBtn.Click += async (_, _) => await Run(ImportFolder);
-        var settingsBtn = HeronUi.Button("工作区设置", Glyph.Settings, ButtonRole.Quiet, ButtonSize.Medium);
+        var settingsBtn = HeronUi.Button(Tr("settings.title"), Glyph.Settings, ButtonRole.Quiet, ButtonSize.Medium);
         settingsBtn.Click += async (_, _) => await Run(WorkspaceSettings);
 
         var iconWrap = new Border
@@ -1244,9 +1244,9 @@ public sealed partial class SkillsWorkbench : UserControl
         };
         iconWrap.Bind(Border.BackgroundProperty, new DynamicResourceExtension("AccentSubtleBrush"));
 
-        var title = HeronUi.Text(string.IsNullOrWhiteSpace(filterBox.Text) ? "还没有选中的技能" : "没有匹配的技能", "textSectionTitle");
+        var title = HeronUi.Text(string.IsNullOrWhiteSpace(filterBox.Text) ? Tr("catalog.emptyNone") : Tr("catalog.emptyNoMatch"), "textSectionTitle");
         title.HorizontalAlignment = HorizontalAlignment.Center;
-        var subtitle = HeronUi.Text("可在唯一技能源中新建、导入含 SKILL.md 的文件夹，或在设置中指定已有技能仓。", "textSecondary");
+        var subtitle = HeronUi.Text(Tr("catalog.emptyHint"), "textSecondary");
         subtitle.TextAlignment = TextAlignment.Center;
         subtitle.MaxWidth = 380;
 
@@ -1271,13 +1271,13 @@ public sealed partial class SkillsWorkbench : UserControl
             foreach (var (agent, snap) in targets)
             {
                 if (!snap.Skills.TryGetValue(name, out var installed)) continue;
-                if (VersionState(upstream, installed, agent.Root, name) == "可更新")
+                if (VersionState(upstream, installed, agent.Root, name) == SkillLabels.StatusUpdatable)
                     plan.Add((upstream, agent, installed));
             }
         }
         if (plan.Count == 0)
         {
-            Notify("无需同步", "当前没有可安全自动更新的副本（存在本地修改或冲突的项目需单独核对差异）。", ToastKind.Information);
+            Notify(Tr("install.syncNoneTitle"), Tr("install.syncNoneBody"), ToastKind.Information);
             return;
         }
 
@@ -1287,7 +1287,7 @@ public sealed partial class SkillsWorkbench : UserControl
             Spacing = 8,
             Children =
             {
-                HeronUi.Text($"将把以下 {plan.Count} 处「可更新」副本从技能源同步至最新（不触碰存在本地修改或冲突的副本，旧版自动备份）：", "textBody"),
+                HeronUi.Text(Tr("install.syncPlan", plan.Count), "textBody"),
                 new Border
                 {
                     Padding = new Thickness(10, 7),
@@ -1296,7 +1296,7 @@ public sealed partial class SkillsWorkbench : UserControl
                 }
             }
         };
-        if (!await ShowDialogAsync("一键同步可更新技能", body, $"同步 {plan.Count} 处更新", ButtonRole.Success, Glyph.ArrowSync, Glyph.ArrowSync, width: 540))
+        if (!await ShowDialogAsync(Tr("install.syncTitle"), body, Tr("install.syncConfirm", plan.Count), ButtonRole.Success, Glyph.ArrowSync, Glyph.ArrowSync, width: 540))
             return;
 
         int ok = 0, fail = 0;
@@ -1322,8 +1322,8 @@ public sealed partial class SkillsWorkbench : UserControl
         }
         try { settings.Save(); } catch { }
         Notify(
-            fail == 0 ? "批量同步完成" : "批量同步部分失败",
-            $"成功更新 {ok} 处" + (fail > 0 ? $"，失败 {fail} 处" : "，旧版均已备份。"),
+            fail == 0 ? Tr("install.syncDone") : Tr("install.syncPartial"),
+            Tr("install.syncOk", ok) + (fail > 0 ? Tr("install.syncFail", fail) : Tr("install.syncBackedUp")),
             fail == 0 ? ToastKind.Success : ToastKind.Warning);
         await Refresh();
     }
@@ -1331,13 +1331,13 @@ public sealed partial class SkillsWorkbench : UserControl
     private Agent SourceLocation(Skill? existing, string? name = null)
     {
         if (name is not null && source.Ambiguous?.Contains(name) == true)
-            throw new IOException("技能源有同名目录，请先解决扫描冲突。");
-        return new("技能源", existing is null ? settings.SourceRoot : Path.GetDirectoryName(existing.Folder)!);
+            throw new IOException(Tr("install.sourceAmbiguous"));
+        return new(SkillLabels.SourceName, existing is null ? settings.SourceRoot : Path.GetDirectoryName(existing.Folder)!);
     }
 
     private async Task ImportFolder()
     {
-        var folder = await Pick("选择含 SKILL.md 的技能文件夹，导入技能源");
+        var folder = await Pick(Tr("skill.importPick"));
         if (folder is null) return;
         var skill = await Task.Run(() => SkillStore.Read(folder));
         var existing = source.Skills.GetValueOrDefault(skill.Name);
@@ -1348,7 +1348,7 @@ public sealed partial class SkillsWorkbench : UserControl
     private static Task OpenPath(string folder)
     {
         SkillStore.CheckPath(folder);
-        if (!Directory.Exists(folder)) throw new IOException("目录已不存在，请刷新。");
+        if (!Directory.Exists(folder)) throw new IOException(Tr("install.folderMissing"));
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
         return Task.CompletedTask;
     }
@@ -1358,29 +1358,29 @@ public sealed partial class SkillsWorkbench : UserControl
         var clipboard = GetClipboard();
         if (clipboard is null) return;
         await clipboard.SetTextAsync(value);
-        Notify($"已复制{label}", value, ToastKind.Information);
+        Notify(Tr("install.copied", label), value, ToastKind.Information);
     }
 
     private async Task Remove(Version version)
     {
         var location = version.Location;
         if (drafts.ContainsKey(version.Skill.Folder))
-            throw new IOException("请先保存或丢弃此版本的草稿，再移除。");
+            throw new IOException(Tr("install.needDraftCleared"));
 
         var msg = new StackPanel
         {
             Spacing = 8,
             Children =
             {
-                HeronUi.Text($"仅移除 {location.Name} 中的副本，其他位置保持不变：", "textBody"),
+                HeronUi.Text(Tr("install.removeOnly", SkillLabels.Location(location.Name)), "textBody"),
                 HeronUi.SelectableText(version.Skill.Folder, "textCode", wrap: true, ellipsis: false),
-                HeronUi.Text("移除前会自动完整备份目录，可随时通过顶部「备份」恢复。", "textSecondary")
+                HeronUi.Text(Tr("install.removeBackupHint"), "textSecondary")
             }
         };
         if (!await ShowDialogAsync(
-            version.IsSource ? "从技能源移除" : $"从 {location.Name} 卸载",
+            version.IsSource ? Tr("install.removeFromSource") : Tr("skill.uninstallFrom", SkillLabels.Location(location.Name)),
             msg,
-            "确认移除",
+            Tr("install.confirmRemove"),
             ButtonRole.DangerSolid,
             Glyph.Delete,
             Glyph.Warning,
@@ -1388,7 +1388,7 @@ public sealed partial class SkillsWorkbench : UserControl
             return;
 
         await Task.Run(() => SkillStore.Remove(version.Skill, location.Root, BackupRoot));
-        Notify("已移除技能副本", $"{version.Skill.Name} 已从 {location.Name} 移除并自动备份。", ToastKind.Success);
+        Notify(Tr("install.removed"), Tr("install.removedDetail", version.Skill.Name, SkillLabels.Location(location.Name)), ToastKind.Success);
         await Refresh();
     }
 
@@ -1406,26 +1406,26 @@ public sealed partial class SkillsWorkbench : UserControl
     {
         if (destinations.Length == 0)
         {
-            Notify("未勾选目标", "请至少选择一个目标位置。", ToastKind.Warning);
+            Notify(Tr("install.noneChecked"), Tr("install.pickLocation"), ToastKind.Warning);
             return;
         }
         var backups = BackupRoot;
         var changes = destinations.Where(entry => entry.Existing?.Hash != from.Hash).ToArray();
         var hasOverwrite = changes.Any(entry => entry.Existing is not null);
-        var actionLabel = hasOverwrite ? "确认覆盖（保留备份）" : "确认复制";
+        var actionLabel = hasOverwrite ? Tr("install.confirmOverwrite") : Tr("install.confirmCopy");
 
         if (!confirmed && changes.Length > 0)
         {
             var description = string.Join('\n', destinations.Select(e =>
-                $"• {e.Agent.Name} · {(e.Existing is null ? "新安装" : e.Existing.Hash == from.Hash ? "已一致" : "覆盖现有目录")}\n  {Path.Combine(e.Agent.Root, from.Name)}"));
+                $"• {SkillLabels.Location(e.Agent.Name)} · {(e.Existing is null ? Tr("install.lineNew") : e.Existing.Hash == from.Hash ? Tr("install.lineSame") : Tr("install.lineOverwrite"))}\n  {Path.Combine(e.Agent.Root, from.Name)}"));
             var body = new StackPanel
             {
                 Spacing = 8,
                 Children =
                 {
-                    HeronUi.Text($"技能：{from.Name}（来源：{from.Folder}）", "textBody"),
+                    HeronUi.Text(Tr("install.skillFrom", from.Name, from.Folder), "textBody"),
                     HeronUi.SelectableText(description, "textMeta", wrap: true, ellipsis: false),
-                    HeronUi.Text($"旧版本自动备份到：{backups}", "textSecondary")
+                    HeronUi.Text(Tr("install.backupTo", backups), "textSecondary")
                 }
             };
             if (!await ShowDialogAsync(actionLabel, body, actionLabel, ButtonRole.Success, Glyph.ArrowUpload, Glyph.Send, width: 560))
@@ -1442,14 +1442,14 @@ public sealed partial class SkillsWorkbench : UserControl
             if (outcome.Result is not null)
                 settings.RecordTransfer(outcome.Agent.Root, from.Name, outcome.Result.Hash, fromSource);
 
-        var summaryMsg = string.Join("；", outcomes.Select(o =>
-            $"{o.Agent.Name}：{o.Error ?? (o.Result?.Backup is null ? (fromSource ? "已与源同步" : "已复制 / 已一致") : "已覆盖并备份")}"));
+        var summaryMsg = string.Join(Tr("common.listSep"), outcomes.Select(o =>
+            Tr("install.resultLine", SkillLabels.Location(o.Agent.Name), o.Error ?? (o.Result?.Backup is null ? (fromSource ? Tr("install.resultSynced") : Tr("install.resultCopied")) : Tr("install.resultOverwritten")))));
         var hasError = outcomes.Any(o => o.Error is not null);
 
         try { settings.Save(); }
-        catch (Exception error) { summaryMsg += $"；同步记录保存失败：{error.Message}"; hasError = true; }
+        catch (Exception error) { summaryMsg += Tr("install.recordSaveFailed", error.Message); hasError = true; }
 
-        Notify(hasError ? "部分操作失败" : (fromSource ? "下发完成" : "复制完成"), summaryMsg, hasError ? ToastKind.Warning : ToastKind.Success);
+        Notify(hasError ? Tr("install.partialFailed") : (fromSource ? Tr("install.deployDone") : Tr("install.copyDone")), summaryMsg, hasError ? ToastKind.Warning : ToastKind.Success);
         await Refresh();
     }
 }
