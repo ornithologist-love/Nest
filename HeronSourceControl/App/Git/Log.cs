@@ -10,7 +10,7 @@ internal sealed partial class WorkspaceView
     readonly Border details = new(), logBranches = new();
     readonly TextBlock logEmpty = Label("", Dim);
     ListBox logList = null!;
-    Grid logPanel = null!;
+    GitHistoryPanel logPanel = null!;
     Button loadMore = null!;
     LogRef logRef = new(null, "HEAD", "HEAD");
     string? author, filterPath;
@@ -73,32 +73,22 @@ internal sealed partial class WorkspaceView
         var inner = Rows("Auto,*,Auto", toolbar, table, loadMore);
         historyBody.Child = inner;
         logContent.Child = historyBody;
-        logPanel = Columns("Auto,*,Auto,296", logBranches, logContent, split, details);
-        logPanel.ColumnDefinitions[1].MinWidth = 260;
-        logPanel.ColumnDefinitions[3].MinWidth = 155;
+        logPanel = new GitHistoryPanel(logContent, split, details, logBranches);
         logPanel.SizeChanged += (_, _) =>
         {
             var size = logPanel.Bounds.Width;
-            if (size < 690 && size > 0) SetDetailColumn(false);
-            else SetDetailColumn(detailsVisible);
+            logPanel.ShowDetails(detailsVisible && (size <= 0 || size >= GitHistoryPanel.WideWidth));
             if (size < 880) logBranches.Child = null;
         };
-        void SetDetailColumn(bool show)
-        {
-            if (details.IsVisible == show) return;
-            details.IsVisible = split.IsVisible = show;
-            logPanel.ColumnDefinitions[3].MinWidth = show ? 155 : 0;
-            logPanel.ColumnDefinitions[3].Width = new(show ? 296 : 0);
-        }
         void ShowDetails(bool value)
         {
             detailsVisible = value;
-            if (value && logPanel.Bounds.Width < 690)
+            if (value && logPanel.Bounds.Width < GitHistoryPanel.WideWidth)
             {
                 if (right.IsVisible) ShowAI(false);
                 if (leftKey != null) Left(null);
             }
-            SetDetailColumn(value);
+            logPanel.ShowDetails(value);
         }
     }
 
