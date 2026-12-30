@@ -94,7 +94,15 @@ public sealed partial class P4NetTransport
         }
 
         // Sync does not change the user's default workspace/server. A local config is sufficient
-        // when P4CONFIG is enabled; otherwise only the incorrect default user needs correcting.
+        // when P4CONFIG is enabled; otherwise only the incorrect default user needs correcting,
+        // provided the machine's default server already matches the target port.
+        if (!setDefault && files.Count == 0)
+        {
+            P4Server.ConnectionInfoFromPath(root, out var currentPort, out _, out _);
+            if (!string.Equals(currentPort, port, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    $"当前默认服务器（{currentPort}）与目标服务器（{port}）不一致，且未启用 P4CONFIG，未修改环境。请设为默认环境或配置 P4CONFIG。");
+        }
         var globalValues = setDefault ? values : files.Count == 0
             ? new Dictionary<string, string> { ["P4USER"] = user }
             : new Dictionary<string, string>();
@@ -120,9 +128,7 @@ public sealed partial class P4NetTransport
                     File.WriteAllBytes(backup, original);
                     backupFiles.Add(backup);
                 }
-                using var reader = new StreamReader(new MemoryStream(original ?? []), new UTF8Encoding(false, true), true);
-                var text = reader.ReadToEnd();
-                var encoding = reader.CurrentEncoding;
+                var (text, encoding) = ReadConfigText(original);
                 var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
                 written.Add(path);
                 File.WriteAllText(path, MergeConfigText(text, values, newline), encoding);
@@ -131,8 +137,12 @@ public sealed partial class P4NetTransport
             foreach (var (key, value) in globalValues)
             {
                 P4Server.Set(key, value);
-                Environment.SetEnvironmentVariable(key, value, EnvironmentVariableTarget.User);
-                Environment.SetEnvironmentVariable(key, value);
+                // Only update user/process environment variables if they already exist and would
+                // shadow the Perforce registry; creating new user env vars permanently overrides p4 set / P4V.
+                if (previous[key].User != null)
+                    Environment.SetEnvironmentVariable(key, value, EnvironmentVariableTarget.User);
+                if (previous[key].Process != null)
+                    Environment.SetEnvironmentVariable(key, value);
             }
             RefreshEnvironmentSessions(root, globalValues.Count > 0);
             using var verify = new P4NetTransport();
@@ -160,10 +170,12 @@ public sealed partial class P4NetTransport
                 {
                     try { P4Server.Set(key, old.Registry); }
                     catch (Exception ex) { rollbackErrors.Add(key + " 注册表：" + ex.Message); }
-                    try { Environment.SetEnvironmentVariable(key, old.User, EnvironmentVariableTarget.User); }
-                    catch (Exception ex) { rollbackErrors.Add(key + " 用户环境：" + ex.Message); }
-                    try { Environment.SetEnvironmentVariable(key, old.Process); }
-                    catch (Exception ex) { rollbackErrors.Add(key + " 进程环境：" + ex.Message); }
+                    if (old.User != null)
+                        try { Environment.SetEnvironmentVariable(key, old.User, EnvironmentVariableTarget.User); }
+                        catch (Exception ex) { rollbackErrors.Add(key + " 用户环境：" + ex.Message); }
+                    if (old.Process != null)
+                        try { Environment.SetEnvironmentVariable(key, old.Process); }
+                        catch (Exception ex) { rollbackErrors.Add(key + " 进程环境：" + ex.Message); }
                 }
             RefreshEnvironmentSessions(root, globalValues.Count > 0);
             var rollback = rollbackErrors.Count == 0 ? "原环境已恢复。" : "部分恢复失败：" + string.Join("；", rollbackErrors);
@@ -176,6 +188,21 @@ public sealed partial class P4NetTransport
         path.Equals(root, StringComparison.OrdinalIgnoreCase)
         || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
             StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>读取既有 P4CONFIG 字节：优先按 UTF-8 / BOM 解码，非 UTF-8（如中文 Windows GBK 注释）按 Latin1 无损往返保留原字节。</summary>
+    internal static (string Text, Encoding Encoding) ReadConfigText(byte[]? original)
+    {
+        if (original is null or { Length: 0 }) return ("", new UTF8Encoding(false));
+        try
+        {
+            using var reader = new StreamReader(new MemoryStream(original), new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
+            return (reader.ReadToEnd(), reader.CurrentEncoding);
+        }
+        catch (DecoderFallbackException)
+        {
+            return (Encoding.Latin1.GetString(original), Encoding.Latin1);
+        }
+    }
 
     /// <summary>合并 P4CONFIG 文本：删除旧的同名键、结尾空行，追加目标键值；保留原换行风格。</summary>
     internal static string MergeConfigText(string text, IReadOnlyDictionary<string, string> values, string newline)

@@ -22,6 +22,20 @@ public sealed class P4EnvironmentRepairTests : IDisposable
         merged.Should().EndWith("\r\n");
     }
 
+    [Fact]
+    public void NonUtf8ConfigBytesSurviveLosslesslyWhenMerged()
+    {
+        // Simulated GBK bytes ("# 测试\r\nP4USER=old\r\n") that fail strict UTF-8 decoding.
+        byte[] gbkComment = [0x23, 0x20, 0xB2, 0xE2, 0xCA, 0xD4, 0x0D, 0x0A];
+        var rest = System.Text.Encoding.ASCII.GetBytes("P4USER=old\r\nP4IGNORE=.p4ignore\r\n");
+        var original = gbkComment.Concat(rest).ToArray();
+        var (text, encoding) = HeronSourceControl.Perforce.Net.P4NetTransport.ReadConfigText(original);
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["P4USER"] = "new-user" };
+        var mergedBytes = encoding.GetBytes(HeronSourceControl.Perforce.Net.P4NetTransport.MergeConfigText(text, values, "\r\n"));
+        mergedBytes.Take(gbkComment.Length).Should().Equal(gbkComment);
+        encoding.GetString(mergedBytes).Should().Contain("P4USER=new-user\r\n").And.Contain("P4IGNORE=.p4ignore\r\n");
+    }
+
     [Theory]
     [InlineData("invalid\nP4PORT=other", true, false, typeof(ArgumentException))]
     [InlineData("sample", false, false, typeof(IOException))]

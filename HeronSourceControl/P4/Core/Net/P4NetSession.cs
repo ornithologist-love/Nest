@@ -23,6 +23,7 @@ internal sealed class P4NetSession : IDisposable
 {
     private const int StreamingInfoCharacters = 64 * 1024;
     private const int StreamingInfoLines = 256;
+    internal const int LargeStreamingResultResetThreshold = 500;
     private readonly BlockingCollection<PumpItem> _queue = new();
     private readonly Thread _pump;
     private readonly TimeSpan _timeout;
@@ -66,15 +67,14 @@ internal sealed class P4NetSession : IDisposable
         // The seven-argument overload performs an explicit trust connection, not
         // environment/config resolution. Repair probes use an explicit endpoint/user;
         // ordinary calls still resolve the environment. Never pass null trust parameters.
-        _server = context.User is not null && context.Port is not null
+        _server = context.User is { Length: > 0 } && context.Port is { Length: > 0 }
             ? new P4Server(context.Port, context.User, null, context.Client)
             : new P4Server(context.WorkingDirectory);
-        if (context.User is not null && context.Port is not null)
-        {
-            _server.CurrentWorkingDirectory = context.WorkingDirectory;
-            _server.User = context.User;
-            _server.Port = context.Port;
-        }
+        _server.CurrentWorkingDirectory = context.WorkingDirectory;
+        if (context.Port is { Length: > 0 } port)
+            _server.Port = port;
+        if (context.User is { Length: > 0 } user)
+            _server.User = user;
         if (context.Client is { Length: > 0 } client)
             _server.Client = client;
 #pragma warning disable CS0618
@@ -91,8 +91,9 @@ internal sealed class P4NetSession : IDisposable
         Enqueue(active => Execute(context, command, arguments, onInfo, active, tagged, onTagged,
             captureResults: captureResults, requireExistingFiles: requireExistingFiles), token);
 
-    public Task<P4NetRun> CreateClientAsync(P4CallContext context, string specForm, CancellationToken token) =>
-        Enqueue(active => Execute(context, "client", ["-i"], null, active, true, null, specForm), token);
+    public Task<P4NetRun> RunWithInputAsync(P4CallContext context, string command, IReadOnlyList<string> arguments,
+        string specForm, CancellationToken token) =>
+        Enqueue(active => Execute(context, command, arguments, null, active, true, null, specForm), token);
 
     public Task<P4NetRun> ReconnectAsync(CancellationToken token) => Enqueue(active =>
     {
@@ -181,12 +182,14 @@ internal sealed class P4NetSession : IDisposable
         var commandId = server.getCmdId();
         var info = new Queue<string>();
         var infoCharacters = 0;
+        var streamingRecords = 0;
         var outputGate = new object();
         P4Server.InfoResultsDelegate infoHandler = (id, _, _, message) =>
         {
             if (id != commandId || string.IsNullOrWhiteSpace(message)) return;
             lock (outputGate)
             {
+                streamingRecords++;
                 var retained = !captureResults && message.Length > StreamingInfoCharacters
                     ? message[^StreamingInfoCharacters..] : message;
                 info.Enqueue(retained);
@@ -202,7 +205,11 @@ internal sealed class P4NetSession : IDisposable
         P4Server.TaggedOutputDelegate taggedHandler = (id, _, record) =>
         {
             if (id == commandId)
-                lock (outputGate) onTagged?.Invoke(record);
+                lock (outputGate)
+                {
+                    streamingRecords++;
+                    onTagged?.Invoke(record);
+                }
         };
         server.InfoResultsReceived += infoHandler;
         server.TaggedOutputReceived += taggedHandler;
@@ -241,8 +248,9 @@ internal sealed class P4NetSession : IDisposable
             cancellation.Dispose();
             server.InfoResultsReceived -= infoHandler;
             server.TaggedOutputReceived -= taggedHandler;
-            // The bridge itself buffers native results. Do not keep a large completed command alive until the next call.
-            if (!captureResults) ResetServer();
+            // p4bridge buffers native results until overwritten or disposed. Keep normal small
+            // queries pooled, and recycle the native server only after large streaming outputs.
+            if (!captureResults && streamingRecords >= LargeStreamingResultResetThreshold) ResetServer();
         }
     }
 

@@ -366,7 +366,7 @@ public sealed class P4CliTransport : IP4Transport
 
     public async Task<P4Query<P4ClientSpecRecord>> ReadClientSpec(P4CallContext context, string client, CancellationToken token)
     {
-        var result = await Run(context, ["-ztag", "-c", client, "client", "-o"], token).ConfigureAwait(false);
+        var result = await Run(context, ["-ztag", "client", "-o", client], token).ConfigureAwait(false);
         if (result.ExitCode != 0) return P4Query<P4ClientSpecRecord>.Fail(P4Failure.Classify(result), FirstError(result));
         var spec = P4CliRecords.Parse(result.StandardOutput).FirstOrDefault() ?? [];
         return P4Query<P4ClientSpecRecord>.Ok(new P4ClientSpecRecord(client, spec));
@@ -396,7 +396,8 @@ public sealed class P4CliTransport : IP4Transport
         CancellationToken token)
     {
         if (fileSpecs.Count == 0) return P4Outcome.Ok;
-        var arguments = new List<string> { "reopen", "-c", change.ToString() };
+        var target = change == 0 ? "default" : change.ToString();
+        var arguments = new List<string> { "reopen", "-c", target };
         arguments.AddRange(fileSpecs);
         var result = await Run(context, arguments, token).ConfigureAwait(false);
         return Outcome(result);

@@ -10,6 +10,7 @@ internal sealed class P4NetSessionPool<TSession> : IDisposable where TSession : 
     private readonly Func<P4CallContext, TSession> _create;
     private readonly TimeProvider _clock;
     private ITimer? _timer;
+    private int _evicting;
     private bool _disposed;
     private TaskCompletionSource _changed = NewSignal();
 
@@ -57,18 +58,24 @@ internal sealed class P4NetSessionPool<TSession> : IDisposable where TSession : 
         {
             token.ThrowIfCancellationRequested();
             Task wait;
+            TSession? evicted = null;
             lock (_gate)
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
                 if (!_entries.TryGetValue(key, out var entry))
                 {
-                    if (_entries.Count == Capacity)
+                    if (_entries.Count + _evicting >= Capacity)
                     {
                         var oldest = _entries.Where(pair => pair.Value.Users == 0)
                             .OrderBy(pair => pair.Value.IdleSince).FirstOrDefault();
-                        if (oldest.Value != null) Remove(oldest.Key, oldest.Value);
+                        if (oldest.Value != null)
+                        {
+                            _entries.Remove(oldest.Key);
+                            _evicting++;
+                            evicted = oldest.Value.Session;
+                        }
                     }
-                    if (_entries.Count < Capacity)
+                    else
                     {
                         _timer ??= _clock.CreateTimer(_ => EvictIdle(), null,
                             TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
@@ -84,6 +91,21 @@ internal sealed class P4NetSessionPool<TSession> : IDisposable where TSession : 
                 }
                 // Capture under the same lock as release to avoid missing a freed slot.
                 wait = _changed.Task;
+            }
+            if (evicted != null)
+            {
+                // Dispose outside the gate so other keys and lease releases never block on pump Join,
+                // while _evicting reserves the slot until the evicted session is actually gone.
+                try { evicted.Dispose(); }
+                finally
+                {
+                    lock (_gate)
+                    {
+                        _evicting--;
+                        SignalChanged();
+                    }
+                }
+                continue;
             }
             await wait.WaitAsync(token).ConfigureAwait(false);
         }
@@ -111,23 +133,34 @@ internal sealed class P4NetSessionPool<TSession> : IDisposable where TSession : 
 
     private void EvictIdle()
     {
+        TSession[] expired;
         lock (_gate)
         {
             if (_disposed) return;
             var now = _clock.GetTimestamp();
-            foreach (var pair in _entries.Where(pair => pair.Value.Users == 0
-                         && _clock.GetElapsedTime(pair.Value.IdleSince, now) >= IdleTimeout).ToArray())
-                Remove(pair.Key, pair.Value);
+            var candidates = _entries.Where(pair => pair.Value.Users == 0
+                && _clock.GetElapsedTime(pair.Value.IdleSince, now) >= IdleTimeout).ToArray();
+            if (candidates.Length == 0) return;
+            expired = new TSession[candidates.Length];
+            for (var index = 0; index < candidates.Length; index++)
+            {
+                _entries.Remove(candidates[index].Key);
+                expired[index] = candidates[index].Value.Session;
+            }
+            _evicting += expired.Length;
         }
-    }
-
-    // Idle workers never call back into the pool. Join before freeing the slot so native
-    // connections and pump threads also obey the cap, including during LRU replacement.
-    private void Remove(SessionKey key, Entry entry)
-    {
-        entry.Session.Dispose();
-        _entries.Remove(key);
-        SignalChanged();
+        try
+        {
+            foreach (var session in expired) session.Dispose();
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _evicting -= expired.Length;
+                SignalChanged();
+            }
+        }
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

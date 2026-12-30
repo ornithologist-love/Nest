@@ -14,7 +14,7 @@ public static class P4SyncOutputParser
     // Real sync, non-tagged: "//depot/path/file#3 - updating C:\local\path\file"
     // Also covers "added as", "deleted as", "refreshing" — the verb differs, the shape doesn't.
     private static readonly Regex RealSyncLine = new(
-        @"^(?<depot>//\S+)#\d+\s+-\s+(?:updating|added as|deleted as|refreshing)\s+(?<local>.+)$",
+        @"^(?<depot>//.+)#\d+\s+-\s+(?:updating|added as|deleted as|refreshing)\s+(?<local>.+)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>Parsed preview totals from the first tagged record of `p4 -ztag sync -n`.</summary>

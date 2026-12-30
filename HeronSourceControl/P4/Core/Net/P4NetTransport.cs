@@ -285,6 +285,36 @@ public sealed partial class P4NetTransport : IP4Transport
         return P4Query<P4DescribeSummary>.Ok(new(change, files));
     }
 
+    public async Task<P4Query<string>> ReadChangeSpec(P4CallContext context, long change, CancellationToken token)
+    {
+        var run = await RunAsync(context, "change", ["-o", change.ToString()], token, tagged: false).ConfigureAwait(false);
+        if (!run.Success) return P4Query<string>.Fail(run.Kind, run.Detail);
+        var form = run.Text.Length > 0 ? run.Text : string.Join("\n", run.Info);
+        return P4Query<string>.Ok(form);
+    }
+
+    public async Task<P4Outcome> WriteChangeSpec(P4CallContext context, string specForm, CancellationToken token)
+    {
+        var run = await WithSessionAsync(context, token,
+            session => session.RunWithInputAsync(context, "change", ["-i"], specForm, token)).ConfigureAwait(false);
+        return Outcome(run);
+    }
+
+    public async Task<P4Outcome> ReopenFiles(P4CallContext context, long change, IReadOnlyList<string> fileSpecs,
+        CancellationToken token)
+    {
+        if (fileSpecs.Count == 0) return P4Outcome.Ok;
+        var target = change == 0 ? "default" : change.ToString();
+        var run = await RunAsync(context, "reopen", ["-c", target, .. fileSpecs], token).ConfigureAwait(false);
+        return Outcome(run);
+    }
+
+    public async Task<P4Outcome> SubmitChange(P4CallContext context, long change, CancellationToken token)
+    {
+        var run = await RunAsync(context, "submit", ["-c", change.ToString()], token).ConfigureAwait(false);
+        return Outcome(run);
+    }
+
     // ---- 变更操作 ----
 
     public async Task<P4Outcome> Sync(P4SyncRequest request, CancellationToken token)
@@ -385,9 +415,7 @@ public sealed partial class P4NetTransport : IP4Transport
     public async Task<P4Query<P4ClientSpecRecord>> ReadClientSpec(P4CallContext context, string client,
         CancellationToken token)
     {
-        // target client 而非当前上下文 client 的 spec：为它单开一个同 client 的上下文，复用同一连接管理。
-        var target = context with { Client = client };
-        var run = await RunAsync(target, "client", ["-o"], token).ConfigureAwait(false);
+        var run = await RunAsync(context, "client", ["-o", client], token).ConfigureAwait(false);
         if (!run.Success) return P4Query<P4ClientSpecRecord>.Fail(run.Kind, run.Detail);
         var spec = run.Tagged.FirstOrDefault() ?? new TaggedObject();
         return P4Query<P4ClientSpecRecord>.Ok(new P4ClientSpecRecord(client, spec));
@@ -395,9 +423,9 @@ public sealed partial class P4NetTransport : IP4Transport
 
     public async Task<P4Outcome> CreateClient(P4CallContext context, string specForm, CancellationToken token)
     {
-        var session = await WithSessionAsync(context, token, session => session.CreateClientAsync(context, specForm, token))
-            .ConfigureAwait(false);
-        return Outcome(session);
+        var run = await WithSessionAsync(context, token,
+            session => session.RunWithInputAsync(context, "client", ["-i"], specForm, token)).ConfigureAwait(false);
+        return Outcome(run);
     }
 
     public async Task<P4Query<string>> GetMaxProtection(P4CallContext context, CancellationToken token)
@@ -437,9 +465,9 @@ public sealed partial class P4NetTransport : IP4Transport
 
     private Task<P4NetRun> RunAsync(P4CallContext context, string command, IReadOnlyList<string> arguments,
         CancellationToken token, Action<string>? onInfo = null, Action<TaggedObject>? onTagged = null, bool captureResults = true,
-        bool requireExistingFiles = false) =>
+        bool requireExistingFiles = false, bool tagged = true) =>
         WithSessionAsync(context, token, session => session.RunAsync(context, command, arguments, onInfo, token,
-            onTagged: onTagged, captureResults: captureResults, requireExistingFiles: requireExistingFiles));
+            tagged: tagged, onTagged: onTagged, captureResults: captureResults, requireExistingFiles: requireExistingFiles));
 
     private async Task<P4Query<IReadOnlyList<string>>> ReadFilePathsAsync(P4CallContext context, string command,
         IReadOnlyList<string> arguments, CancellationToken token, bool distinct, params string[] keys)

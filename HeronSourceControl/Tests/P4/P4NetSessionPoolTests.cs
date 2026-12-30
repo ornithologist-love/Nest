@@ -114,6 +114,53 @@ public sealed class P4NetSessionPoolTests
         rebuilt.Session.DisposeCount.Should().Be(0);
     }
 
+    [Fact]
+    public async Task EvictionDisposeDoesNotBlockOtherPoolOperations()
+    {
+        using var disposeStarted = new ManualResetEventSlim();
+        using var allowDispose = new ManualResetEventSlim();
+        var firstCreated = false;
+        using var pool = new P4NetSessionPool<BlockingSession>(_ =>
+        {
+            if (firstCreated) return new BlockingSession();
+            firstCreated = true;
+            return new BlockingSession(disposeStarted, allowDispose);
+        });
+        var clock = new List<P4NetSessionPool<BlockingSession>.Lease>();
+        try
+        {
+            // Fill pool; client-0 is the oldest idle session and will block in Dispose().
+            using (await pool.AcquireAsync(Context("client-0"), default)) { }
+            for (var index = 1; index < P4NetSessionPool<BlockingSession>.Capacity; index++)
+                clock.Add(await pool.AcquireAsync(Context($"client-{index}"), default));
+
+            var evicting = Task.Run(() => pool.AcquireAsync(Context("replacement"), default));
+            disposeStarted.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+
+            // While client-0 is stuck in Dispose(), another caller hitting an existing cached key must not block.
+            using var concurrent = await pool.AcquireAsync(Context("client-1"), default).WaitAsync(TimeSpan.FromSeconds(2));
+            concurrent.Session.Should().BeSameAs(clock[0].Session);
+
+            allowDispose.Set();
+            using var replaced = await evicting.WaitAsync(TimeSpan.FromSeconds(5));
+            replaced.Session.Should().NotBeNull();
+        }
+        finally
+        {
+            allowDispose.Set();
+            foreach (var lease in clock) lease.Dispose();
+        }
+    }
+
+    private sealed class BlockingSession(ManualResetEventSlim? started = null, ManualResetEventSlim? release = null) : IDisposable
+    {
+        public void Dispose()
+        {
+            started?.Set();
+            release?.Wait(TimeSpan.FromSeconds(5));
+        }
+    }
+
     private sealed class Session : IDisposable
     {
         internal int DisposeCount;
