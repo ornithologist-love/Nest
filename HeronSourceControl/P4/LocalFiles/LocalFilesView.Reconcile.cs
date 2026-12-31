@@ -10,7 +10,7 @@ public sealed partial class LocalFilesView
     {
         if (scope.Length == 0) return;
         if (scope.All(f => f.Open))
-            SubmitRequested?.Invoke(scope.Select(f => f.Pending).ToArray(), true, 0);
+            SubmitRequested?.Invoke(scope.Select(f => f.Pending).ToArray());
         else
             _ = ReviewLocalAsync(scope, submit: true, checkOffline);
     }
@@ -78,7 +78,7 @@ public sealed partial class LocalFilesView
         });
 
         if (!disposed && workspace == original && next is { Length: > 0 })
-            SubmitRequested?.Invoke(next, false, registered);
+            SubmitRequested?.Invoke(next);
     }
 
     private async Task<(P4ReviewResult<P4OfflineFile>? Review, TargetPicker? Picker)> ChooseOfflineAsync(

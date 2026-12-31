@@ -72,8 +72,10 @@ public sealed partial class PendingHomeView
         if (opened.Length > 0)
         {
             menu.Group();
-            menu.Add(Tr("pending.reviewAndSubmitCount", opened.Length), () => OnPendingSubmit(null, new()), Key.S,
-                enabled: PendingSubmit.IsEnabled);
+            if (SelectedSubmitCl(nodes) is { } submitCl)
+                menu.Add(Tr("pending.submitTitle", submitCl.IsDefault ? "default" : $"CL {submitCl.DisplayNumber}"),
+                    () => OnPendingSubmit(null, new()), Key.S,
+                    enabled: PendingSubmit.IsEnabled);
             if (opened.Any(f => f.Action is "edit" or "integrate"))
                 menu.Add(opened.Length == 1 ? Tr("pending.syncOrResolve") : Tr("common.syncSelected"),
                     () => _ = ResolvePendingAsync(opened), Key.G, P4ListMenu.CtrlShift);

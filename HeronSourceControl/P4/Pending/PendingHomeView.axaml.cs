@@ -791,58 +791,32 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
 
     // ---- Submit ----
 
-    private async Task ReviewSubmitAsync(P4WorkspaceRecord workspace, PendingFileItem[] pending,
-        bool includeOtherFiles = true, int registered = 0)
+    private async Task OpenNativeSubmitAsync(P4WorkspaceRecord workspace, int number, PendingFileItem[]? exactFiles = null)
     {
-        if (openingSubmit || LocalFiles.Busy || disposed || workspace != SelectedWorkspace ||
-            TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (openingSubmit || LocalFiles.Busy || disposed || workspace != SelectedWorkspace) return;
         openingSubmit = true;
         SetWorkspaceBusy(true);
-        var refresh = false;
-        var showError = false;
         void Report(string message, bool error = false)
         {
             if (disposed || workspace != SelectedWorkspace) return;
-            showError = error;
             SummaryText.Text = message;
             if (localMode) LocalFiles.SetMessage(message, error);
         }
-        Report(Tr("pending.checkingPendingFiles"));
+        Report(Tr("pending.openingNativeSubmit"));
         try
         {
-            using var operation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-            operation.CancelAfter(TimeSpan.FromMinutes(15));
-            var token = operation.Token;
-            var files = await P4ChangelistSource.PendingSelectionAsync(workspace, pending, token);
-            var review = await P4SubmitReview.ChooseAsync(owner, workspace, pendingService, peekSource, files,
-                includeOtherFiles, LocalFiles.Drafts, () => refresh = true, token);
-            if (review == null || disposed || workspace != SelectedWorkspace)
-            {
-                Report(refresh ? Tr("pending.submitCancelledKept") :
-                    registered > 0 ? Tr("pending.submitCancelledRegistered", registered) : Tr("pending.cancelledUnchanged"));
-                return;
-            }
-            refresh = true;
-            Report(review.SaveOnly ? Tr("pending.savingAndChecking") : Tr("pending.checkingAndOpeningP4V"));
             var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 AppDomain.CurrentDomain.FriendlyName);
-            ClearSubmitNotice();
-            Report(await review.ApplyAsync(workspace, pendingService, directory, LocalFiles.Drafts?.Invoke(), token, TrackSubmit));
+            var message = await P4NativeSubmit.OpenAsync(workspace, pendingService, number, directory,
+                LocalFiles.Drafts, lifetime.Token, TrackSubmit, exactFiles);
+            Report(message);
         }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception error) { Report(error.GetBaseException().Message, true); }
         finally
         {
             openingSubmit = false;
-            if (!disposed)
-            {
-                SetWorkspaceBusy(false);
-                if (refresh && workspace == SelectedWorkspace)
-                {
-                    var message = SummaryText.Text;
-                    await RefreshPendingAsync();
-                    if (!disposed && workspace == SelectedWorkspace) Report(message ?? "", showError);
-                }
-            }
+            if (!disposed) SetWorkspaceBusy(false);
         }
     }
 

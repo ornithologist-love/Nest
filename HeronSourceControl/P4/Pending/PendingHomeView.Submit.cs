@@ -1,6 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Data;
-using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -13,36 +11,6 @@ public sealed partial class PendingHomeView
     P4SubmitStatus? submitStatus;
     CancellationTokenSource? checkingSubmit;
     HashSet<string>? onlySubmittedPaths;
-    bool releaseHintAdded;
-
-    protected override void OnLoaded(RoutedEventArgs e)
-    {
-        base.OnLoaded(e);
-        if (releaseHintAdded || WorkspaceToolbar.Child is not Grid toolbar) return;
-        releaseHintAdded = true;
-        // The review already labels the opt-in as a pre-P4V action. Warn before entering it,
-        // including when the user starts the review via Ctrl+S or a context menu.
-        var hint = new TextBlock
-        {
-            Text = Tr("pending.submitHintRelease"),
-            TextWrapping = TextWrapping.Wrap,
-            Classes = { "textMeta" },
-        };
-        hint.Bind(IsVisibleProperty, new MultiBinding
-        {
-            Converter = BoolConverters.And,
-            Bindings =
-            {
-                new Binding(nameof(WorkspacePicker.SelectedItem)) { Source = WorkspacePicker, Converter = ObjectConverters.IsNotNull },
-                new Binding("!IsVisible") { Source = Submitted },
-            }
-        });
-        Grid.SetRow(hint, toolbar.RowDefinitions.Count);
-        Grid.SetColumnSpan(hint, toolbar.ColumnDefinitions.Count);
-        toolbar.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        toolbar.Children.Add(hint);
-    }
-
     internal void TrackSubmit(P4SubmitCheck check)
     {
         if (disposed || check.Workspace != SelectedWorkspace) return;

@@ -70,7 +70,7 @@ public sealed partial class LocalFilesView : UserControl, IDisposable
     internal Func<P4WorkspaceRecord, HashSet<string>, bool>? ApplyRevertedEdits { get; set; }
     internal Func<Task>? Edited { get; set; }
     internal event Action<P4LocalFile, bool>? PreviewRequested;
-    internal event Action<PendingFileItem[], bool, int>? SubmitRequested;
+    internal event Action<PendingFileItem[]>? SubmitRequested;
     internal event Action<string, int?>? SubmittedRequested;
     internal event Action<string>? PendingRequested;
     internal event Action<string, HistoryStart, P4AssetRevision?>? HistoryRequested;

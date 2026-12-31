@@ -164,7 +164,7 @@ internal sealed class P4Changes(Window host, P4WorkspaceRecord workspace, Action
         string title = cl.IsDefault ? "default" : "CL " + cl.DisplayNumber;
         return new(id, title, cl.IsDefault ? "" : cl.SingleLineDescription,
             workspace.Name + " · " + cl.DisplayNumber, [.. sections], cl.Description,
-            cl.Files.Count == 0 ? null : files => OpenSubmit(cl, files),
+            cl.Files.Count == 0 ? null : () => OpenSubmit(cl.Number),
             cl.Files.Count == 0 ? null : (files, unchanged) => Revert(cl, files, unchanged));
     }
 
@@ -179,36 +179,20 @@ internal sealed class P4Changes(Window host, P4WorkspaceRecord workspace, Action
         return P4ChangelistSource.PendingSelectionAsync(workspace, files, token);
     }
 
-    async Task<string?> OpenSubmit(PendingChangelistItem cl, ReviewFile[] selection)
+    async Task<string?> OpenSubmit(int number)
     {
-        if (lifetime.IsCancellationRequested || selection.Length == 0) return null;
+        if (lifetime.IsCancellationRequested) return null;
         if (Reverting || openingSubmit) return Tr("p4.changes.workspaceBusyTryAgainShortly");
         openingSubmit = true;
-        var refresh = false;
         try
         {
-            var token = lifetime.Token;
-            var files = await OpenedFiles(cl, selection, token);
-            var review = await P4SubmitReview.ChooseAsync(host, workspace, service, source, files, true,
-                dirtyPaths, () => refresh = true, token);
-            if (review == null) return refresh
-                ? Tr("p4.changes.submitCancelledConfirmedUpdatesAnd")
-                : null;
-            refresh = true;
+            var message = await P4NativeSubmit.OpenAsync(workspace, service, number, AppInfo.DataDirectory,
+                dirtyPaths, lifetime.Token, check => submitCheck = check);
             submitMessage = null;
-            submitCheck = null;
-            returningFromSubmit = false;
-            return await review.ApplyAsync(workspace, service, AppInfo.DataDirectory, dirtyPaths(), token, check =>
-            {
-                submitCheck = check;
-                returningFromSubmit = true;
-            });
+            returningFromSubmit = true;
+            return message;
         }
-        finally
-        {
-            openingSubmit = false;
-            if (refresh) await RefreshAfterEdit();
-        }
+        finally { openingSubmit = false; }
     }
 
     async Task Revert(PendingChangelistItem cl, ReviewFile[] selection, bool unchangedOnly)

@@ -54,7 +54,7 @@
   "common.revertEllipsis": { "zh-Hans": "还原…", "en": "Revert…" },
   "common.revertUnchanged": { "zh-Hans": "仅还原未修改的文件", "en": "Revert unchanged files only" },
   "common.resolveEllipsis": { "zh-Hans": "解决冲突…", "en": "Resolve conflicts…" },
-  "common.openSubmit": { "zh-Hans": "打开提交页…", "en": "Open submit page…" },
+  "common.openSubmit": { "zh-Hans": "在 P4V 中提交…", "en": "Submit in P4V…" },
   "common.submitSelected": { "zh-Hans": "提交所选…", "en": "Submit selected…" },
   "common.viewLocks": { "zh-Hans": "查看签出人和锁…", "en": "View checkouts and locks…" },
   "common.renameMove": { "zh-Hans": "重命名 / 移动…", "en": "Rename / move…" },

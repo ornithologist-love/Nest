@@ -311,7 +311,7 @@ internal sealed partial class ChangeReview
         if (HandleNavigation(e.Key, modifiers) || HandleP4Navigation(e.Key, modifiers)) return true;
         if (modifiers == KeyModifiers.Control && tree.IsKeyboardFocusWithin && scope.OpenSubmit != null)
         {
-            if (e.Key is Key.S or Key.Enter) { _ = OpenSubmit(SubmitSelection()); return true; }
+            if (e.Key is Key.S or Key.Enter) { _ = OpenSubmit(); return true; }
             if (e.Key == Key.R) { _ = Guard(() => RevertSelected(OpenedSelection()), host); return true; }
         }
         if (!filter.IsKeyboardFocusWithin && active?.Input?.Viewer is DiffSessionView asset && asset.HandleShortcut(e)) return true;

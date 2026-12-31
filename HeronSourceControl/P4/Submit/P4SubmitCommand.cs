@@ -5,7 +5,7 @@ namespace HeronUAssetDiff;
 
 public enum P4SubmitTarget { Dialog, Pending, Requested }
 
-/// <summary>只打开 P4V 窗口。由 P4V 加载 Submit HTML Actions、选文件和确认提交。</summary>
+/// <summary>Opens P4V for Submit HTML Actions, file selection, and final confirmation.</summary>
 public sealed class P4SubmitCommand
 {
     static readonly SemaphoreSlim Launching = new(1, 1);
@@ -62,60 +62,81 @@ public sealed class P4SubmitCommand
             return P4SubmitTarget.Requested;
         }
 
-        // P4V #143039 (fixed in 2026.4): a Submit HTML action could crash
-        // without an active window in the P4VC process. A Pending tab in a
-        // different P4V process doesn't count. Reuse the standalone window.
         var windows = P4VWindows.Find(connection, number);
-        if (windows.Submit != 0) Trace("reuse submit dialog");
-        else if (windows.Pending != 0) Trace("reuse pending");
-        if (windows.Submit == 0 && windows.Pending == 0)
+        if (windows.Submit != 0) return ShowDialog(windows.Submit);
+
+        var version = ReadVersion(submit.FileName);
+        Trace($"P4V version {version?.ToString() ?? "unknown"}");
+
+        if (HasInactiveWindowFix(version))
         {
-            var pending = P4ChangelistSource.P4VCommand(workspace.Root, connection, component: true);
-            pending.ArgumentList.Add("pendingchanges");
-            windows = await WaitForWindowAsync(pending, P4SubmitTarget.Pending, token);
-        }
-        if (windows.Submit == 0 && windows.Pending != 0)
-        {
-            // Restore a minimized Pending before P4VC creates its web view.
-            // ShowWindowAsync can return before the window is ready.
-            P4VWindows.Activate(windows.Pending);
-            for (var i = 0; i < 20 && !P4VWindows.HasActiveWindow(windows.Pending); i++)
-                await Task.Delay(50, token);
-            windows = P4VWindows.Find(connection, number);
-            if (windows.Submit == 0 && P4VWindows.HasActiveWindow(windows.Pending))
-                windows = await WaitForWindowAsync(submit, P4SubmitTarget.Dialog, token);
-            else if (windows.Submit == 0)
-                Trace("pending not ready");
-        }
-        if (windows.Submit != 0)
-        {
-            P4VWindows.Activate(windows.Submit);
-            Trace("submit dialog visible");
-            return P4SubmitTarget.Dialog;
+            Trace("submit directly");
+            windows = await WaitForWindowAsync(submit, "submit", token);
+            return windows.Submit != 0 ? ShowDialog(windows.Submit) : P4SubmitTarget.Requested;
         }
 
-        // Never resend the submit request. Keep the manual P4V workflow available.
-        if (windows.Pending != 0) P4VWindows.Activate(windows.Pending);
-        else
+        // Ask P4VC itself to open or reuse the main window on its receiving
+        // instance. A window opened independently may belong to another process.
+        var main = P4ChangelistSource.P4VCommand(workspace.Root, connection, component: true);
+        main.ArgumentList.Add("workspacewindow");
+        main.ArgumentList.Add("-t");
+        main.ArgumentList.Add("pending");
+        windows = await WaitForWindowAsync(main, "workspacewindow", token, waitForWorkspace: true);
+        if (windows.Submit != 0) return ShowDialog(windows.Submit);
+        if (windows.Workspace == 0) throw new IOException(Tr("submit.p4vWindowMissing"));
+
+        // #123693: older P4VC versions omit the HTML pre-page entirely.
+        // Keep the native checks available through the main P4V UI instead.
+        if (version != null && version < new Version(2024, 4, 2711678)) return P4SubmitTarget.Pending;
+
+        // #143039: the receiving P4V must have an active window before opening
+        // an HTTP(S) Submit HTML action. Never send submit if activation failed.
+        if (!P4VWindows.HasActiveWindow(windows.Workspace))
         {
-            var main = P4ChangelistSource.P4VCommand(workspace.Root, connection, component: true);
-            main.ArgumentList.Add("workspacewindow");
-            main.ArgumentList.Add("-t");
-            main.ArgumentList.Add("pending");
-            using var launcher = Start(main, "workspacewindow", token);
-            await launcher.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(8), token);
-            if (launcher.ExitCode != 0) throw new IOException(Tr("submit.p4vPendingFailed", launcher.ExitCode));
+            Trace("workspace not active");
+            return P4SubmitTarget.Pending;
         }
-        Trace("manual pending");
-        return P4SubmitTarget.Pending;
+        windows = await WaitForWindowAsync(submit, "submit", token);
+        if (windows.Submit != 0) return ShowDialog(windows.Submit);
+        if (windows.Workspace != 0) return P4SubmitTarget.Pending;
+        throw new IOException(Tr("submit.p4vWindowMissing"));
     }
 
-    async Task<P4VWindows> WaitForWindowAsync(ProcessStartInfo info, P4SubmitTarget target, CancellationToken token)
+    internal static bool HasInactiveWindowFix(Version? version) => version >= new Version(2026, 4, 3153021);
+
+    static Version? ReadVersion(string executable)
     {
-        var action = target == P4SubmitTarget.Dialog ? "submit" : "pendingchanges";
+        if (!Path.IsPathFullyQualified(executable)) return null;
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(executable);
+            // Perforce splits its build across two PE resource fields:
+            // 2025.4.288.6649 represents 2025.4/2886649.
+            return info.FileMajorPart is >= 2000 and <= 9999 && info.FileMinorPart > 0 &&
+                info.FileBuildPart > 0 && info.FilePrivatePart < 10000
+                ? new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart * 10000 + info.FilePrivatePart)
+                : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
+    P4SubmitTarget ShowDialog(nint window)
+    {
+        P4VWindows.Activate(window);
+        Trace("submit dialog visible");
+        return P4SubmitTarget.Dialog;
+    }
+
+    async Task<P4VWindows> WaitForWindowAsync(ProcessStartInfo info, string action, CancellationToken token,
+        bool waitForWorkspace = false)
+    {
         using var launcher = Start(info, action, token);
         var timer = Stopwatch.StartNew();
         bool exited = false;
+        nint activated = 0;
         while (timer.Elapsed < TimeSpan.FromSeconds(15))
         {
             await Task.Delay(150, token);
@@ -124,7 +145,7 @@ public sealed class P4SubmitCommand
             {
                 exited = true;
                 Trace($"{action} exit 0x{launcher.ExitCode:X8}");
-                if (launcher.ExitCode != 0) return windows;
+                if (launcher.ExitCode != 0) throw new IOException(Tr("submit.p4vLaunchFailed", launcher.ExitCode));
             }
             if (windows.Submit != 0)
             {
@@ -135,15 +156,18 @@ public sealed class P4SubmitCommand
                 if (windows.Submit == 0) Trace("submit dialog disappeared during startup");
                 return windows;
             }
-            if (target == P4SubmitTarget.Pending && windows.Pending != 0)
+            if (waitForWorkspace && exited && windows.Workspace != 0)
             {
-                Trace("pending visible");
-                return windows;
-            }
-            if (target == P4SubmitTarget.Dialog && windows.Pending == 0)
-            {
-                Trace("pending window closed while opening submit dialog");
-                return windows;
+                if (P4VWindows.HasActiveWindow(windows.Workspace))
+                {
+                    Trace("workspace active");
+                    return windows;
+                }
+                if (activated != windows.Workspace)
+                {
+                    P4VWindows.Activate(windows.Workspace);
+                    activated = windows.Workspace;
+                }
             }
         }
         Trace($"{action} timeout");

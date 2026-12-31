@@ -4,9 +4,8 @@ using System.Text;
 
 namespace HeronUAssetDiff;
 
-// P4VC runs its windows in a separate p4v.exe. The launcher can exit with code 0
-// even when that process dies. Only inspect P4V windows on the current desktop.
-internal readonly record struct P4VWindows(nint Pending, nint Submit)
+// A successful P4VC launcher exit does not prove that P4V opened a window.
+internal readonly record struct P4VWindows(nint Workspace, nint Submit)
 {
     public static P4VWindows Find(P4WorkspaceConnection connection, int number)
     {
@@ -18,7 +17,8 @@ internal readonly record struct P4VWindows(nint Pending, nint Submit)
         if (ids.Count == 0) return default;
 
         var title = new StringBuilder(1024);
-        nint pending = 0, submit = 0;
+        nint workspace = 0, submit = 0;
+        var foreground = GetForegroundWindow();
         var change = number == 0 ? "default" : number.ToString(System.Globalization.CultureInfo.InvariantCulture);
         EnumWindows((handle, _) =>
         {
@@ -26,12 +26,13 @@ internal readonly record struct P4VWindows(nint Pending, nint Submit)
             if (!ids.Contains(id) || !IsWindowVisible(handle) || GetWindowText(handle, title, title.Capacity) == 0)
                 return true;
             var text = title.ToString();
-            // Pending Changelists - client,  port,  user
+            // client,  port,  user - Perforce P4V
             // Submit Changelist: 42 (client,  port,  user)
-            if (text.StartsWith("Pending Changelists", StringComparison.OrdinalIgnoreCase) || text.StartsWith("待处理"))
+            const string workspaceSuffix = " - Perforce P4V";
+            if (text.EndsWith(workspaceSuffix, StringComparison.OrdinalIgnoreCase) &&
+                Matches(text[..^workspaceSuffix.Length], connection))
             {
-                var split = text.IndexOf(" - ", StringComparison.Ordinal);
-                if (split >= 0 && Matches(text[(split + 3)..], connection)) pending = handle;
+                if (workspace == 0 || handle == foreground) workspace = handle;
             }
             else if (text.StartsWith("Submit Changelist", StringComparison.OrdinalIgnoreCase) || text.StartsWith("提交"))
             {
@@ -39,9 +40,9 @@ internal readonly record struct P4VWindows(nint Pending, nint Submit)
                 if (split >= 0 && text.EndsWith(')') && text[..split].EndsWith(" " + change, StringComparison.Ordinal)
                     && Matches(text[(split + 2)..^1], connection)) submit = handle;
             }
-            return pending == 0 || submit == 0;
+            return true;
         }, 0);
-        return new(pending, submit);
+        return new(workspace, submit);
     }
 
     static bool Matches(string caption, P4WorkspaceConnection connection)
@@ -52,10 +53,10 @@ internal readonly record struct P4VWindows(nint Pending, nint Submit)
             (connection.User == null || parts[2] == connection.User);
     }
 
-    public static bool HasActiveWindow(nint pending)
+    public static bool HasActiveWindow(nint workspace)
     {
-        if (pending == 0 || !IsWindowVisible(pending) || IsIconic(pending)) return false;
-        GetWindowThreadProcessId(pending, out var owner);
+        if (workspace == 0 || !IsWindowVisible(workspace) || IsIconic(workspace)) return false;
+        GetWindowThreadProcessId(workspace, out var owner);
         GetWindowThreadProcessId(GetForegroundWindow(), out var active);
         return owner != 0 && active == owner;
     }

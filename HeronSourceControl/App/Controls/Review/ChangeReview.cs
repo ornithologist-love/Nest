@@ -96,11 +96,11 @@ internal sealed partial class ChangeReview : UserControl, IDisposable
         var actions = Line(4, Tool(IconId.Refresh, Tr("git.action.refresh") + "   F5", Refresh));
         if (scope.OpenSubmit != null)
         {
-            var button = Flat("", () => OpenSubmit(SubmitSelection()));
+            var button = Flat("", () => OpenSubmit());
             button.IsEnabled = !openingSubmit;
             button.Content = Line(5, Icons.Create(IconId.External, 15),
-                Label(openingSubmit ? Tr("review.checking") : Tr("review.reviewAndSubmit"), Ink, 13, true));
-            actions.Children.Add(Tip(button, Tr("review.reviewFilesThenSaveOr")));
+                Label(openingSubmit ? Tr("review.openingSubmit") : Tr("review.submitCl"), Ink, 13, true));
+            actions.Children.Add(Tip(button, Tr("review.openNativeSubmit")));
         }
         if (source.Manage != null) actions.Children.Add(Flat(source.Provider.Action, source.Manage));
         var title = Columns("*,Auto", Tip(context, source.Name + "\n" + source.Detail), actions);
@@ -131,7 +131,7 @@ internal sealed partial class ChangeReview : UserControl, IDisposable
         heading.BorderBrush = Rule;
     }
 
-    async Task OpenSubmit(ReviewFile[] files)
+    async Task OpenSubmit()
     {
         if (openingSubmit || scope.OpenSubmit is not { } open) return;
         openingSubmit = true;
@@ -140,8 +140,7 @@ internal sealed partial class ChangeReview : UserControl, IDisposable
         RenderHeading();
         try
         {
-            submitNotice = files.Length == 0 ? Tr("review.selectOpenedFilesToSubmit")
-                : await open(files);
+            submitNotice = await open();
         }
         catch (OperationCanceledException) { }
         catch (Exception error) { submitNotice = L10n.Message(error); }

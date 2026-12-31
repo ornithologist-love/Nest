@@ -31,7 +31,7 @@ internal sealed record ChangeSource(string ID, string Name, ChangeProvider Provi
 }
 
 internal sealed record ChangeScope(ScopeID ID, string Title, string Summary, string TabTitle, ChangeSection[] Sections,
-    string? Description = null, Func<ReviewFile[], Task<string?>>? OpenSubmit = null, Func<ReviewFile[], bool, Task>? Revert = null)
+    string? Description = null, Func<Task<string?>>? OpenSubmit = null, Func<ReviewFile[], bool, Task>? Revert = null)
 {
     public int Count { get; } = Sections.Where(s => !s.Shelf).SelectMany(s => s.Files)
         .Select(f => f.ID.Path).Distinct(StringComparer.Ordinal).Count();

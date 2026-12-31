@@ -336,7 +336,7 @@
   "files.resolve.tip": { "zh-Hans": "自动合并无冲突的更改，或选择保留哪一份", "en": "Auto-merge non-conflicting changes, or choose which copy to keep" },
   "files.checkoutTo": { "zh-Hans": "签出到", "en": "Check out to" },
   "files.target.name": { "zh-Hans": "签出或添加到 CL", "en": "Check out or add to CL" },
-  "files.submit.tip": { "zh-Hans": "核对勾选范围，再打开项目提交页 (Ctrl+S)", "en": "Review the checked scope, then open the project submit page (Ctrl+S)" },
+  "files.submit.tip": { "zh-Hans": "选中整张变更单的文件可在 P4V 中检查并提交 (Ctrl+S)", "en": "Select all files of a changelist to check and submit in P4V (Ctrl+S)" },
   "files.column.file": { "zh-Hans": "文件", "en": "File" },
   "files.column.status": { "zh-Hans": "状态", "en": "Status" },
   "files.column.versions": { "zh-Hans": "本地 / 最新", "en": "Have / head" },

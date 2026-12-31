@@ -197,9 +197,7 @@ public sealed partial class P4ChangelistSource
         var number = files[0].Change;
         if (number == 0)
         {
-            var created = await PrepareSubmitAsync(ws, service, files, null, newDescription ?? "", true, token)
-                .ConfigureAwait(false);
-            number = created.Number;
+            number = await CreateShelfChangeAsync(ws, service, files, newDescription ?? "", token).ConfigureAwait(false);
             files = files.Select(file => file with { Change = number }).ToArray();
         }
         try

@@ -74,14 +74,6 @@ internal sealed partial class ChangeReview
             .DistinctBy(f => f.ID).ToArray();
     }
 
-    ReviewFile[] SubmitSelection()
-    {
-        if (tree.SelectedItems!.OfType<TreeRow>().Any(r => r.Section.ID != ChangeLayer.Opened || r.Node != null))
-            return OpenedSelection();
-        var files = scope.Section(ChangeLayer.Opened)?.Files;
-        return files == null ? [] : fileQuery.Apply(files, f => f.SearchPath);
-    }
-
     static string RevertTitle(int count) => Tr("review.nav.revertFileS", count);
 
     Control WithFileMenu(TreeRow row, Control content)
@@ -110,7 +102,7 @@ internal sealed partial class ChangeReview
             if (row.Section.ID == ChangeLayer.Opened && scope.Revert != null)
             {
                 if (menu.Count > 0) menu.Add(new Separator());
-                menu.Add(Item(Tr("review.reviewAndSubmit"), () => OpenSubmit(files), ready && scope.OpenSubmit != null, "Ctrl+S"));
+                menu.Add(Item(Tr("review.submitCl"), () => OpenSubmit(), ready && scope.OpenSubmit != null, "Ctrl+S"));
                 menu.Add(Item(Tr("review.nav.revertUnchangedFiles"), () => RevertSelected(files, true), ready));
                 menu.Add(Item(RevertTitle(files.Length), () => RevertSelected(files), ready, "Ctrl+R"));
             }

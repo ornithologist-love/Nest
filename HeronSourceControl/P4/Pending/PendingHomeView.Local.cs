@@ -90,9 +90,12 @@ public sealed partial class PendingHomeView
             if (history) ShowFileHistory(ws, file.Depot);
             else _ = OpenPeekAsync(ws, file.Pending, local: true);
         };
-        LocalFiles.SubmitRequested += (files, includeOthers, registered) =>
+        LocalFiles.SubmitRequested += files =>
         {
-            if (SelectedWorkspace is { } ws) _ = ReviewSubmitAsync(ws, files, includeOthers, registered);
+            if (SelectedWorkspace is not { } ws || files.Length == 0) return;
+            if (files.Any(f => f.ChangeNumber != files[0].ChangeNumber))
+                LocalFiles.SetMessage(Tr("submit.selectOneCl"), true);
+            else _ = OpenNativeSubmitAsync(ws, files[0].ChangeNumber, files);
         };
         LocalFiles.SubmittedRequested += (folder, number) => ShowSubmitted(folder, number);
         LocalFiles.PendingRequested += ShowPendingFile;
@@ -396,29 +399,31 @@ public sealed partial class PendingHomeView
     private void UpdateSubmitButton()
     {
         var nodes = SelectedNodes;
-        PendingSubmit.IsEnabled = CanUsePendingSelection(nodes);
+        var submitCl = SelectedSubmitCl(nodes);
+        PendingSubmit.IsEnabled = submitCl != null;
         if (page == Page.Pending)
         {
             var ready = !disposed && !LoadingBar.IsVisible && !LocalFiles.Busy && !openingSubmit &&
                 currentSnapshot?.Workspace == SelectedWorkspace && SelectedWorkspace != null;
             PendingTools.IsEnabled = ready;
             SharedShelfButton.IsEnabled = !string.IsNullOrWhiteSpace(SelectedWorkspace?.Stream);
-            MovePendingButton.IsEnabled = RevertPendingButton.IsEnabled = PendingSubmit.IsEnabled;
+            MovePendingButton.IsEnabled = RevertPendingButton.IsEnabled = CanUsePendingSelection(nodes);
             ShelvePendingButton.IsEnabled = ready && CanShelvePending();
             UnshelvePendingButton.IsEnabled = ready && CanUnshelvePending();
         }
-        if (!PendingSubmit.IsEnabled) PendingSubmit.Content = Tr("common.openSubmit");
-        else if (nodes is [{ IsChangelist: true, Changelist: { } change } single])
-            PendingSubmit.Content = single.MatchedFiles.Count == change.Files.Count
-                ? Tr("pending.submitTitle", single.Title) : Tr("pending.submitFiltered", single.MatchedFiles.Count);
-        else PendingSubmit.Content = Tr("common.submitSelected");
+        PendingSubmit.Content = submitCl == null ? Tr("common.openSubmit") :
+            Tr("pending.submitTitle", submitCl.IsDefault ? "default" : $"CL {submitCl.DisplayNumber}");
     }
+
+    private PendingChangelistItem? SelectedSubmitCl(IReadOnlyList<PendingTreeNode> nodes) =>
+        CanUsePendingSelection(nodes) && nodes.All(n => n.ChangeNumber == nodes[0].ChangeNumber)
+            ? currentSnapshot!.Changelists.FirstOrDefault(cl => cl.Number == nodes[0].ChangeNumber && cl.Files.Count > 0)
+            : null;
 
     private void OnPendingSubmit(object? sender, RoutedEventArgs e)
     {
-        if (SelectedWorkspace is { } ws && SelectedPendingFiles() is { Length: > 0 } files)
-            _ = ReviewSubmitAsync(ws, files, includeOtherFiles: onlySubmittedPaths == null &&
-                string.IsNullOrWhiteSpace(FilterInput.Text) && SelectedNodes.All(n => n.IsFile));
+        if (SelectedWorkspace is { } ws && SelectedSubmitCl(SelectedNodes) is { } cl)
+            _ = OpenNativeSubmitAsync(ws, cl.Number);
     }
 
     private PendingFileItem[] SelectedPendingFiles()
