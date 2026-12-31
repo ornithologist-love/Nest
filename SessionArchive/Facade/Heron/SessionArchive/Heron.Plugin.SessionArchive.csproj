@@ -8,7 +8,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>0.3.13</Version>
+    <Version>0.3.14</Version>
     <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../../../Ksf/Heron</HeronSourceRoot>
   </PropertyGroup>
   <ItemGroup>
