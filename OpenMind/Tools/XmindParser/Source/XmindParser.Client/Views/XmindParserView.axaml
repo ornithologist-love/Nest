@@ -29,7 +29,7 @@
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20,16" RowSpacing="12">
-    <!-- 顶部标题与主操作栏 -->
+    <!-- Top title and main action bar -->
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
       <StackPanel Spacing="2" VerticalAlignment="Center">
         <TextBlock Text="XMind 解析器" Classes="textPageTitle" />
@@ -78,7 +78,7 @@
       </StackPanel>
     </Grid>
 
-    <!-- 文件路径与拖放区 + 解析统计徽标 -->
+    <!-- File path and drop zone + parsing stats badges -->
     <Border Grid.Row="1"
             x:Name="DropZone"
             Classes="dashedDropArea"
@@ -139,9 +139,9 @@
       </Grid>
     </Border>
 
-    <!-- 主工作区：左大纲树 + 右文本输出预览 -->
+    <!-- Main workspace: outline tree on the left + text output preview on the right -->
     <Grid Grid.Row="2" ColumnDefinitions="0.44*,8,0.56*">
-      <!-- 左侧：思维导图大纲 -->
+      <!-- Left: mind map outline -->
       <Border Grid.Column="0" Classes="card" Padding="14">
         <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -165,7 +165,7 @@
                    IsVisible="{Binding HasDocument}" />
 
           <Panel Grid.Row="2">
-            <!-- 空状态引导 -->
+            <!-- Empty state instructions -->
             <StackPanel IsVisible="{Binding !HasDocument}"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
@@ -193,7 +193,7 @@
                          TextAlignment="Center" />
             </StackPanel>
 
-            <!-- 大纲树 -->
+            <!-- Outline tree -->
             <TreeView ItemsSource="{Binding RootNodes}"
                       SelectedItem="{Binding SelectedNode}"
                       IsVisible="{Binding HasDocument}"
@@ -238,7 +238,7 @@
                     Background="Transparent"
                     ResizeDirection="Columns" />
 
-      <!-- 右侧：JSON / Markdown 预览 -->
+      <!-- Right: JSON / Markdown preview -->
       <Border Grid.Column="2" Classes="card" Padding="14">
         <Grid RowDefinitions="Auto,*" RowSpacing="10">
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
@@ -299,7 +299,7 @@
       </Border>
     </Grid>
 
-    <!-- 底部状态栏 -->
+    <!-- Bottom status bar -->
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <Border Background="{DynamicResource AccentSubtleBrush}"

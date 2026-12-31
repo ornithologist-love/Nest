@@ -3,7 +3,7 @@
         xmlns:buttons="using:Heron.ClientControls.Buttons"
         xmlns:fi="using:FluentIcons.Avalonia">
 
-  <!-- 全局去圆角：对齐 KsfSourceControl（Efficiency is all u need） -->
+  <!-- Remove rounded corners globally to match KsfSourceControl (Efficiency is all u need) -->
   <Style Selector=":is(TemplatedControl)">
     <Setter Property="CornerRadius" Value="0" />
   </Style>
@@ -66,7 +66,7 @@
     <Setter Property="FontSize" Value="12" />
   </Style>
 
-  <!-- 统一高效按钮尺寸（对齐 KsfSourceControl: 28px 常规 / 26px 工具栏 / 28x28 & 26x26 图标） -->
+  <!-- Standardize compact button sizes (match KsfSourceControl: 28px regular / 26px toolbar / 28x28 & 26x26 icons) -->
   <Style Selector="buttons|IconButton.deckBtn">
     <Setter Property="Height" Value="28" />
     <Setter Property="MinHeight" Value="28" />
@@ -133,7 +133,7 @@
     <Setter Property="Background" Value="{DynamicResource ButtonDangerPressedBrush}" />
   </Style>
 
-  <!-- 仅用于二次确认弹窗的最终危险确认（直角实心红） -->
+  <!-- Only for the final confirmation of destructive actions in confirmation dialogs (solid red with square corners) -->
   <Style Selector="buttons|IconButton.buttonDangerSolid">
     <Setter Property="Background" Value="{DynamicResource DangerSolidBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource DangerSolidBrush}" />
@@ -148,7 +148,7 @@
     <Setter Property="Opacity" Value="0.88" />
   </Style>
 
-  <!-- IDE 直角下划线标签页（替代厚重圆角胶囊 platformSwitch） -->
+  <!-- Underlined IDE tabs with square corners (replace the bulky pill-shaped platformSwitch) -->
   <Style Selector="Button.ideTab">
     <Setter Property="Height" Value="30" />
     <Setter Property="MinHeight" Value="30" />
@@ -184,7 +184,7 @@
     <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}" />
   </Style>
 
-  <!-- 编辑器模式紧凑切换（直角无外框，选中带底色+底线） -->
+  <!-- Compact editor mode switch (square corners, no border, selected mode has a background and underline) -->
   <Style Selector="Button.modeTab">
     <Setter Property="Height" Value="26" />
     <Setter Property="MinHeight" Value="26" />
@@ -220,7 +220,7 @@
     <Setter Property="Foreground" Value="{DynamicResource FgPrimaryBrush}" />
   </Style>
 
-  <!-- 左侧技能列表项：高密度直角铺满 -->
+  <!-- Left skill list items: compact, full-width, with square corners -->
   <Style Selector="ListBox.skillItems">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -260,7 +260,7 @@
     <Setter Property="FontWeight" Value="{DynamicResource NavActiveItemWeight}" />
   </Style>
 
-  <!-- 直角语义状态标签 -->
+  <!-- Status labels with square corners and colors that indicate state -->
   <Style Selector="Border.skillStatus">
     <Setter Property="Padding" Value="6,1.5" />
     <Setter Property="CornerRadius" Value="0" />
@@ -309,7 +309,7 @@
     <Setter Property="Foreground" Value="{DynamicResource DangerFgBrush}" />
   </Style>
 
-  <!-- 紧凑直角计数标签 -->
+  <!-- Compact count labels with square corners -->
   <Style Selector="Border.countPill">
     <Setter Property="Padding" Value="5,0.5" />
     <Setter Property="CornerRadius" Value="0" />
@@ -336,7 +336,7 @@
     <Setter Property="Foreground" Value="{DynamicResource WarningFgBrush}" />
   </Style>
 
-  <!-- 紧凑工作区头部与工具栏 -->
+  <!-- Compact workspace header and toolbar -->
   <Style Selector="Border.editorToolbar">
     <Setter Property="Background" Value="{DynamicResource BgSurfaceSubtleBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
@@ -357,7 +357,7 @@
     <Setter Property="Padding" Value="14,6" />
   </Style>
 
-  <!-- 安装位置行 -->
+  <!-- Installation location row -->
   <Style Selector="Border.agentRow">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
@@ -369,7 +369,7 @@
     <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
   </Style>
 
-  <!-- 目录文件列表 & 差异文件列表 -->
+  <!-- Directory file list & changed file list -->
   <Style Selector="ListBox.compactList">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -393,7 +393,7 @@
     <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
   </Style>
 
-  <!-- 文本差异行 -->
+  <!-- Text diff rows -->
   <Style Selector="Border.diffLine">
     <Setter Property="Padding" Value="8,1.5" />
     <Setter Property="Background" Value="Transparent" />
@@ -409,7 +409,7 @@
     <Setter Property="Padding" Value="8,3" />
   </Style>
 
-  <!-- 垂直列分隔条：1px 直角线，悬停高亮强调色 -->
+  <!-- Vertical column divider: 1px line with square ends, highlighted in the accent color on hover -->
   <Style Selector="GridSplitter.columnSplitter">
     <Setter Property="Width" Value="5" />
     <Setter Property="Cursor" Value="SizeWestEast" />

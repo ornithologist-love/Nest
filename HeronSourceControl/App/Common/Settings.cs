@@ -55,7 +55,7 @@ public static class Settings
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            // 设置文件损坏时从空设置开始，不阻止启动。
+            // If the settings file is corrupt, start with empty settings so startup can continue.
         }
         return [];
     }
@@ -70,7 +70,7 @@ public static class Settings
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // 写入失败（例如磁盘满）时保留内存中的值。
+            // Keep the values in memory if writing fails (e.g., the disk is full).
         }
     }
 }

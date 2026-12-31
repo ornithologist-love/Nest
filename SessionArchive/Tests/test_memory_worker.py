@@ -360,7 +360,7 @@ class ExtractTest(unittest.TestCase):
         self.assertEqual(list(self.root.glob('*.tmp')), [])
 
     def test_retry_across_runs_keeps_pending_turn_and_reuses_success(self):
-        # Anchor: Source/SessionArchive/README.md#增量与历史补录
+        # Incremental sync and backfill (Source/SessionArchive/README.md)
         session = dict(self.session('orchard', '/fictional/orchard', 1, 2), archive=False, signature=[10, 20], last_turn=2)
         worker.save_state(str(self.root / 'state.json'), {'schema': worker.STATE_SCHEMA, 'sessions': {}})
         receipts, requests = {}, []

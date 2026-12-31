@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace OpenMind.MindView;
 
-// 序号会写入文件。0 始终表示默认外观。
+// Numeric IDs are written to the file. 0 always means the default appearance.
 public enum MapPalette { Rainbow, Ocean, Forest, Sunset, Monochrome, Pastel, Indigo, Clay }
 public enum BranchLine { Curve, Straight, Elbow, Dashed, RoundedElbow, RoundedFold }
 public enum TopicShape { Auto, Rounded, Rectangle, Capsule, Solid, Underline, Plain, Circle, Diamond, Hexagon }

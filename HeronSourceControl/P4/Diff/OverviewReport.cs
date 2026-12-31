@@ -14,7 +14,7 @@ internal sealed class OverviewRow(string label, string text, string? tooltip, Ov
     public string Text { get; } = text;
     public string? Tooltip { get; } = tooltip;
     public OverviewTarget Target { get; } = target;
-    // 同名字段可能属于不同组件。总览用复合键保存选中行，跳转时仍用原对象与字段。
+    // Fields with the same name may belong to different components. The overview uses a composite key to remember the selected row and the original object and field for navigation.
     public ComparisonRow Row { get; } = row with { Key = $"{target.Section}\u001f{target.ObjectId}\u001f{row.Key}", Target = target };
 }
 

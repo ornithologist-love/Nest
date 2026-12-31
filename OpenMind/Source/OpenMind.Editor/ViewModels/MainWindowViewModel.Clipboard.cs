@@ -31,7 +31,7 @@ public partial class MainWindowViewModel
                 StatusText = Tr("status.copiedBranches", branches.Length);
                 return;
             }
-            // 剪贴板写入期间可能换了文档、编辑了主题或重新选中节点。
+            // The user may have switched documents, edited a topic, or reselected a node during the clipboard write.
             if (!ReferenceEquals(selection, SelectedNodes) || !ReferenceEquals(step, History[HistoryIndex]))
             {
                 StatusText = Tr("status.copiedKeep");

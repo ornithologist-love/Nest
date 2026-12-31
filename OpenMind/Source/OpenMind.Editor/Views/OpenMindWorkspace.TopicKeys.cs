@@ -15,7 +15,7 @@ public partial class OpenMindWorkspace
         else MindMap.FocusFrame(topic, reveal);
     }
 
-    // 框选结束时焦点在画布上。始终读取当前选择，不能把焦点所在的旧行当成选区。
+    // The canvas has focus after a box selection. Always read the current selection and ignore the previously focused row.
     private async Task<bool> HandleTopicShortcutAsync(MainWindowViewModel vm, KeyEventArgs e)
     {
         if (vm.IsDocumentBusy || (e.Source as Visual)?.FindAncestorOfType<WorkspaceFilesView>() != null)

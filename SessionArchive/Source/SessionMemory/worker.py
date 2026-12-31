@@ -98,7 +98,7 @@ def parse_session(events):
 
 
 # A turn is worth extracting only when the user took part in it: asked, corrected, decided or added facts.
-# Turns where the user only waved the agent on ("继续", "好的", "ok") produce process diaries, not memory.
+# Turns where the user only waved the agent on ("continue", "sure", "ok") produce process diaries, not memory.
 # The signal is the user's own text, never the model's self-reported confidence.
 ACK_PATTERN = re.compile(
     r'继续|接着|好的|好吧|好|嗯+|哦|可以|行|没问题|对的|对|是的|是|收到|谢谢|辛苦了?|直接做|直接|开始吧?|做吧|去做吧?|'
@@ -441,7 +441,7 @@ def archive_turns(messages):
     return turns
 
 
-FORK_MIN_CHARS = 12  # shorter requests ("修一下", "继续 build") repeat across unrelated sessions
+FORK_MIN_CHARS = 12  # shorter requests ("fix it", "continue build") repeat across unrelated sessions
 
 
 def turn_key(turn):

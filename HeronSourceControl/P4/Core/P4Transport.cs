@@ -174,7 +174,7 @@ public interface IP4Transport : IDisposable
         throw new NotSupportedException(P4Text.Tr("transport.unsupported.repairEnvironment", "当前 P4 传输不支持环境修正。"));
     Task<P4Query<string>> ReadSetting(string name, CancellationToken token);
     Task<P4Outcome> SetDefaultClient(string client, CancellationToken token);
-    // ---- 会话与身份 ----
+    // ---- Session and identity ----
 
     /// <summary>票据的非交互探测（等价 login -s），不修改票据文件。</summary>
     Task<P4TicketStatus> InspectTicket(P4CallContext context, CancellationToken token);
@@ -185,7 +185,7 @@ public interface IP4Transport : IDisposable
     /// <summary>服务端信息（等价 p4 info 的 tagged 输出）。</summary>
     Task<P4Query<P4ServerFacts>> GetServerFacts(P4CallContext context, CancellationToken token);
 
-    // ---- 查询 ----
+    // ---- Queries ----
 
     /// <summary>映射解析（等价 -ztag where）。未映射路径返回带 <see cref="P4Mapping.Unmapped"/> 的记录或失败。</summary>
     Task<P4Query<IReadOnlyList<P4Mapping>>> Where(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token);
@@ -272,7 +272,7 @@ public interface IP4Transport : IDisposable
     Task<P4Outcome> SubmitChange(P4CallContext context, long change, CancellationToken token) =>
         Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.submitChange", "当前 P4 传输不支持提交 CL。")));
 
-    // ---- 变更操作 ----
+    // ---- Change operations ----
 
     /// <summary>同步（等价 sync [-s|-f|-q] [--parallel=threads=N] specs），进度经 <see cref="P4SyncRequest.OnInfoLine"/> 流式回调。</summary>
     Task<P4Outcome> Sync(P4SyncRequest request, CancellationToken token);
@@ -286,7 +286,7 @@ public interface IP4Transport : IDisposable
     /// <summary>自动合并（resolve -am）；"no file(s) to resolve" 视为成功。</summary>
     Task<P4Outcome> ResolveAuto(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token);
 
-    // ---- 工作区 ----
+    // ---- Workspace ----
 
     /// <summary>clients 查询（等价 -ztag clients [-e name] [-m N]）。</summary>
     Task<P4Query<IReadOnlyList<P4ClientRecord>>> Clients(P4CallContext context, string? exactName, int? maxResults, CancellationToken token);

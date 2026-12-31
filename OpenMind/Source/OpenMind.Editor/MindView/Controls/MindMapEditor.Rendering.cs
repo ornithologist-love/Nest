@@ -538,7 +538,7 @@ public partial class MindMapEditor
             PositionNodeAddChildButton();
             RefreshFormatBar();
 
-            // 左、上侧子树的宽高会改变画布原点。补偿画布平移，保留手动拖动中心主题的位移。
+            // The size of subtrees on the left and top affects the canvas origin. Offset the canvas shift while preserving manual movement of the central topic.
             var origin = DisplayBounds(root).Center - new Vector(root.Layout.OffsetX, root.Layout.OffsetY);
             Vector shift = _mapOrigin is { } previous ? origin - previous : default;
             if (_foldAnchor is { } anchor && _nodeFrames.ContainsKey(anchor.Node))
@@ -645,7 +645,7 @@ public partial class MindMapEditor
     internal void ShowNoteEditor(MindMapNode node)
     {
         if (Commands.IsPreview) return;
-        // 备注输入框只有在用户显式添加或已有内容时显示，空备注失焦后会回收。
+        // Show the note field only when the user explicitly adds a note or it already has content. Remove empty fields on focus loss.
         _editingNoteNodes.Add(node);
         SelectNode(node);
         UpdateNoteEditorVisibility(node);

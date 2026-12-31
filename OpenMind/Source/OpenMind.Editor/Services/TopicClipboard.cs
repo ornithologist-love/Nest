@@ -22,7 +22,7 @@ internal static class TopicClipboard
         }
         foreach (var branch in branches) WriteTitle(branch, 0);
 
-        // 其他程序可直接粘贴大纲。脑图窗口间优先读取含备注、样式、图片的原生数据。
+        // Other apps can paste the outline directly. Between mind map windows, prefer native data with notes, styles, and images.
         var item = DataTransferItem.CreateText(text.ToString());
         item.Set(Topics, MindMapDocumentCodec.ToPackage(new MindMapNode("", branches)));
         var data = new DataTransfer();
@@ -47,7 +47,7 @@ internal static class TopicClipboard
         return ([], null);
     }
 
-    // 编辑文字时，原生主题依然只粘贴纯文本，不把分支或附件插入当前节点。
+    // When editing text, paste only plain text even from native topics. Do not insert branches or attachments into the current node.
     public static async Task<(PictureAsset? Picture, string? Text)> ReadForEditorAsync(IClipboard clipboard)
     {
         using var data = await clipboard.TryGetDataAsync();
@@ -58,7 +58,7 @@ internal static class TopicClipboard
 
     private static async Task<PictureAsset?> ReadPictureAsync(IAsyncDataTransfer data)
     {
-        // 资源管理器复制的是文件列表，不是位图；优先读取原图而不是同时提供的文件名或缩略图。
+        // File Explorer copies a file list, not a bitmap. Prefer the original image over any file name or thumbnail supplied alongside it.
         if (await data.TryGetFilesAsync() is { Length: > 0 } items)
         {
             try
@@ -90,7 +90,7 @@ internal static class TopicClipboard
         return null;
     }
 
-    // 每个非空行是一个主题。用缩进栈识别父子关系，同时接受空格和 Tab。
+    // Each non-empty line is a topic. Use an indentation stack to identify parent-child relationships, accepting both spaces and Tab.
     private static MindMapNode[] ReadOutline(string text)
     {
         var root = new MindMapNode("");

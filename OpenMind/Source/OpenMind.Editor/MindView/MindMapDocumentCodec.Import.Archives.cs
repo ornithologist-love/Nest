@@ -177,7 +177,7 @@ public static partial class MindMapDocumentCodec
             }
             catch
             {
-                // 继续尝试包内下一个文本文件。
+                // Try the next text file in the package.
             }
         }
 

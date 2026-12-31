@@ -7,7 +7,7 @@ internal static class BranchGeometry
 {
     internal const double ToggleDistance = 10;
 
-    // 每一侧使用自己的分叉点，分叉点距父节点不超过最短间距的一半。
+    // Each side has its own fork point, no farther from the parent than half the shortest gap.
     internal static double JoinDistance(Rect parent, Rect child, BranchDirection flow)
     {
         var span = child.Center - parent.Center;
@@ -47,7 +47,7 @@ internal static class BranchGeometry
                 break;
             case BranchLine.RoundedFold:
             {
-                // 两侧切线等长，长分支不会因纵向跨度大而出现过长的圆弧。
+                // Keep both tangents the same length to avoid overly long arcs on branches with a large vertical span.
                 var run = axis.Length;
                 var rise = Math.Abs(vertical ? end.X - start.X : end.Y - start.Y);
                 if (run < 1 || rise < 0.5) { context.LineTo(end); break; }

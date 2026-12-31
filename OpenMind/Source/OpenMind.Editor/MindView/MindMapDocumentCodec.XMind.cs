@@ -24,7 +24,7 @@ public static partial class MindMapDocumentCodec
     {
         var images = new Dictionary<byte[], PictureAsset>();
         int remaining = MaxImageBytes, boundaryId = 0;
-        // XMind 将跨独立主题的外框拆成多个 master。把扩展中的共享编号映射到本次导入的编号空间。
+        // XMind splits boundaries spanning independent topics into multiple masters. Map shared IDs from the extension to the ID space for this import.
         var savedGroups = new Dictionary<int, int>();
         int RestoreGroup(int savedId)
         {
@@ -186,7 +186,7 @@ public static partial class MindMapDocumentCodec
                     if (v?.ImageHeight is { } h) image["height"] = h;
                     result["image"] = image;
                 }
-                // 原生扩展仅保存编辑器元数据，图片只在资源目录存一次。
+                // The native extension stores only editor metadata. Store each image just once in the resource directory.
                 result["openMindLayout"] = JsonSerializer.SerializeToNode(layout with { Style = style.WithPicture(null) }, LayoutOptions);
                 var properties = new JsonObject();
                 void Set(string name, string? value) { if (value != null) properties[name] = value; }

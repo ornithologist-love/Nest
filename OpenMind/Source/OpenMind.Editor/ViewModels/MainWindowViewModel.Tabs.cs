@@ -128,7 +128,7 @@ public partial class MainWindowViewModel
         if (path != null) tab.Viewport = ReadViewport(path);
         tab.Markdown = markdown ?? MindMapDocumentCodec.ToMarkdown(root, includeLayout: false);
         tab.IsDirty = dirty;
-        // 插入到占位页原来的位置，首次打开不留下多余的空白标签。
+        // Insert at the original placeholder position to avoid leaving an extra blank tab on first open.
         if (reuse) _documentTabs.Insert(_documentTabs.IndexOf(previous), tab);
         else _documentTabs.Add(tab);
         ActivateTab(tab);
@@ -155,7 +155,7 @@ public partial class MainWindowViewModel
         PendingMarkdownEditsRequested?.Invoke();
         await FlushBeforeClosingAsync();
         var others = _documentTabs.Where(tab => tab != keep).ToArray();
-        // 先询问一轮，再关闭，避免在中途点取消时丢掉先前选择不保存的标签。
+        // Prompt for all tabs before closing any so canceling midway keeps tabs previously marked for closing without saving.
         foreach (var tab in others)
             if (!await ConfirmTabCloseAsync(tab)) return;
         ActivateTab(keep);

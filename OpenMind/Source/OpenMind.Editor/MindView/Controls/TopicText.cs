@@ -49,7 +49,7 @@ internal sealed class TopicText : Panel
         var links = _editor.IsFocused ? [] : TopicLinks.Parse(source);
         _preview.SetSource(source, links);
         _preview.IsVisible = links.Count > 0;
-        // 保留编辑框的可聚焦性，让 F2 和现有的焦点路由照常工作。
+        // Keep the editor focusable so F2 and existing focus routing work as usual.
         _editor.Opacity = _preview.IsVisible ? 0 : 1;
         InvalidateMeasure();
     }

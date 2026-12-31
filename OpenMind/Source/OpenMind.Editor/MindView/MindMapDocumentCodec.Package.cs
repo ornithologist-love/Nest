@@ -14,7 +14,7 @@ public static partial class MindMapDocumentCodec
     private sealed record PackageTopic(
         string Title, string? Note, string? AccentColor, TopicLayout Layout, PackageTopic[]? Children);
 
-    // 在编辑线程获取不可变快照。打包时不再读取仍可编辑的节点集合。
+    // Take an immutable snapshot on the editing thread. Avoid reading the editable node collection during packaging.
     private static (PackageDocument Document, Dictionary<string, PictureAsset> Images) CapturePackage(MindMapNode root, string? document = null)
     {
         var images = new Dictionary<string, PictureAsset>(StringComparer.Ordinal);
@@ -36,7 +36,7 @@ public static partial class MindMapDocumentCodec
         return (new PackageDocument(PackageVersion, Capture(root)), images);
     }
 
-    // 剪贴板和文件共用同一套编解码，连同图片一起复制。
+    // Use the same encoding and decoding for the clipboard and files, including images.
     internal static byte[] ToPackage(MindMapNode root)
     {
         var (document, images) = CapturePackage(root);
@@ -93,7 +93,7 @@ public static partial class MindMapDocumentCodec
             {
                 if (!images.TryGetValue(path, out var image))
                 {
-                    // 只访问包内图片，不解压到磁盘，也不解析外部路径。
+                    // Access only images in the package. Do not extract them to disk or resolve external paths.
                     var legacy = System.Text.RegularExpressions.Regex.IsMatch(path, @"\Aimages/[1-9][0-9]{0,9}\.png\z");
                     if (!legacy && !System.Text.RegularExpressions.Regex.IsMatch(path, @"\Aresources/[0-9a-f]{64}\.(png|jpg|webp|gif|bmp)\z"))
                         throw new InvalidDataException(Tr("error.imagePath"));

@@ -127,7 +127,7 @@ internal sealed class TopicLinkPreview : TextBlock
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
         {
-            // 某些环境未配置默认浏览器。
+            // Some environments have no default browser configured.
         }
         showMessage?.Invoke(Tr("topic.openLinkFailed"));
     }

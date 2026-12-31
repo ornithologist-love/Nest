@@ -13,7 +13,7 @@ public static partial class MindMapTreeLayout
     internal static bool CanMoveFreely(MindMapNode node, bool isRoot = false) =>
         isRoot || node.Layout.Floating;
 
-    // 在中心主题的局部坐标系内排好整棵树，再整体平移。逐个钳制负坐标会压扁向左、向上的子树。
+    // Lay out the entire tree in the central topic's local coordinates, then shift it as a whole. Clamping negative coordinates individually would flatten leftward and upward subtrees.
     public static void Arrange(IEnumerable<MindMapNode> roots, Func<MindMapNode, Size>? measured = null,
         Size? padding = null)
     {
@@ -36,7 +36,7 @@ public static partial class MindMapTreeLayout
         }
     }
 
-    // 拖动预览只给选中分支的顶层节点加一次位移。最后落笔仍走同一套测量和方向计算。
+    // Apply the drag preview offset once to the top-level nodes of the selected branches. Use the same measurement and direction calculations for final placement.
     internal static Dictionary<MindMapNode, Placement> Plan(MindMapNode root,
         Func<MindMapNode, Size>? measured, Point origin = default,
         MindMapNode? moving = null, Vector delta = default) => PlanCore(root, measured, origin, moving, delta, out _);
@@ -79,7 +79,7 @@ public static partial class MindMapTreeLayout
         {
             if (children.Count == 0) return;
 
-            // 浮动主题锚定在所属主题的中心，不占用相邻分支的排版空间。
+            // Anchor floating topics to the center of their owning topic without taking up layout space from adjacent branches.
             if (children.Any(c => c.Layout.Floating))
             {
                 foreach (var floating in children.Where(c => c.Layout.Floating))
@@ -106,7 +106,7 @@ public static partial class MindMapTreeLayout
             {
                 var box = metrics[child];
                 var extent = box.Span(direction);
-                // 历史文件里的普通节点锚点只为格式兼容保留，不再参与排版。
+                // Keep regular node anchors from older files only for format compatibility. They no longer affect layout.
                 var rect = Place(parent.Bounds, direction, box.Size, distance, cursor + extent / 2);
                 var next = new Placement(rect, direction);
                 positions.Add(child, next);

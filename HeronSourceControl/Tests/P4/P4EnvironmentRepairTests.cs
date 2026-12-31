@@ -25,7 +25,7 @@ public sealed class P4EnvironmentRepairTests : IDisposable
     [Fact]
     public void NonUtf8ConfigBytesSurviveLosslesslyWhenMerged()
     {
-        // Simulated GBK bytes ("# 测试\r\nP4USER=old\r\n") that fail strict UTF-8 decoding.
+        // Simulated GBK bytes ("# Test\r\nP4USER=old\r\n") that fail strict UTF-8 decoding.
         byte[] gbkComment = [0x23, 0x20, 0xB2, 0xE2, 0xCA, 0xD4, 0x0D, 0x0A];
         var rest = System.Text.Encoding.ASCII.GetBytes("P4USER=old\r\nP4IGNORE=.p4ignore\r\n");
         var original = gbkComment.Concat(rest).ToArray();

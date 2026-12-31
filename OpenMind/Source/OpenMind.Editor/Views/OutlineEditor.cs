@@ -231,7 +231,7 @@ public partial class OutlineEditor : UserControl
         }
 
         var rowLimit = Math.Min(rowWork.Count, rowIndex + RebuildRowBatchSize);
-        // 键盘移动或提升层级后，目标行必须在下次键盘输入前可编辑。
+        // After a keyboard move or promotion, the target row must be editable before the next keystroke.
         if (_pendingFocusNode != null && !_titleEditors.ContainsKey(_pendingFocusNode))
         {
             for (var i = rowIndex; i < rowWork.Count; i++)

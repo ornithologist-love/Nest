@@ -102,7 +102,7 @@
     <Style Selector="DataGrid.diffTable DataGridCell">
       <Setter Property="MinHeight" Value="26" />
     </Style>
-    <!-- 元数据抖动（GUID、时间戳、重保存）整格压暗，让实质改动先被看到。 -->
+    <!-- Dim the entire cell for metadata noise (GUIDs, timestamps, resaves) so meaningful changes stand out. -->
     <Style Selector="StackPanel.diffCell.noise">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
@@ -571,10 +571,10 @@
                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Top" />
                       </Panel>
                       <StackPanel Classes="diffCell" Classes.noise="{Binding IsNoise}" Margin="5,3,7,3" Spacing="2">
-                        <!-- 状态图标放在字段名之前；字段名仍要换行，所以用 DockPanel 让它拿到剩余宽度。 -->
+                        <!-- Place the status icon before the field name. Use DockPanel to give the name the remaining width so it can wrap. -->
                         <DockPanel LastChildFill="True">
-                          <!-- 状态用图标：+ 新增 / − 删除 / 铅笔 修改 / 空心圈 未覆盖 / 圆点 仅底层数据变化。
-                               文字退到 tooltip，行内不再堆中文状态词。 -->
+                          <!-- Status icons: + added / − deleted / pencil modified / hollow circle not overridden / dot underlying data changes only.
+                               Move the text to the tooltip to keep Chinese status labels out of the row. -->
                           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="3" Margin="0,3,5,0"
                               VerticalAlignment="Top" IsVisible="{Binding HasStateLabel}"
                               ToolTip.Tip="{Binding StateLabel}" AutomationProperties.Name="{Binding StateLabel}">

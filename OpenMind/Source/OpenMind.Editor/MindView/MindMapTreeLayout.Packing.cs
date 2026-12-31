@@ -22,8 +22,8 @@ public static partial class MindMapTreeLayout
         internal List<Subtree> Children { get; } = [];
     }
 
-    // 先算出原本要放的位置，再从叶子向上按实际子树包围盒留位，最后一次性写出坐标。
-    // 避让是派生布局，不写回独立主题的手动位置；改文字、折叠或再拖动时可以重新计算。
+    // Calculate the intended positions first, then work up from the leaves to reserve space using actual subtree bounds. Write all coordinates at once.
+    // Collision avoidance is part of the derived layout. Preserve the manual positions of independent topics and recalculate after text edits, folding, or dragging.
     private static Dictionary<MindMapNode, Placement> PackSubtrees(MindMapNode root,
         Dictionary<MindMapNode, Placement> preferred, double gap, out Rect bounds)
     {
@@ -126,7 +126,7 @@ public static partial class MindMapTreeLayout
             var cross = centers[i] - (CrossStart(child.Bounds) + CrossEnd(child.Bounds)) / 2;
             var across = crossAxis * (cross + crossShift);
             var box = child.Bounds.Translate(across);
-            // 横向分支先排；向上／下的分支若撞进横向子树，就沿自己的方向向外让开。
+            // Lay out horizontal branches first. If an upward or downward branch overlaps a horizontal subtree, move it farther out in its own direction.
             foreach (var obstacle in crossObstacles)
                 if (CrossStart(box) < CrossEnd(obstacle) + gap && CrossStart(obstacle) < CrossEnd(box) + gap)
                     depth = Math.Max(depth, FarEdge(obstacle) + gap - NearEdge(child.Bounds));
@@ -164,7 +164,7 @@ public static partial class MindMapTreeLayout
         var box = bounds.Translate(wanted);
         if (!occupied.Any(rect => rect.Inflate(gap).Intersects(box))) return wanted;
 
-        // 固定一个轴，在另一个轴上求所有会撞到节点的区间，取最近的可用边界。
+        // Hold one axis fixed, find all ranges on the other axis that would overlap nodes, and choose the nearest available boundary.
         double Escape(bool vertical)
         {
             var blocked = new List<(double Start, double End)>();

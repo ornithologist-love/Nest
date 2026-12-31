@@ -147,7 +147,7 @@ public partial class MindMapEditor
         _ => Icon.Link
     };
 
-    // 让引用胶囊紧贴标题行末尾（不随下方宽备注漂移到右上角），并从标题可用宽度里扣出胶囊预算，避免文字撞图标。
+    // Keep the reference pill at the end of the title line so wide notes below don't push it to the top right. Reserve its width to keep the title clear of the icon.
     private sealed class TitleReferencePanel : Panel
     {
         private const double Gap = 8;

@@ -7,7 +7,7 @@ namespace OpenMind.Formats.XMind;
 
 public static partial class XmindDocumentParser
 {
-    // 旧版 XML 先转换为相同的工作表结构，样式继承与附件解析共用一条路径。
+    // Convert legacy XML to the same sheet structure first so style inheritance and attachment parsing share the same code path.
     private static JsonObject XmlSheet(ZipArchive archive)
     {
         static XDocument Load(ZipArchiveEntry entry)

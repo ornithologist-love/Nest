@@ -64,7 +64,7 @@ public sealed partial class P4NetTransport : IP4Transport
         });
         return P4Outcome.Ok;
     }
-    // ---- 会话与身份 ----
+    // ---- Session and identity ----
 
     public async Task<P4TicketStatus> InspectTicket(P4CallContext context, CancellationToken token)
     {
@@ -88,7 +88,7 @@ public sealed partial class P4NetTransport : IP4Transport
             Value(record, "serverAddress"), Value(record, "proxyAddress"), Value(record, "clientRoot"), Value(record, "clientStream")));
     }
 
-    // ---- 查询 ----
+    // ---- Queries ----
 
     public async Task<P4Query<IReadOnlyList<P4Mapping>>> Where(P4CallContext context, IReadOnlyList<string> fileSpecs,
         CancellationToken token)
@@ -317,7 +317,7 @@ public sealed partial class P4NetTransport : IP4Transport
         return Outcome(run);
     }
 
-    // ---- 变更操作 ----
+    // ---- Change operations ----
 
     public async Task<P4Outcome> Sync(P4SyncRequest request, CancellationToken token)
     {
@@ -389,7 +389,7 @@ public sealed partial class P4NetTransport : IP4Transport
         return Outcome(run);
     }
 
-    // ---- 工作区 ----
+    // ---- Workspace ----
 
     public Task<P4Query<IReadOnlyList<P4ClientRecord>>> Clients(P4CallContext context, string? exactName,
         int? maxResults, CancellationToken token) => QueryClientsAsync(context, exactName, maxResults, null, token);
@@ -463,7 +463,7 @@ public sealed partial class P4NetTransport : IP4Transport
         return Outcome(run);
     }
 
-    // ---- 执行 ----
+    // ---- Execution ----
 
     private Task<P4NetRun> RunAsync(P4CallContext context, string command, IReadOnlyList<string> arguments,
         CancellationToken token, Action<string>? onInfo = null, Action<TaggedObject>? onTagged = null, bool captureResults = true,
@@ -503,7 +503,7 @@ public sealed partial class P4NetTransport : IP4Transport
         }
         catch (PerforceException ex)
         {
-            // SDK 级失败（含构造时建连失败）是命令级失败，分类返回。
+            // Treat SDK failures (including connection failures during construction) as command failures and return them by category.
             return Failure(ex.Message);
         }
     }

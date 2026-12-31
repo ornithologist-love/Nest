@@ -9,7 +9,7 @@ internal static class DocumentFileStore
 {
     internal const string MissingVersion = "missing";
 
-    // 用内容哈希而非时间戳比对版本：同尺寸、同时间戳的覆盖也能发现。
+    // Compare versions by content hash instead of timestamp to detect overwrites even when the size and timestamp stay the same.
     internal static string GetVersion(string path)
     {
         try
@@ -46,7 +46,7 @@ internal static class DocumentFileStore
                 output.Position = 0;
                 version = Convert.ToHexString(SHA256.HashData(output));
             }
-            // 只在最终校验和提交期间串行化同机 OpenMind 写入，不在编辑期间占用原文件。
+            // Serialize OpenMind writes on the same machine only during final validation and commit. Leave the original file unlocked during editing.
             var lockKey = OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
             var key = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(lockKey)));
             using var mutex = new Mutex(false, "OpenMind.Document." + key);
@@ -54,11 +54,11 @@ internal static class DocumentFileStore
             {
                 if (!mutex.WaitOne(TimeSpan.FromSeconds(3))) throw new IOException(Tr("error.saving"));
             }
-            catch (AbandonedMutexException) { /* 上一个保存进程意外退出，当前进程已取得互斥量。 */ }
+            catch (AbandonedMutexException) { /* The previous save process exited unexpectedly. The current process has acquired the mutex. */ }
             try
             {
                 if (expectedVersion != null && GetVersion(path) != expectedVersion) throw new DocumentVersionConflictException(path);
-                // 新文件用不覆盖模式，即使校验后恰好被其他程序创建，也不覆盖它。
+                // Create new files without overwriting, even if another program creates the file just after validation.
                 File.Move(temporary, path, overwrite: expectedVersion != MissingVersion);
             }
             finally { mutex.ReleaseMutex(); }

@@ -262,7 +262,7 @@ public sealed class MindMapTreeLayoutTests
         static double CenterY(MindMapNode node) => node.Y + node.ArrangedSize.Height / 2;
     }, CancellationToken.None);
 
-    // Anchor: OpenMind/manual.md — 分支和外框
+    // Anchor: OpenMind/manual.md — Branches and Boundaries
     [Theory]
     [InlineData(MapArrangement.Right)]
     [InlineData(MapArrangement.Left)]
@@ -290,7 +290,7 @@ public sealed class MindMapTreeLayoutTests
         static Size Measure(MindMapNode _) => new(120, 28);
     }
 
-    // Anchor: OpenMind/manual.md — 分支和外框
+    // Anchor: OpenMind/manual.md — Branches and Boundaries
     [Fact]
     public Task BoundaryCommentBelongsToTheGroupAndSurvivesHistoryAndSave() => EditorTestApplication.Session.Dispatch(() =>
     {
@@ -326,7 +326,7 @@ public sealed class MindMapTreeLayoutTests
         finally { dir.Delete(recursive: true); }
     }, CancellationToken.None);
 
-    // Anchor: OpenMind/manual.md — 分支和外框
+    // Anchor: OpenMind/manual.md — Branches and Boundaries
     [Fact]
     public Task DoubleClickBoundaryHeaderEditsTheCommentWithoutAddingANode() => EditorTestApplication.Session.Dispatch(async () =>
     {
@@ -370,7 +370,7 @@ public sealed class MindMapTreeLayoutTests
         }
     }, CancellationToken.None);
 
-    // Anchor: OpenMind/manual.md — 分支和外框
+    // Anchor: OpenMind/manual.md — Branches and Boundaries
     [Fact]
     public Task DeletingAndUndoingALargeBranchKeepTheRootAtTheSameViewportPosition() => EditorTestApplication.Session.Dispatch(async () =>
     {

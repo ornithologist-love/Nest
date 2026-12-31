@@ -2,7 +2,7 @@ using Avalonia;
 
 namespace OpenMind.MindView;
 
-// 写入中心主题的排列模板。默认值保持既有文档向右排列。
+// Write the central topic's layout template. The default keeps existing documents laid out to the right.
 public enum MapArrangement { Right, Left, BothSides, Down, Up, TopAndBottom }
 
 internal enum BranchDirection { Right, Left, Down, Up }
@@ -49,7 +49,7 @@ internal static class BranchDirections
         bounds.Center + direction.Unit() * (direction.Depth(bounds.Size) / 2 + distance);
 }
 
-// 兼容旧文件中的手动分支位置；当前自动布局不使用这些锚点。
+// Support manual branch positions in older files. The current automatic layout ignores these anchors.
 public enum BranchSide { Outward, Inward, Before, After }
 
 public readonly record struct BranchAnchor(BranchSide Side, double Gap, double Shift)

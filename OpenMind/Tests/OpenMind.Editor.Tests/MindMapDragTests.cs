@@ -23,7 +23,7 @@ public sealed class MindMapDragTests
         var session = EditorTestApplication.Session;
         await session.Dispatch(async () =>
         {
-            // 只测试编辑命令；不执行任何文件操作或应用命令。
+            // Test editing commands only. Do not perform any file operations or run application commands.
             var directory = Directory.CreateTempSubdirectory("openmind-drag-");
             var model = new MainWindowViewModel(null!, null!, directory.FullName);
             var root = model.Roots[0];

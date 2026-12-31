@@ -14,7 +14,7 @@ public class MindMapNode : INotifyPropertyChanged
     private string _note = string.Empty;
     private string _accentColor = string.Empty;
     private TopicLayout _layout;
-    // 派生自布局，随测量更新，不写进文档或撤销记录。
+    // Derived from the layout and updated during measurement. Excluded from the document and undo history.
     internal BranchDirection Direction { get; set; }
     internal global::Avalonia.Size ArrangedSize { get; set; }
     private double _x;
@@ -91,7 +91,7 @@ public class MindMapNode : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCollapsed)));
     }
 
-    // 查找的临时展开只影响可见性，不修改文档中的折叠状态。
+    // Temporary expansion during search affects only visibility and leaves the document's collapsed state unchanged.
     internal void ExpandForFind(bool expanded)
     {
         var wasCollapsed = IsCollapsed;
@@ -100,7 +100,7 @@ public class MindMapNode : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCollapsed)));
     }
 
-    // 导出和撤销遍历 Children，屏幕布局、导航和命中测试只遍历可见分支。
+    // Export and undo traverse Children. Screen layout, navigation, and hit testing traverse only visible branches.
     public IReadOnlyList<MindMapNode> VisibleChildren => IsCollapsed ? Children.Where(c => c.Layout.Floating).ToArray() : Children;
 
     /// <summary>

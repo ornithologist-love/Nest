@@ -94,7 +94,7 @@ public sealed class TopicEditorPasteTests
         }, CancellationToken.None);
     }
 
-    // Anchor: OpenMind/manual.md#外部引用
+    // Anchor: OpenMind/manual.md#external-references
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]

@@ -34,12 +34,12 @@ public partial class MainWindowViewModel
         _rangeAnchor = anchor;
     }
 
-    // 按文档顺序收集最外层分支。中心主题本身保留，命中父节点后不再重复处理它的子树。
+    // Collect the outermost branches in document order. Keep the central topic and skip the subtree of each matched parent.
     private readonly record struct Branch(MindMapNode Parent, MindMapNode Node, int Index);
 
     private List<Branch> SelectedBranches()
     {
-        // 菜单和工具栏会同时查询多个命令。选区或树结构变化前只遍历一次。
+        // Menus and toolbars query multiple commands at once. Traverse the tree only once until the selection or tree structure changes.
         if (_selectedBranches != null) return _selectedBranches;
         var result = new List<Branch>();
         void Visit(MindMapNode parent)
@@ -66,7 +66,7 @@ public partial class MainWindowViewModel
         return copy;
     }
 
-    // 在未挂载的树上完成批量变更。画布和大纲只重建一次，历史只记录一步。
+    // Apply batch changes to the detached tree. Rebuild the canvas and outline once and record a single history entry.
     private void EditBranches(string label,
         Func<Dictionary<MindMapNode, MindMapNode>, IEnumerable<MindMapNode>> apply)
     {
@@ -98,7 +98,7 @@ public partial class MainWindowViewModel
         });
     }
 
-    // 为新副本重新分配外框编号。接收位置决定顶层偏移和分支色号。
+    // Assign new boundary IDs to copies. The destination determines the top-level offset and branch color index.
     private void PrepareCopies(IEnumerable<MindMapNode> copies, bool keepFloating = true)
     {
         var used = _observedNodes.Select(n => n.Layout.BoundaryId).ToHashSet();
@@ -162,7 +162,7 @@ public partial class MainWindowViewModel
         });
     }
 
-    // 同一父节点下可整组调整层级、顺序。跨父节点时不对其中任意一个单独操作。
+    // Nodes with the same parent can change levels or order as a group. If they have different parents, do not act on any node individually.
     private List<Branch>? SiblingSelection()
     {
         if (!CanDeleteSelectedNode) return null;

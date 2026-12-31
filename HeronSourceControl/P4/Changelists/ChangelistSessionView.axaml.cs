@@ -68,14 +68,14 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
         ListModeButton.Classes.Set("active", viewMode == FileListViewMode.List);
         Loaded += OnLoaded;
         ActualThemeVariantChanged += (_, _) => UpdateDescriptionFade();
-        // 键盘事件要连已处理的一起收：ListBox 自己先处理方向键，之后才知道选中项变成了谁。
+        // Listen for handled keyboard events too. ListBox handles arrow keys first, then the new selection is known.
         AssetList.AddHandler(KeyDownEvent, OnAssetListKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         ChangeQuote.LayoutUpdated += (_, _) => MeasureQuote();
-        // 虚拟化只实现可见行，滚动和筛选后都要重新看一遍哪些行缺改动量。
+        // Virtualization creates only visible rows. Recheck which rows lack change counts after scrolling or filtering.
         AssetList.LayoutUpdated += (_, _) => RequestVisibleStats();
         SizeChanged += (_, _) =>
         {
-            // 面板宽度变化会改变正文折行数，需要重新判断是否折叠。
+            // Panel width affects how the body text wraps. Recheck whether to collapse it.
             if (descriptionExpanded && !descriptionFullyExpanded) ApplyDescriptionState();
         };
         DetachedFromVisualTree += (_, _) =>
@@ -332,13 +332,13 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
 
     private async void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        // 目录行只是分组标题，落在它上面不改变当前对比。
+        // Directory rows are just group headers. Moving to one leaves the current diff unchanged.
         if (attached && !updatingAssets && ReferenceEquals(e.Source, AssetList) &&
             AssetList.SelectedItem is ChangelistFileRow)
             await ActivateSelectionAsync();
     }
 
-    // ── desc：首个空行之前为摘要，其余为正文（quote）。不解析任何前缀。 ──
+    // ── desc: Everything before the first blank line is the summary. The rest is the body (quote). Do not parse any prefixes. ──
 
     private void SetDescription(string? description)
     {
@@ -379,7 +379,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
         DescriptionFold.IsVisible = false;
         if (!hasBody || !descriptionExpanded) return;
 
-        // 先不 clip，交给布局后再量真实高度；Loaded 优先级早于布局，量不到。
+        // Don't clip yet. Measure the actual height after layout. Loaded priority runs too early to measure it.
         DescriptionQuoteClip.MaxHeight = double.PositiveInfinity;
         quoteMeasurePending = true;
     }
@@ -388,7 +388,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
     {
         if (disposed || !quoteMeasurePending || !descriptionExpanded || descriptionFullyExpanded ||
             descriptionBody == null) return;
-        // 文本还没排版时高度是 0，这时不能下结论，等下一次布局。
+        // Text height is 0 before layout. Wait for the next layout pass before deciding.
         var height = ChangeQuote.Bounds.Height;
         if (height <= 0) return;
         quoteMeasurePending = false;
@@ -458,7 +458,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
         DescriptionFold.IsVisible = false;
     }
 
-    // ── Tree / List 视图切换 ──
+    // ── Tree / List view switching ──
 
     private void OnTreeModeClick(object? sender, RoutedEventArgs e) => SetViewMode(FileListViewMode.Tree);
 
@@ -485,7 +485,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
     private void OnDirectoryRowPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is not Control { DataContext: ChangelistDirRow directory } || !e.GetCurrentPoint(AssetList).Properties.IsLeftButtonPressed) return;
-        // 目录行不参与选择：吃掉这次按下，只切换折叠。
+        // Directory rows cannot be selected. Consume the press and only toggle expansion.
         e.Handled = true;
         ToggleDirectory(directory);
     }
@@ -500,7 +500,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
             return;
         }
 
-        // 选中项不再自动滚动，键盘移动后要自己把这一行带进视口。
+        // Selection no longer scrolls automatically. Bring the row into view after keyboard navigation.
         if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End &&
             AssetList.SelectedItem is ChangelistRowItem current)
             Dispatcher.UIThread.Post(() => RevealRow(current), DispatcherPriority.Loaded);
@@ -529,7 +529,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
             FlattenDirectories(BuildDirectoryTree(visibleRows), 0, items);
         else
         {
-            // 列表模式按可读名自然排序：describe 的原始文件顺序读起来是乱的。
+            // In list mode, use natural sorting by readable name. The original file order from describe is hard to follow.
             var ordered = viewMode == FileListViewMode.List
                 ? visibleRows.OrderBy(row => row.PrimaryLabel, NaturalOrder).ToArray()
                 : visibleRows;
@@ -540,7 +540,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
             }
         }
 
-        // 有可读名的行已经把 hash 放右侧了，再挂一段路径会变成一行三段信息。
+        // Rows with readable names already show the hash on the right. Adding a path would put three pieces of information on one line.
         foreach (var row in visibleRows) row.ShowListPath = viewMode == FileListViewMode.List && !row.HasDisplayName;
 
         displayItems = items;
@@ -575,7 +575,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
             var index = displayItems.IndexOf(item);
             if (index < 0) return;
             AssetList.ScrollIntoView(index);
-            // 虚拟化加可变行高（展开的内嵌导航）下，容器没实现说明这次没滚到位，再试几次。
+            // With virtualization and variable row heights (expanded inline navigation), a missing container means scrolling fell short. Retry a few times.
             if (attempts > 0 && AssetList.ContainerFromIndex(index) is null) RevealRow(item, attempts - 1);
         }, DispatcherPriority.Background);
     }
@@ -621,7 +621,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
 
         if (landscape.Count > 0)
         {
-            // 合成节点：没有子目录，FlattenDirectories 会直接渲染成「一个目录行 + 平铺文件」。
+            // Synthetic node: No subdirectories, so FlattenDirectories renders one directory row followed by a flat file list.
             landscape.Sort(static (left, right) => DiffPresentation.NaturalCompare(left.DisplayName, right.DisplayName));
             var group = new DirectoryNode { Name = LandscapePrefix, FullPath = LandscapeGroupPath };
             group.Files.AddRange(landscape);
@@ -655,7 +655,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
     {
         foreach (var child in node.Children.Values.OrderBy(child => child.Name, StringComparer.OrdinalIgnoreCase))
         {
-            // 只剩一个子目录的链合并成一行，名字是合并后的完整相对路径，不做 …/ 截断。
+            // Merge chains of single subdirectories into one row. Use the full combined relative path without …/ truncation.
             var leaf = child;
             var name = child.Name;
             while (leaf.Files.Count == 0 && leaf.Children.Count == 1)
@@ -682,7 +682,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
     private void ExpandDirectoriesOf(ChangelistFileRow row)
     {
         if (collapsedDirectories.Count == 0) return;
-        // 虚拟文件夹不在 depot 路径上，只能按合成键展开。
+        // Virtual folders are outside the depot path and can only be expanded using synthetic keys.
         if (IsLandscape(row)) collapsedDirectories.Remove(LandscapeGroupPath);
         var segments = row.DepotPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         var path = "";
@@ -720,7 +720,7 @@ public sealed partial class ChangelistSessionView : UserControl, IDisposable
     private Task ActivateSelectionAsync()
     {
         if (disposed || !attached) return Task.CompletedTask;
-        // 目录行不是可对比的内容，停在它上面时保持当前对比不变。
+        // Directory rows have nothing to compare. Keep the current comparison when one is selected.
         if (AssetList.SelectedItem is not null and not ChangelistFileRow) return Task.CompletedTask;
         var current = AssetList.SelectedItem as ChangelistFileRow;
         if (!ReferenceEquals(current, selected))

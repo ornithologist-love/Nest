@@ -91,7 +91,7 @@ public class MindMapMiniMap : Control
 
         var nodeLookup = nodes.ToDictionary(node => node.Node);
         var mapBounds = GetMapBounds(nodes);
-        // 小图使用真实节点坐标缩放绘制，始终反映当前脑图全局结构和视口位置。
+        // Draw the minimap using scaled node coordinates so it always shows the current map structure and viewport position.
         var scale = Math.Min(
             Math.Max(0.01, (Bounds.Width - PreviewPadding * 2) / mapBounds.Width),
             Math.Max(0.01, (Bounds.Height - PreviewPadding * 2) / mapBounds.Height));

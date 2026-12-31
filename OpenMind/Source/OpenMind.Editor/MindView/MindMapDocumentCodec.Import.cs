@@ -66,7 +66,7 @@ public static partial class MindMapDocumentCodec
                 ? strategy(context)
                 : CreateMetadataNode(format, filePath);
         }
-        // 原生包损坏时保留当前文档，不能把一条错误提示当作可保存的新脑图。
+        // Keep the current document if the native package is corrupt. Never treat an error message as a new mind map that can be saved.
         catch (Exception exception) when (format != MindMapFileFormat.OpenMind)
         {
             Trace.TraceWarning($"Mind map document import failed. format={format}: {exception}");

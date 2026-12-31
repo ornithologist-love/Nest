@@ -783,13 +783,13 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         currentSnapshot is { } snapshot && ReferenceEquals(snapshot.Workspace, SelectedWorkspace)
             ? snapshot.Workspace : null;
 
-    // ---- 多选 ----
+    // ---- Multi-select ----
 
     /// <summary>当前选中的所有节点（多选时是集合，单选时是那一个）。</summary>
     private IReadOnlyList<PendingTreeNode> SelectedNodes =>
         PendingTree.SelectedItems?.OfType<PendingTreeNode>().ToArray() ?? [];
 
-    // ---- 提交 ----
+    // ---- Submit ----
 
     private async Task ReviewSubmitAsync(P4WorkspaceRecord workspace, PendingFileItem[] pending,
         bool includeOtherFiles = true, int registered = 0)
@@ -846,7 +846,7 @@ public sealed partial class PendingHomeView : UserControl, IDisposable
         }
     }
 
-    // ---- 新建 CL / 改描述 / 移文件 ----
+    // ---- Create CL / Edit description / Move files ----
 
     private async void OnNewChangelistClick(object? sender, RoutedEventArgs e) =>
         await CreateChangelistAsync(SelectedPendingFiles());

@@ -617,14 +617,14 @@ public sealed partial class AssetWorkspace : UserControl, IDisposable
     {
         if (tab.Change is not { } change || tab.Saved is not { } saved) return;
         var title = FormatChangelistTitle(change.Number, saved.SubmittedBy);
-        // CL 号是主信息，提交人走次要文本位：并排十几个标签时先扫到编号。
+        // Show the CL number as primary text and the submitter as secondary text so the number stands out among a dozen tabs.
         tab.Header.Title = change.Number == 0 ? "CL default" : $"CL {change.Number}";
         tab.Header.Detail = string.IsNullOrWhiteSpace(saved.SubmittedBy) ? "" : "@" + saved.SubmittedBy;
         tab.Icon.Source = tab.IsPending
             ? P4VIcons.PendingChangelistIcon
             : P4VIcons.SubmittedChangelistIcon;
         ToolTip.SetTip(tab.Header.SelectButton, title);
-        // 控件只把标题绑到无障碍名称上，提交人要在名称里补上。
+        // The control only binds the title to the accessible name, so add the submitter to the name.
         AutomationProperties.SetName(tab.Header.SelectButton, title);
     }
 

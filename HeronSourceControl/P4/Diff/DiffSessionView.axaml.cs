@@ -112,7 +112,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         HistorySummary.OpenFull += () => OnCompareToPrevious(null, new());
         P4PairDrag.Attach<P4HistoryRevision>(HistoryRows, DescribeHistoryDrag, (_, _) => OnCompareToPrevious(null, new()));
         P4ListMenu.Attach(HistoryRows, BuildHistoryMenu);
-        // 主题给 DataGrid 设了固定行高，会把第 3 行起的备注（Δ 值、不透明数据变化、聚合汇总）裁掉。
+        // The theme sets a fixed DataGrid row height that clips notes from the 3rd line onward (Δ values, opaque data changes, group summaries).
         ComparisonTable.RowHeight = double.NaN;
         DragDrop.AddDragOverHandler(this, OnDragOver);
         DragDrop.AddDropHandler(this, OnDrop);
@@ -896,7 +896,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
 
     private void UpdateNavigationScope()
     {
-        // 总览与明细指向同一批改动，F7 只遍历当前视图。
+        // The overview and details show the same changes. F7 cycles through the current view only.
         var targets = selected is { Kind: NavigationKind.Overview } overview
             ? overview.OverviewRows.Select(row => new ChangeTarget(false, overview.Id, row.Key))
             : DifferenceOrder(businessRoots);
@@ -1313,7 +1313,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
 
     private static TreeViewItem CreateTreeItem(NavigationNode node, Dictionary<string, TreeViewItem> cache)
     {
-        // 根展开、聚合组默认折叠：几十个同型子对象不该一打开就刷屏。
+        // Expand the root and collapse groups by default so dozens of similar child objects don't fill the screen on opening.
         var item = new TreeViewItem
         {
             Header = node.Label,
@@ -1387,7 +1387,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
         TreeViewItem? container = null;
         if (items.TryGetValue(node.Id, out container)) tree.SelectedItem = container;
         selecting = false;
-        // 自动滚动会按展开前的位置算偏移；分组默认折叠，选中项常在刚展开的组里。
+        // Auto-scroll calculates the offset using positions before expansion. Groups start collapsed, so the selected item is often in a newly expanded group.
         if (container != null) TreeReveal.Reveal(container);
         if (VisibleRow(node, ResolveRowKey(node, rowKey)) is { } target && (!target.CanExpand || target.Expanded))
         {
@@ -1466,7 +1466,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
     {
         if (selected is not { } node || sender is not Button { DataContext: ComparisonRow { Group: { } group } }) return;
         var id = (node.Id, group);
-        // 折叠行默认收起，和普通分支的默认展开相反，所以记在另一个集合里。
+        // Track collapsible rows in a separate set because they start collapsed while regular branches start expanded.
         var set = group.StartsWith("fold:", StringComparison.Ordinal) ? expandedFolds : collapsed;
         if (!set.Remove(id)) set.Add(id);
         ShowDetails(node, null);
@@ -1528,7 +1528,7 @@ public sealed partial class DiffSessionView : UserControl, IDisposable
                 foreach (var change in DiffPresentation.References(result, true, Query)) yield return new(node.Diagnostic, node.Id, change.Id);
             if (node.AttachmentView is { } attachmentView)
                 foreach (var key in attachmentView.ChangedKeys) yield return new(node.Diagnostic, node.Id, key);
-            // 自身字段已经拆成「基础属性」子节点时，这里不再遍历，否则 F7 会把同一处改动数两遍。
+            // Skip the object's own fields here if they're already under the "Basic properties" child node. Otherwise F7 counts the same change twice.
             if (!node.OwnFieldsDelegated)
                 foreach (var field in DiffPresentation.OrderFields(node.Fields).Where(DiffPresentation.Changed))
                     yield return new(node.Diagnostic, node.Id, field.Key);

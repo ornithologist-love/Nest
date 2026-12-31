@@ -229,7 +229,7 @@ public sealed partial class P4ChangelistSource
                 rows[file.Path] = file;
             }
             // Don't hash entire allwrite directories while browsing. The
-            // "未签出修改" filter explicitly asks for the complete check.
+            // "Modified without checkout" filter explicitly asks for the complete check.
             var writable = rows.Values.Where(f => f is { Have: > 0, Exists: true, Open: false } &&
                 !File.GetAttributes(f.Path).HasFlag(FileAttributes.ReadOnly)).ToArray();
             if (!checkAllWritable && writable.Length > SearchLimit)

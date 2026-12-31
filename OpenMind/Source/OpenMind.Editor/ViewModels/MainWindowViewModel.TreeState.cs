@@ -214,7 +214,7 @@ public partial class MainWindowViewModel
         }
     }
 
-    // Markdown 编辑区只显示正文。改标题按原位置保留布局，增删行优先匹配同名的相邻分支。
+    // The Markdown editor shows only the body. Preserve layout by position when renaming topics. When adding or deleting lines, match nearby branches with the same name first.
     private static void CarryLayout(MindMapNode before, MindMapNode after)
     {
         after.Layout = before.Layout with { Collapsed = before.IsCollapsed && after.Children.Count > 0 };
@@ -232,7 +232,7 @@ public partial class MainWindowViewModel
                 CarryLayout(old, child);
     }
 
-    // 仅用户修改 Markdown 时才解析正文，保存或切换视图直接使用已有节点树。
+    // Parse the body only when the user edits Markdown. Reuse the existing node tree when saving or switching views.
     private void ApplyMarkdownToTree()
     {
         try
@@ -254,7 +254,7 @@ public partial class MainWindowViewModel
         RecordHistoryStep(Tr("history.editMarkdown"), markdownEdit: true);
     }
 
-    // 文本和树结构分开记录。撤销时保留备注中的空行、列表和井号，避免把它们重新解析成节点。
+    // Track text and tree structure separately. Preserve blank lines, lists, and hash signs in notes during undo to avoid parsing them as nodes.
     internal readonly record struct TopicState(string Title, string Note, string AccentColor, int ChildCount, TopicLayout Layout)
     {
         public static TopicState Capture(MindMapNode node) =>
@@ -360,7 +360,7 @@ public partial class MainWindowViewModel
 
             if (sameTree)
             {
-                // 纯文字撤销复用当前输入框和输入法上下文。
+                // Reuse the current text box and input method context when undoing text-only changes.
                 for (var i = 0; i < nodes.Count; i++)
                 {
                     var topic = entry.Topics[i];
@@ -387,7 +387,7 @@ public partial class MainWindowViewModel
             }
             if (selected != null)
             {
-                // 结构操作前后的索引分别对应各自的树，撤销后恢复整组选择。
+                // The indices before and after a structural change refer to their respective trees. Restore the full selection on undo.
                 SelectNodes(selected.Select(i => nodes[i]));
             }
             else
@@ -423,10 +423,10 @@ public partial class MainWindowViewModel
         MindMapTreeLayout.Arrange([root]);
     }
 
-    // 颜色跟随分支，改标题、移动同级和折叠都不改变已有色号。
+    // Colors stay with branches. Renaming, reordering siblings, and collapsing branches leave existing color indices unchanged.
     private static void AssignBranchSlots(MindMapNode root, MindMapNode? added = null)
     {
-        // 重新提升为主分支时，原色号可能已被占用。已有分支优先保留原色。
+        // When a branch becomes a main branch again, its original color index may already be in use. Existing branches keep their colors first.
         var used = new HashSet<int>();
         var pending = new List<MindMapNode>();
         void Reserve(MindMapNode branch)

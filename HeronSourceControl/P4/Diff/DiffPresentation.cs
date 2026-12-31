@@ -362,7 +362,7 @@ internal static class DiffPresentation
             }
 
             var foldId = $"fold:{bucket.Key}";
-            // 默认折叠：同质改动看一行就够，点开才列出逐个对象。
+            // Collapse by default. One row is enough for similar changes. Expand to list individual objects.
             var expanded = expandedFolds.Contains((group.Id, foldId));
             rows.Add(row with
             {

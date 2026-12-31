@@ -12,7 +12,7 @@ public sealed class MindMapTextBox : TextBox
 {
     public MindMapTextBox()
     {
-        // 未编辑时由节点处理选择（或根主题拖动），进入编辑后才由文本框处理指针。
+        // Let the node handle selection or root topic dragging until editing starts. Only then should the text box handle pointer events.
         IsHitTestVisible = false;
         IsTabStop = false;
         PastingFromClipboard += HandlePaste;
@@ -87,7 +87,7 @@ public sealed class MindMapTextBox : TextBox
     {
         IsHitTestVisible = true;
         base.OnGotFocus(e);
-        // 保留占位文字的测量宽度，避免居中标题在光标出现时跳动。
+        // Keep the measured width of the placeholder text so the centered title doesn't jump when the caret appears.
         _placeholderBrush = PlaceholderForeground;
         PlaceholderForeground = Brushes.Transparent;
     }
@@ -112,7 +112,7 @@ public sealed class MindMapTextBox : TextBox
         var next = index + (e.Key == Key.Up ? -1 : 1);
         if (next < 0 || next >= lines.Count) return false;
 
-        // 中英混排按实际字形的水平位置换行。到首行或尾行才转交给节点导航。
+        // Use actual horizontal glyph positions when moving between lines of mixed Chinese and English text. Switch to node navigation only at the first or last line.
         var x = lines[index].GetDistanceFromCharacterHit(new CharacterHit(CaretIndex, 0));
         var hit = lines[next].GetCharacterHitFromDistance(x);
         var target = hit.FirstCharacterIndex + hit.TrailingLength;
@@ -126,7 +126,7 @@ public sealed class MindMapTextBox : TextBox
     {
         if (IsComposing)
         {
-            // 这些键已先经输入法处理，不能再触发节点操作或系统焦点导航。
+            // The input method has already handled these keys. Don't let them trigger node actions or system focus navigation.
             if (e.Key is Key.Enter or Key.Tab or Key.Back or Key.Delete
                 or Key.Left or Key.Right or Key.Up or Key.Down or Key.Space or Key.Escape)
                 e.Handled = true;

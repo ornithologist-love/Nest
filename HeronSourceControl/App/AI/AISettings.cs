@@ -233,7 +233,7 @@ public static class AISettings
 
     public static string Host(string baseUrl) => Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ? uri.Host : baseUrl;
 
-    // MARK: - 项目授权
+    // MARK: - Project authorization
 
     /// 每个项目首次把代码发给某个服务前需要用户确认；记录 “项目 → 已授权的服务”。
     private const string ConsentKey = "ai.consent";

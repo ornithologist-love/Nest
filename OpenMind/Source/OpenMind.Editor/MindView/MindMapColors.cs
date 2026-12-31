@@ -10,7 +10,7 @@ internal sealed record TopicInk(
 internal sealed class MindMapColors
 {
     private static readonly Color[] Rainbow = Parse("#E45260 #EF8F32 #D5A018 #44A967 #119EAA #477DE4 #8D68D9 #D4549A");
-    // 小图只有两三个主分支时，先区分暖色和冷色，再补齐中间色。
+    // For small maps with only two or three main branches, use distinct warm and cool colors first, then fill in the shades between them.
     private static readonly int[] RainbowOrder = [0, 2, 3, 4, 5, 6, 7, 1];
     private static readonly Color[] Ocean = Parse("#246BD1 #079FAB #4B8ADC #41AC91 #5867BB #0088BC #709AC4 #297E93");
     private static readonly Color[] Forest = Parse("#28745B #78A24C #139888 #B99236 #669887 #4D8666 #8D9D3E #467B89");
@@ -60,7 +60,7 @@ internal sealed class MindMapColors
         };
     }
 
-    // 彩虹的中心用中性色，避免偏向某一条分支。其余彩色模板从各自主色取色。
+    // Use a neutral color for the center of the rainbow theme to avoid favoring any branch. Other color templates use their own primary colors.
     public TopicInk Center(MapPalette palette) => Ink(palette switch
     {
         MapPalette.Rainbow => _dark ? Gray : Mix(_text, Gray, 0.24),
@@ -104,7 +104,7 @@ internal sealed class MindMapColors
         var selected = Mix(_surface, line, _dark ? 0.33 : 0.205);
         var text = EnsureContrast(Mix(_text, line, _dark ? 0.36 : 0.30),
             selected, _dark ? Colors.White : Colors.Black, 4.5);
-        // 实色节点统一使用白字。将亮色压暗到与白色至少有 4.5:1 的对比度。
+        // Use white text for all solid-color nodes. Darken bright colors to achieve at least 4.5:1 contrast with white.
         var solid = EnsureContrast(color, Colors.White, Colors.Black, 4.5);
         ink = new TopicInk(new SolidColorBrush(line), new SolidColorBrush(fill),
             new SolidColorBrush(edge), new SolidColorBrush(selected), new SolidColorBrush(line, 0.055),

@@ -58,7 +58,7 @@ internal static class TopicLabels
         return new TitlePanel(title, icons, badge);
     }
 
-    // 先给标题整行空间，再判断能否同行显示徽标。窄大纲和长标题共用这一套测量。
+    // Give the title the full line width first, then check whether the badge fits on the same line. Use the same measurement for narrow outlines and long titles.
     private sealed class TitlePanel : Panel
     {
         private readonly Control _title;

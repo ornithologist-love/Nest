@@ -96,7 +96,7 @@ public static partial class P4ChangelistCommands
         var lines = form.ReplaceLineEndings("\n").Split('\n');
         var start = Array.FindIndex(lines, line => line.TrimEnd().Equals("Description:", StringComparison.OrdinalIgnoreCase));
         if (start < 0) throw new IOException(Tr("changelists.formMissingDescription"));
-        // 描述段到下一个顶格 "Field:" 为止；描述内容本身以制表符开头，不会被误判。
+        // The description ends at the next unindented "Field:". Description lines start with a tab, so they won't match.
         var end = start + 1;
         while (end < lines.Length && (lines[end].Length == 0 || char.IsWhiteSpace(lines[end][0]))) end++;
 

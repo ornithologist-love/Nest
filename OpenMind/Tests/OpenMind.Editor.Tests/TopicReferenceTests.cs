@@ -7,7 +7,7 @@ namespace OpenMind.Editor.Tests;
 [Collection("Avalonia")]
 public sealed class TopicReferenceTests
 {
-    // Anchor: OpenMind/manual.md#外部引用
+    // Anchor: OpenMind/manual.md#external-references
     [Fact]
     public void LocalReferencesMoveWithTheDocumentAndWebTargetsDoNotChange()
     {
@@ -25,7 +25,7 @@ public sealed class TopicReferenceTests
         Assert.Equal(local, document.References[0].Target);
     }
 
-    // Anchor: OpenMind/manual.md#外部引用
+    // Anchor: OpenMind/manual.md#external-references
     [Theory]
     [InlineData("file:///C:/tools/run.exe")]
     [InlineData("javascript:alert(1)")]
@@ -33,7 +33,7 @@ public sealed class TopicReferenceTests
     [InlineData("//server/share/index.omind")]
     public void UnsafeTargetsAreNotAccepted(string target) => Assert.Null(TopicReference.Create(target));
 
-    // Anchor: OpenMind/manual.md#外部引用
+    // Anchor: OpenMind/manual.md#external-references
     [Fact]
     public Task SavingEditingAndUndoingReferencesNeverModifyTheTarget() => EditorTestApplication.Session.Dispatch(async () =>
     {

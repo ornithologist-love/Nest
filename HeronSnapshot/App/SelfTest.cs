@@ -37,7 +37,7 @@ internal static class SelfTest
         try
         {
             Directory.CreateDirectory(directory);
-            // [Anchor("HeronSnapshot/README.md#运行方式")]
+            // [Anchor("HeronSnapshot/README.md#how-to-run")]
             RunCase("Tray GC does not read memory or collect while active or newly idle", () =>
             {
                 long delay = TrayMemoryBudget.IdleMilliseconds;
@@ -51,7 +51,7 @@ internal static class SelfTest
                     "An idle, over-budget tray did not collect.");
             });
 
-            // [Anchor("HeronSnapshot/README.md#运行方式")]
+            // [Anchor("HeronSnapshot/README.md#how-to-run")]
             RunCase("Tray GC requires a private-commit reading over budget and honors cooldown", () =>
             {
                 long now = TrayMemoryBudget.IdleMilliseconds;
@@ -132,7 +132,7 @@ internal static class SelfTest
                 Throws<OverflowException>(() => { using var bitmap = DesktopCapture.CaptureBitmap(new CaptureRect(int.MaxValue, 0, 10, 10)); });
             });
 
-            // [Anchor("HeronSnapshot/README.md#运行方式")]
+            // [Anchor("HeronSnapshot/README.md#how-to-run")]
             RunCase("Recording controls fit outside the capture or stay hidden", () =>
             {
                 var work = new PixelRect(-1920, -120, 1920, 1080);
@@ -154,7 +154,7 @@ internal static class SelfTest
             RunCase("Synthetic PNG saves and reloads with opaque red top and blue bottom", () =>
                 CheckPng(Path.Combine(directory, "reference.png")));
 
-            // [Anchor("HeronSnapshot/README.md#离线识别")]
+            // [Anchor("HeronSnapshot/README.md#offline-ocr")]
             RunCase("Packaged OCR reads a locally generated image without a download", () =>
             {
                 using var sample = new Bitmap(500, 100);

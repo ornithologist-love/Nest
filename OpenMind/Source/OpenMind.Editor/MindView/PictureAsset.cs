@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace OpenMind.MindView;
 
-// 一个不可变的附件由多个节点和历史记录共享，预览只供显示及文本格式使用。
+// Multiple nodes and history entries share one immutable attachment. The preview is used only for display and text formats.
 internal sealed class PictureAsset
 {
     public const int Limit = 32 << 20;

@@ -83,7 +83,7 @@ public partial class MindMapEditor
         var center = direction.Anchor(bounds, inset);
         Canvas.SetLeft(toggle, center.X - toggle.Width / 2);
         Canvas.SetTop(toggle, center.Y - toggle.Height / 2);
-        // 只转连接节点和圆钮的短线，减号保持水平。
+        // Rotate only the short line connecting the node to the round button. Keep the minus sign horizontal.
         var stem = (Border)((Grid)toggle.Content!).Children[0];
         var thickness = LineWidth((MindMapNode)toggle.DataContext!);
         var collapsed = ((MindMapNode)toggle.DataContext!).IsCollapsed;

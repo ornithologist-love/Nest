@@ -42,7 +42,7 @@ public sealed class P4CLITransport : IP4Transport
     public async Task<P4Outcome> SetDefaultClient(string client, CancellationToken token) =>
         Outcome(await Run(P4CallContext.ForEnvironment(), ["set", "P4CLIENT=" + client], token));
 
-    // ---- 会话与身份 ----
+    // ---- Session and identity ----
 
     public async Task<P4TicketStatus> InspectTicket(P4CallContext context, CancellationToken token)
     {
@@ -73,7 +73,7 @@ public sealed class P4CLITransport : IP4Transport
             P4CLIRecords.Value(record, "proxyAddress"), P4CLIRecords.Value(record, "clientRoot"), P4CLIRecords.Value(record, "clientStream")));
     }
 
-    // ---- 查询 ----
+    // ---- Queries ----
 
     public async Task<P4Query<IReadOnlyList<P4Mapping>>> Where(P4CallContext context, IReadOnlyList<string> fileSpecs,
         CancellationToken token)
@@ -281,7 +281,7 @@ public sealed class P4CLITransport : IP4Transport
         return P4Query<P4DescribeSummary>.Ok(new(change, files));
     }
 
-    // ---- 变更操作 ----
+    // ---- Change operations ----
 
     public async Task<P4Outcome> Sync(P4SyncRequest request, CancellationToken token)
     {
@@ -335,7 +335,7 @@ public sealed class P4CLITransport : IP4Transport
         return Outcome(result);
     }
 
-    // ---- 工作区 ----
+    // ---- Workspace ----
 
     public Task<P4Query<IReadOnlyList<P4ClientRecord>>> Clients(P4CallContext context, string? exactName,
         int? maxResults, CancellationToken token) => QueryClientsAsync(context, exactName, maxResults, null, token);
@@ -387,7 +387,7 @@ public sealed class P4CLITransport : IP4Transport
 
     public async Task<P4Outcome> WriteChangeSpec(P4CallContext context, string specForm, CancellationToken token)
     {
-        // 表单只走 stdin：描述里的引号、换行不能进命令行。
+        // Pass forms only through stdin. Quotes and line breaks in descriptions must stay off the command line.
         var result = await Run(context, ["change", "-i"], token, standardInput: specForm).ConfigureAwait(false);
         return Outcome(result);
     }
@@ -442,7 +442,7 @@ public sealed class P4CLITransport : IP4Transport
         return Outcome(result);
     }
 
-    // ---- 执行与解析 ----
+    // ---- Execution and parsing ----
 
     private async Task<ProcessResult> Run(P4CallContext context, IReadOnlyList<string> arguments, CancellationToken token,
         Action<string>? accept = null, ProcessOutputCapture? capture = null, string? standardInput = null,

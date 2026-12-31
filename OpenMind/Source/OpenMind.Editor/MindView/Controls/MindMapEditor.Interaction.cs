@@ -244,7 +244,7 @@ public partial class MindMapEditor
         var child = current.VisibleChildren.FirstOrDefault(n => DirectionOf(n) == arrow);
         if (child != null || parent == null || arrow.IsVertical() == flow.IsVertical()) return child;
 
-        // 双向图的大纲顺序可能交错。沿屏幕方向选择同侧最近的兄弟节点。
+        // Outline order may interleave both sides of a two-sided map. Select the nearest sibling on the same side in the given screen direction.
         var origin = DisplayBounds(current).Center;
         var unit = arrow.Unit();
         var nearest = double.PositiveInfinity;
@@ -733,7 +733,7 @@ public partial class MindMapEditor
 
         area = IncludeBoundaryFrames(area);
 
-        // 取景时避开上下悬浮工具条，并给节点外框留白。
+        // Keep the view clear of the floating toolbars at the top and bottom, and leave some space around node borders.
         const double dockInset = 72;
         if ((root.Layout.Style.Visual != null || root.Children.Any(n => n.Layout.Floating)) && viewport.Width > 80 && viewport.Height > 2 * dockInset)
         {
@@ -745,7 +745,7 @@ public partial class MindMapEditor
             return;
         }
 
-        // 单向图为生长方向留出空间，双向图居中。整图能放下时优先保留全部主题。
+        // Leave room for one-sided maps to grow and center two-sided maps. Keep all topics visible whenever the whole map fits.
         var center = bounds.Center;
         var arrangement = root.Layout.Arrangement;
         if (!arrangement.IsSplit() && root.VisibleChildren.Count > 0)

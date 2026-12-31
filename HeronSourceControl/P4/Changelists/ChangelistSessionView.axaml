@@ -4,7 +4,7 @@
              x:Class="HeronUAssetDiff.ChangelistSessionView"
              x:CompileBindings="True">
   <UserControl.Styles>
-    <!-- desc 的展开/收起入口是文本动作，不占按钮的边框与内边距。 -->
+    <!-- Use a text link to expand/collapse desc, without the border or padding of a button. -->
     <Style Selector="Button.descriptionToggle">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -20,7 +20,7 @@
       <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource FgDefaultBrush}" />
     </Style>
-    <!-- 正文 = quote：竖线 + 缩进，保留原始换行。 -->
+    <!-- Body = quote: vertical line + indentation, preserving original line breaks. -->
     <Style Selector="Border.quoteFrame">
       <Setter Property="BorderThickness" Value="2,0,0,0" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
@@ -92,7 +92,7 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="6,1" />
     </Style>
-    <!-- 目录行是分组标题：没有选中态，点击只切换折叠。 -->
+    <!-- Directory rows are group headers with no selected state. Clicking only toggles expansion. -->
     <Style Selector="Border.clDirRow">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Height" Value="22" />
@@ -102,8 +102,8 @@
     <Style Selector="Border.clDirRow:pointerover">
       <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
     </Style>
-    <!-- 状态底色只盖文件名那一行：这一行展开后还带着内嵌对象导航，整行铺底会把半个左栏
-         涂成一块色板，和右侧对比区形成明显色差。 -->
+    <!-- Apply the status background only to the filename row. When expanded, the row also contains inline object navigation.
+         Coloring the entire row would fill half the left pane with a color that clashes with the diff on the right. -->
     <Style Selector="Border.clFileLine">
       <Setter Property="Background" Value="Transparent" />
     </Style>
@@ -114,8 +114,8 @@
                      ListBox.clFilesList ListBoxItem:selected:pointerover Border.clFileLine">
       <Setter Property="Background" Value="{DynamicResource NavSelectedBgBrush}" />
     </Style>
-    <!-- 选中指示沿用树里 nav-indicator 的做法：3×12 的短圆角条，只标文件名这一行，
-         不拉通整块内嵌导航（那会变成一根贯穿到底的绿线）。 -->
+    <!-- Follow the tree's nav-indicator style: a short 3×12 rounded bar marking only the filename row.
+         Extending it through the inline navigation would create a green line all the way down. -->
     <Style Selector="Border.rowIndicator">
       <Setter Property="Width" Value="3" />
       <Setter Property="Height" Value="12" />
@@ -151,7 +151,7 @@
     <Style Selector="Border.clFileBadge.removed TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource TextDangerBrush}" />
     </Style>
-    <!-- 内嵌导航是这一行的内容，不是卡片：不给底色和边框，只靠缩进归属到文件名下。 -->
+    <!-- Inline navigation is part of the row, not a card. Use indentation alone to group it under the filename, with no background or border. -->
     <Style Selector="Border.clEmbeddedNav">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -185,7 +185,7 @@
     <Style Selector="TreeView.diffNavigation TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
       <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
     </Style>
-    <!-- 选中只靠底色和字色，不再加粗、不再画指示条：这块的颜色已经够多了。 -->
+    <!-- Show selection using only background and text colors. Skip bold text and indicator bars since there are already enough colors here. -->
     <Style Selector="TreeView.diffNavigation TreeViewItem:selected">
       <Setter Property="Foreground" Value="{DynamicResource NavSelectedFgBrush}" />
     </Style>
@@ -220,20 +220,20 @@
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
     <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="6" Margin="8,8,4,8">
-      <!-- 头部压成三行：标识行 / desc 摘要 / 筛选 + 视图切换。文件列表是主界面，其余信息不与它争高度。 -->
+      <!-- Keep the header to three lines: identifiers / desc summary / filters + view switcher. Save vertical space for the main file list. -->
       <StackPanel Spacing="4" Margin="6,0">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
           <TextBlock x:Name="ChangeTitle" Classes="textFieldLabel" VerticalAlignment="Center" />
           <TextBlock x:Name="ChangeFileCount" Grid.Column="1" Classes="textMeta" VerticalAlignment="Center" />
           <TextBlock x:Name="ChangeTotalStat" Grid.Column="2" Classes="textCode" FontSize="11"
                      HorizontalAlignment="Right" VerticalAlignment="Center" />
-          <!-- 改动量是分页懒算的：没算完时明确标出进度，免得把部分和当成总量。 -->
+          <!-- Change counts are calculated on demand by page. Show progress until complete so partial sums are clear. -->
           <TextBlock x:Name="ChangeStatProgress" Grid.Column="3" Classes="textMeta" FontSize="10.5"
                      VerticalAlignment="Center" IsVisible="False"
                      ToolTip.Tip="{i:Localized changelists.statsTip, Catalog={x:Static l10n:P4L10n.Catalog}}" />
         </Grid>
 
-        <!-- desc：首个空行之前为摘要，其余为正文（quote）。不解析任何前缀。 -->
+        <!-- desc: Everything before the first blank line is the summary. The rest is the body (quote). Ignore all prefixes during parsing. -->
         <Grid x:Name="DescriptionRow" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
           <TextBlock x:Name="ChangeSummary" Classes="textMeta" VerticalAlignment="Center"
                      TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #ChangeSummary.Text}" />
@@ -314,8 +314,8 @@
             <DataTemplate DataType="local:ChangelistFileRow" x:DataType="local:ChangelistFileRow">
               <Border Classes="clFileRow" ToolTip.Tip="{Binding RowTooltip}" ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
                 <Grid RowDefinitions="Auto,Auto" Margin="{Binding Indent}">
-                  <!-- 单行：P4 动作图标 + 文件名 + 路径（仅列表模式） + 改动量。
-                       文件名优先：路径放不下就整段不显示，完整路径走 tooltip。 -->
+                  <!-- Single line: P4 action icon + filename + path (list mode only) + change count.
+                       Prioritize the filename. Hide the entire path if it doesn't fit and show the full path in the tooltip. -->
                   <Border Classes="clFileLine">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="6" Height="24">
                       <Border Classes="rowIndicator" />

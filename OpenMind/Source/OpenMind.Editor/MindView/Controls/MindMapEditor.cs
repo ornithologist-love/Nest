@@ -123,7 +123,7 @@ public partial class MindMapEditor : UserControl
             ApplyTheme();
             RecreateNodeChrome();
         };
-        // 画布会做任意比例的缩放，避免 LCD 子像素的彩边和逐字取整造成的跳动。
+        // The canvas can zoom to any scale. Avoid color fringes from LCD subpixel rendering and jitter from rounding each character's position.
         TextOptions.SetTextRenderingMode(_canvas, TextRenderingMode.Antialias);
         TextOptions.SetTextHintingMode(_canvas, TextHintingMode.Light);
         TextOptions.SetBaselinePixelAlignment(_canvas, BaselinePixelAlignment.Unaligned);

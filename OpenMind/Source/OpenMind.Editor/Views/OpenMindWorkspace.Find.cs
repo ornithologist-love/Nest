@@ -70,7 +70,7 @@ public partial class OpenMindWorkspace
         var match = matches[position];
         RestoreFindPath();
         _findResult = match;
-        // 从最深处开始临时展开，避免反复重绘嵌套的折叠分支。
+        // Temporarily expand the deepest branches first to avoid repeatedly redrawing nested collapsed branches.
         bool Reveal(MindMapNode node)
         {
             if (node == match) return true;

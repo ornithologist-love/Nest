@@ -6,7 +6,7 @@ namespace OpenMind.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    // 固定批处理窗口，而非反复延后的防抖：持续输入也会周期性落盘。
+    // Use a fixed batch window instead of resetting a debounce timer so continuous input is still saved to disk periodically.
     private readonly DispatcherTimer _autosaveTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly HashSet<DocumentTab> _autosavePending = [];
     private Task? _autosaveTask;

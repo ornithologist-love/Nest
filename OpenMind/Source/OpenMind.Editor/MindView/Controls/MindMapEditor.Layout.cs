@@ -74,7 +74,7 @@ public partial class MindMapEditor
             return;
         }
 
-        // 透明／纯文字主题不会遮住经过它的线条。在同一层裁出所有节点范围，线条就不会盖到文字上。
+        // Transparent and text-only topics leave lines visible through them. Clip out all node bounds on the same layer to keep lines off the text.
         var frames = _nodeFrames.Keys.Select(node => DisplayBounds(node)).ToArray();
         var bounds = frames[0];
         foreach (var frame in frames) bounds = bounds.Union(frame);

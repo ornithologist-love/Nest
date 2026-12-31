@@ -61,7 +61,7 @@ public static partial class MindMapDocumentCodec
         if (firstLine is null || !((TryParseHeading(firstLine, out _, out var title)
                 || TryParseMarkdownListItem(firstLine, out _, out title)) && title.Length != 0)) return null;
 
-        // 剪贴板里的首个标题／列表项也应当是粘贴出的分支，而不是被当作文档根节点。
+        // Paste the first heading or list item on the clipboard as a branch too, instead of treating it as the document root.
         var root = FromMarkdown("#\n" + text, readLayout: false);
         var pending = new Stack<(MindMapNode Node, int Depth)>();
         pending.Push((root, 0));
