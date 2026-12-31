@@ -10,7 +10,7 @@
     <Description>HeronSourceControl desktop controls (DiffView, P4 workspace, Unreal asset diff) and native Rust diff/git core.</Description>
     <Product>HeronSourceControl</Product>
     <RootNamespace>GitDeck.Desktop</RootNamespace>
-    <Version>0.1.13</Version>
+    <Version>0.1.14</Version>
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeBundledSourceControlAssemblies</TargetsForTfmSpecificBuildOutput>
     <ApplicationIcon>Assets/HeronSourceControl.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
