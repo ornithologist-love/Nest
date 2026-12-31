@@ -3,16 +3,17 @@
 public sealed record P4SyncEstimate(int Files, long Bytes, IReadOnlyDictionary<string, long> FileSizes);
 
 /// <summary>
-///     P4 调用上下文：目标 Workspace 与命令的工作目录。<see cref="Client"/> 为空表示使用机器默认环境
-///     （由实现的 P4PORT/P4USER/P4CLIENT 解析决定）。同一显式身份可复用连接，工作目录仍随每条命令传递。
+/// The target workspace and working directory for a P4 call. A null <see cref="Client"/> leaves client selection
+/// to environment resolution (P4PORT, P4USER, and P4CLIENT). Calls with the same explicit connection identity
+/// can share a connection; each call still supplies its working directory.
 /// </summary>
 public sealed record P4CallContext(string? Client, string WorkingDirectory)
 {
-    /// <summary>绑定工作区所属连接的登录身份；为空时继承机器环境。</summary>
+    /// <summary>The login identity for the workspace connection; null inherits the environment.</summary>
     public string? User { get; init; }
-    /// <summary>目标服务器地址，与 User 一同指定。</summary>
+    /// <summary>The target server address, specified together with <see cref="User"/>.</summary>
     public string? Port { get; init; }
-    /// <summary>机器默认环境（无显式 client）。工作目录取当前目录。</summary>
+    /// <summary>Use the default environment without an explicit client and use the current directory.</summary>
     public static P4CallContext ForEnvironment() => new(null, Environment.CurrentDirectory);
 
     public static P4CallContext ForClient(string? client, string workingDirectory) => new(client, workingDirectory);
@@ -23,7 +24,7 @@ public sealed record P4CallContext(string? Client, string WorkingDirectory)
             : new(client, workingDirectory) { User = user, Port = port };
 }
 
-/// <summary>单条 P4 操作的结果：成功标志、失败分类、面向用户的细节与信息行。</summary>
+/// <summary>The result of one P4 operation, including its success flag, failure category, user-facing detail, and informational output.</summary>
 public sealed record P4Outcome(bool Success, P4FailureKind Kind, string Detail, IReadOnlyList<string> InfoLines)
 {
     public static P4Outcome Ok { get; } = new(true, P4FailureKind.None, "", []);
@@ -33,8 +34,8 @@ public sealed record P4Outcome(bool Success, P4FailureKind Kind, string Detail, 
 }
 
 /// <summary>
-///     查询结果：查询失败不抛异常，由调用方决定降级或报错（延续 ProcessResult.ExitCode 的检查风格，
-///     但分类与细节由传输层结构化提供）。
+/// Command-level query failures are returned rather than thrown. The transport supplies a structured failure
+/// category and detail so the caller can decide whether to fall back or report an error.
 /// </summary>
 public sealed record P4Query<T>(bool Success, P4FailureKind Kind, string Detail, T Value)
 {
@@ -42,10 +43,10 @@ public sealed record P4Query<T>(bool Success, P4FailureKind Kind, string Detail,
     public static P4Query<T> Fail(P4FailureKind kind, string detail) => new(false, kind, detail, default!);
 }
 
-/// <summary>where 的单条映射记录；<see cref="Unmapped"/> 为真表示该行是排除/未映射映射。</summary>
+/// <summary>A mapping from <c>where</c>; <see cref="Unmapped"/> marks an excluded or unmapped path.</summary>
 public sealed record P4Mapping(string DepotFile, string ClientFile, string LocalPath, bool Unmapped);
 
-/// <summary>当前工作区已打开文件的完整条目（opened -ztag），用于 PendingList 展示。</summary>
+/// <summary>A complete tagged <c>opened</c> entry for the current workspace, used by the pending list.</summary>
 public sealed record P4OpenedEntry(
     string DepotFile,
     string ClientFile,
@@ -55,7 +56,7 @@ public sealed record P4OpenedEntry(
     string FileType,
     string User);
 
-/// <summary>当前工作区已打开文件的版本信息（fstat -Ro），用于拉新前的只读冲突判断。</summary>
+/// <summary>Revision information from <c>fstat -Ro</c> for read-only conflict checks before syncing.</summary>
 public sealed record P4OpenedRevision(string DepotFile, int? HaveRevision, int? HeadRevision, string HeadType, string Action)
 {
     public string HeadAction { get; init; } = "";
@@ -102,24 +103,24 @@ internal static class P4OpenedRevisionRecords
     }
 }
 
-/// <summary>p4 info 的结构化结果（用户、默认 client、主机、服务端/代理地址）。</summary>
+/// <summary>Structured <c>p4 info</c> data, including the user, default client, host, and server and proxy addresses.</summary>
 public sealed record P4ServerFacts(
     string UserName, string ClientName, string ClientHost, string ServerAddress, string ProxyAddress,
     string ClientRoot = "", string ClientStream = "");
 
-/// <summary>changelist 摘要（changes 输出）。</summary>
+/// <summary>A changelist summary from <c>changes</c>.</summary>
 public sealed record P4ChangeSummary(long Change, DateTimeOffset SubmittedAt, string User, string Description);
 
-/// <summary>describe 的单文件条目。</summary>
+/// <summary>A file entry from <c>describe</c>.</summary>
 public sealed record P4DescribeFile(string DepotFile, int Revision, string Action);
 
-/// <summary>describe 的结构化结果。</summary>
+/// <summary>The structured result of <c>describe</c>.</summary>
 public sealed record P4DescribeSummary(long Change, IReadOnlyList<P4DescribeFile> Files);
 
-/// <summary>clients 输出的单条 client 摘要。</summary>
+/// <summary>A client summary from <c>clients</c>.</summary>
 public sealed record P4ClientRecord(string Name, string Host, string Owner, string Root, string Stream);
 
-/// <summary>client spec（client -o）的结构化结果；<see cref="Fields"/> 保留原始 tagged 字段（含 View0..N）。</summary>
+/// <summary>A client spec from <c>client -o</c>; <see cref="Fields"/> retains the raw tagged fields, including numbered view entries.</summary>
 public sealed record P4ClientSpecRecord(string Client, IReadOnlyDictionary<string, string> Fields)
 {
     public string Root => Field("Root");
@@ -130,7 +131,7 @@ public sealed record P4ClientSpecRecord(string Client, IReadOnlyDictionary<strin
     private string Field(string key) => Fields.TryGetValue(key, out var value) ? value : "";
 }
 
-/// <summary>sync 模式：对应 sync -s / -f / -q /（无标志）。</summary>
+/// <summary>Sync modes for the default command and the <c>-s</c>, <c>-f</c>, and <c>-q</c> options.</summary>
 public enum P4SyncMode
 {
     Normal,
@@ -139,7 +140,7 @@ public enum P4SyncMode
     Quiet
 }
 
-/// <summary>diff 模式：对应 diff -se（已修改）/ -sd（缺失）。</summary>
+/// <summary>Diff modes for edited files (<c>-se</c>) and missing files (<c>-sd</c>).</summary>
 public enum P4DiffMode
 {
     Edited,
@@ -147,12 +148,12 @@ public enum P4DiffMode
 }
 
 /// <summary>
-///     sync 请求。模式与并发参数延续原有语义；<see cref="OnInfoLine"/> 流式回调把每条用户可见输出
-///     （含完成文件行）实时交给调用方做进度与日志。
+/// A sync request with mode and parallel-transfer options. <see cref="OnInfoLine"/> streams each user-visible
+/// output line, including file completion lines, to the caller for progress reporting and logging.
 /// </summary>
 public sealed record P4SyncRequest(P4CallContext Context, IReadOnlyList<string> FileSpecs, P4SyncMode Mode = P4SyncMode.Normal)
 {
-    /// <summary>精确文件清单中任一文件不存在时，不能把该批次视为已同步。</summary>
+    /// <summary>Do not report the batch as synced if any explicitly listed file does not exist.</summary>
     public bool RequireExistingFiles { get; init; }
     /// <summary>Null inherits server defaults; 1 (or 0) disables parallel transfer; values above 1 select the thread count.</summary>
     public int? ParallelThreads { get; init; }
@@ -161,14 +162,14 @@ public sealed record P4SyncRequest(P4CallContext Context, IReadOnlyList<string> 
 }
 
 /// <summary>
-///     从节点需要的能力提取的 P4 调用接口：CLI 命令与文本解析的替代契约。实现拥有传输
-///     （进程或原生连接），方法返回结构化结果；调用方不再拼接命令行、不再解析输出文本。
-///     命令级失败一律以结果（<see cref="P4Outcome.Fail"/> / <see cref="P4Query{T}.Fail"/>）返回；
-///     只有取消与实现级异常（无法建立传输）才抛出。非交互契约：任何实现都不得进入交互提示。
+/// The noninteractive P4 operations required by callers. Implementations own the transport (process or native
+/// connection) and return structured results, so callers neither build command lines nor parse their output.
+/// Command failures are returned through <see cref="P4Outcome.Fail"/> or <see cref="P4Query{T}.Fail"/>.
+/// Cancellation and implementation failures, such as inability to establish the transport, may throw.
 /// </summary>
 public interface IP4Transport : IDisposable
 {
-    /// <summary>验证当前账号的已有票据后修正本地环境；拉新预检不改变默认工作区。</summary>
+    /// <summary>Verify the account's existing ticket before repairing the local environment. Sync preflight leaves the default workspace unchanged.</summary>
     Task<string> RepairEnvironment(string user, string port, string client, string root,
         IReadOnlyList<string> directories, CancellationToken token, bool setDefault = true) =>
         throw new NotSupportedException(P4Text.Tr("transport.unsupported.repairEnvironment", "当前 P4 传输不支持环境修正。"));
@@ -176,122 +177,122 @@ public interface IP4Transport : IDisposable
     Task<P4Outcome> SetDefaultClient(string client, CancellationToken token);
     // ---- Session and identity ----
 
-    /// <summary>票据的非交互探测（等价 login -s），不修改票据文件。</summary>
+    /// <summary>Check the ticket without prompting or changing the ticket file, as with <c>login -s</c>.</summary>
     Task<P4TicketStatus> InspectTicket(P4CallContext context, CancellationToken token);
 
-    /// <summary>信任的非交互探测（等价 trust -n，自动拒绝提示），不修改信任文件。</summary>
+    /// <summary>Check trust as with <c>trust -n</c>, declining prompts and leaving the trust file unchanged.</summary>
     Task<P4TrustStatus> InspectTrust(P4CallContext context, CancellationToken token);
 
-    /// <summary>服务端信息（等价 p4 info 的 tagged 输出）。</summary>
+    /// <summary>Read server information equivalent to tagged <c>p4 info</c> output.</summary>
     Task<P4Query<P4ServerFacts>> GetServerFacts(P4CallContext context, CancellationToken token);
 
     // ---- Queries ----
 
-    /// <summary>映射解析（等价 -ztag where）。未映射路径返回带 <see cref="P4Mapping.Unmapped"/> 的记录或失败。</summary>
+    /// <summary>Resolve mappings as with tagged <c>where</c>. Unmapped paths produce a record marked <see cref="P4Mapping.Unmapped"/> or a failure.</summary>
     Task<P4Query<IReadOnlyList<P4Mapping>>> Where(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token);
 
-    /// <summary>文件存在性查询（等价 -ztag files -e -m N）。</summary>
+    /// <summary>Check file existence as with tagged <c>files -e -m N</c>.</summary>
     Task<P4Query<IReadOnlyList<string>>> Files(P4CallContext context, string fileSpec, int maxResults, CancellationToken token);
 
     /// <summary>Return client paths for mapped files with a live head revision (fstat -Op).</summary>
     Task<P4Query<IReadOnlyList<string>>> LiveClientFiles(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token) =>
         Task.FromResult(P4Query<IReadOnlyList<string>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.liveClientFiles", "当前传输不支持批量查询已映射文件。")));
 
-    /// <summary>目录浏览（等价 -ztag dirs [-C] dirSpec）；无子目录（"no such file(s)"）视为空结果而非失败。</summary>
+    /// <summary>List subdirectories as with tagged <c>dirs [-C] dirSpec</c>. Treat "no such file(s)" as an empty result.</summary>
     Task<P4Query<IReadOnlyList<string>>> Dirs(P4CallContext context, string dirSpec, CancellationToken token, bool clientMappedOnly = true) =>
         Task.FromResult(P4Query<IReadOnlyList<string>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.dirs", "当前传输不支持目录浏览。")));
 
-    /// <summary>同步预估（等价 -ztag sync -n），返回文件数、字节数与逐文件大小。</summary>
+    /// <summary>Estimate a sync as with tagged <c>sync -n</c>, returning file count, total bytes, and per-file sizes.</summary>
     Task<P4Query<P4SyncEstimate>> PreviewSync(P4CallContext context, string fileSpec, CancellationToken token);
 
-    /// <summary>同一条 sync -n 预估一批显式文件。缺失文件报错，空集合不得退化为整个工作区。</summary>
+    /// <summary>Preview explicit files in one <c>sync -n</c> call. Missing files are errors; an empty list must not select the entire workspace.</summary>
     Task<P4Query<P4SyncEstimate>> PreviewSyncBatch(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token) =>
         Task.FromResult(P4Query<P4SyncEstimate>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.previewSyncBatch", "当前传输不支持批量同步预估。")));
 
-    /// <summary>sync -n 的预览行（待更新文件的用户可见行）；"file(s) up-to-date" 视为空结果而非失败。</summary>
+    /// <summary>Return user-visible update lines from <c>sync -n</c>. Treat "file(s) up-to-date" as an empty result.</summary>
     Task<P4Query<IReadOnlyList<string>>> SyncPreview(P4CallContext context, string fileSpec, CancellationToken token);
 
-    /// <summary>opened 文件（等价 -ztag opened）；返回 opened 文件的 depot 路径。空结果不是失败。</summary>
+    /// <summary>Return depot paths from tagged <c>opened</c>. An empty result is not a failure.</summary>
     Task<P4Query<IReadOnlyList<string>>> OpenedFiles(P4CallContext context, string? fileSpec, CancellationToken token);
 
-    /// <summary>opened 完整条目（等价 -ztag opened）；返回每个已打开文件的 depot 路径、所属 CL、动作、版本与类型。</summary>
+    /// <summary>Return complete tagged <c>opened</c> entries, including depot path, changelist, action, revision, and type.</summary>
     Task<P4Query<IReadOnlyList<P4OpenedEntry>>> OpenedEntries(P4CallContext context, string? fileSpec, CancellationToken token) =>
         Task.FromResult(P4Query<IReadOnlyList<P4OpenedEntry>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.openedEntries", "当前传输不支持查询 opened 详情。")));
 
-    /// <summary>只查询当前工作区已打开文件的 have/head 版本及文件类型（fstat -Ro）。</summary>
+    /// <summary>Read have and head revisions and file types only for files opened in the current workspace, as with <c>fstat -Ro</c>.</summary>
     Task<P4Query<IReadOnlyList<P4OpenedRevision>>> OpenedRevisions(P4CallContext context, string fileSpec, CancellationToken token);
 
-    /// <summary>diff -se / -sd 的影响文件行（用户可见的展示行）。</summary>
+    /// <summary>Return user-visible lines for files affected by <c>diff -se</c> or <c>diff -sd</c>.</summary>
     Task<P4Query<IReadOnlyList<string>>> Diff(P4CallContext context, string fileSpec, P4DiffMode mode, CancellationToken token);
 
-    /// <summary>reconcile -n -a 的预览行；"no file(s) to reconcile" 视为空结果而非失败。</summary>
+    /// <summary>Preview <c>reconcile -n -a</c>. Treat "no file(s) to reconcile" as an empty result.</summary>
     Task<P4Query<IReadOnlyList<string>>> ReconcilePreview(P4CallContext context, string fileSpec, CancellationToken token);
 
-    /// <summary>resolve -n 的未解决文件标识；CLI 解析与 SDK tagged 字段提取均由传输负责。</summary>
+    /// <summary>Return unresolved file identifiers from <c>resolve -n</c>. The transport parses CLI output or extracts tagged SDK fields.</summary>
     Task<P4Query<IReadOnlyList<string>>> ResolvePreview(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token);
 
-    /// <summary>streams 查询，返回原始 tagged 字段记录（Stream/Name/Parent 等）。</summary>
+    /// <summary>Query streams and return raw tagged records, including Stream, Name, and Parent.</summary>
     Task<P4Query<IReadOnlyList<IReadOnlyDictionary<string, string>>>> Streams(P4CallContext context, string path, CancellationToken token);
 
-    /// <summary>读取现有流的定义（stream -o），包含 Paths、Remapped、Ignored 等映射字段。</summary>
+    /// <summary>Read an existing stream spec as with <c>stream -o</c>, including Paths, Remapped, and Ignored.</summary>
     Task<P4Query<IReadOnlyDictionary<string, string>>> ReadStreamSpec(P4CallContext context, string stream, CancellationToken token) =>
         Task.FromResult(P4Query<IReadOnlyDictionary<string, string>>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.readStreamSpec", "当前传输不支持读取 Stream 定义。")));
 
     // ---- changelist ----
 
-    /// <summary>changes 查询（等价 -ztag changes [-l] -s status -m N specs）。</summary>
+    /// <summary>Query changelists as with tagged <c>changes [-l] -s status -m N specs</c>.</summary>
     Task<P4Query<IReadOnlyList<P4ChangeSummary>>> Changes(P4CallContext context, string status,
         IReadOnlyList<string> fileSpecs, int? maxResults, CancellationToken token, string? clientFilter = null,
         bool longDescription = false);
 
-    /// <summary>describe 查询（等价 -ztag describe -s N）。</summary>
+    /// <summary>Describe a changelist as with tagged <c>describe -s N</c>.</summary>
     Task<P4Query<P4DescribeSummary>> Describe(P4CallContext context, long change, CancellationToken token);
 
-    /// <summary>读取 CL 表单（等价 change -o N），返回原始 spec 文本，供调用方只改需要改的字段。</summary>
+    /// <summary>Read the raw changelist form as with <c>change -o N</c> so callers can change only the fields they need.</summary>
     Task<P4Query<string>> ReadChangeSpec(P4CallContext context, long change, CancellationToken token) =>
         Task.FromResult(P4Query<string>.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.readChangeSpec", "当前 P4 传输不支持读取 CL 表单。")));
 
     /// <summary>
-    /// 提交 CL 表单（等价 change -i，spec 经输入通道传入，绝不进命令行）。
-    /// 用于新建 CL 与修改已有 CL 的描述；成功时返回 p4 的输出行（新建时含 "Change N created."）。
+    /// Write a changelist form as with <c>change -i</c>, passing the form through the input channel rather than the command line.
+    /// Use this to create a changelist or edit its description. Success includes the P4 output lines, including
+    /// "Change N created." for a new changelist.
     /// </summary>
     Task<P4Outcome> WriteChangeSpec(P4CallContext context, string specForm, CancellationToken token) =>
         Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.writeChangeSpec", "当前 P4 传输不支持写入 CL 表单。")));
 
     /// <summary>
-    /// 把已打开文件挪到另一个 CL（等价 reopen -c N specs）。<paramref name="change"/> 为 0 表示移回 default。
-    /// 这是“移动”而非“复制”：文件会从原 CL 迁走。
+    /// Move opened files to a different changelist as with <c>reopen -c N specs</c>.
+    /// A <paramref name="change"/> of 0 moves them to the default changelist. The files leave the original changelist.
     /// </summary>
     Task<P4Outcome> ReopenFiles(P4CallContext context, long change, IReadOnlyList<string> fileSpecs, CancellationToken token) =>
         Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.reopenFiles", "当前 P4 传输不支持挪动 CL 文件。")));
 
     /// <summary>
-    /// 提交 CL（等价 submit -c N）。服务端 trigger（提交检测、白名单）在此照常生效，
-    /// 因为这就是一次普通的 p4 submit。
+    /// Submit a changelist as with <c>submit -c N</c>. Server-side triggers apply as for any normal submit.
     /// </summary>
     Task<P4Outcome> SubmitChange(P4CallContext context, long change, CancellationToken token) =>
         Task.FromResult(P4Outcome.Fail(P4FailureKind.Unknown, P4Text.Tr("transport.unsupported.submitChange", "当前 P4 传输不支持提交 CL。")));
 
     // ---- Change operations ----
 
-    /// <summary>同步（等价 sync [-s|-f|-q] [--parallel=threads=N] specs），进度经 <see cref="P4SyncRequest.OnInfoLine"/> 流式回调。</summary>
+    /// <summary>Sync as with <c>sync [-s|-f|-q] [--parallel=threads=N] specs</c>, streaming progress through <see cref="P4SyncRequest.OnInfoLine"/>.</summary>
     Task<P4Outcome> Sync(P4SyncRequest request, CancellationToken token);
 
-    /// <summary>构建清理：revert -w -c default（丢弃 default 改动并删除待添加文件）；"file(s) not opened" 视为成功。</summary>
+    /// <summary>Clean build files with <c>revert -w -c default</c>, discarding default changes and deleting files open for add. Treat "file(s) not opened" as success.</summary>
     Task<P4Outcome> RevertBuildCleanup(P4CallContext context, string fileSpec, CancellationToken token);
 
-    /// <summary>仅清元数据的 revert -k（可选指定 CL，保留本地文件）；"file(s) not opened" 视为成功。</summary>
+    /// <summary>Revert only metadata with <c>revert -k</c> and an optional changelist, leaving local files intact. Treat "file(s) not opened" as success.</summary>
     Task<P4Outcome> RevertMetadataOnly(P4CallContext context, string? changeList, string fileSpec, CancellationToken token);
 
-    /// <summary>自动合并（resolve -am）；"no file(s) to resolve" 视为成功。</summary>
+    /// <summary>Auto-merge with <c>resolve -am</c>. Treat "no file(s) to resolve" as success.</summary>
     Task<P4Outcome> ResolveAuto(P4CallContext context, IReadOnlyList<string> fileSpecs, CancellationToken token);
 
     // ---- Workspace ----
 
-    /// <summary>clients 查询（等价 -ztag clients [-e name] [-m N]）。</summary>
+    /// <summary>Query clients as with tagged <c>clients [-e name] [-m N]</c>.</summary>
     Task<P4Query<IReadOnlyList<P4ClientRecord>>> Clients(P4CallContext context, string? exactName, int? maxResults, CancellationToken token);
 
-    /// <summary>查询指定 Owner 的工作区（等价 clients -u）；Owner 不改变连接身份。</summary>
+    /// <summary>Query workspaces for an owner as with <c>clients -u</c>, without changing the connection identity.</summary>
     async Task<P4Query<IReadOnlyList<P4ClientRecord>>> ClientsOwnedBy(P4CallContext context, string owner, string? nameFilter, CancellationToken token)
     {
         var result = await Clients(context, nameFilter, null, token).ConfigureAwait(false);
@@ -300,31 +301,31 @@ public interface IP4Transport : IDisposable
             : result;
     }
 
-    /// <summary>读取 client spec（等价 -ztag client -o）。</summary>
+    /// <summary>Read a client spec as with tagged <c>client -o</c>.</summary>
     Task<P4Query<P4ClientSpecRecord>> ReadClientSpec(P4CallContext context, string client, CancellationToken token);
 
-    /// <summary>创建 client（等价 client -i，spec 表单经输入通道传入，绝不进命令行）。</summary>
+    /// <summary>Create a client as with <c>client -i</c>, passing the spec through the input channel rather than the command line.</summary>
     Task<P4Outcome> CreateClient(P4CallContext context, string specForm, CancellationToken token);
 
-    /// <summary>只读查询当前 P4 用户的最高权限（protects -m）；无法确认时不能执行管理员删除命令。</summary>
+    /// <summary>Read the current user's highest protection level as with <c>protects -m</c>. Do not issue administrative deletes if this cannot be confirmed.</summary>
     Task<P4Query<string>> GetMaxProtection(P4CallContext context, CancellationToken token) =>
         Task.FromResult(P4Query<string>.Fail(P4FailureKind.PermissionDenied, P4Text.Tr("transport.unsupported.maxProtection", "当前 P4 传输无法确认管理员权限。")));
 
-    /// <summary>删除 client（等价 client -d [-f [-Fs|-Fd]]）；<paramref name="force"/> 用于删除他人 Workspace，
-    ///     <paramref name="dropShelves"/>（需 force）以 -Fd 连同 shelved 内容一起删除。</summary>
+    /// <summary>Delete a client as with <c>client -d</c>. Use <paramref name="force"/> to delete another user's workspace.
+    /// <paramref name="dropShelves"/> requires force and also removes shelved contents with <c>-Fd</c>.</summary>
     Task<P4Outcome> DeleteClient(P4CallContext context, string client, CancellationToken token, bool force = false,
         bool dropShelves = false);
 
-    /// <summary>删除 shelved CL（等价 shelve -d [-f] -c N）；<paramref name="force"/> 用于删除他人 shelved 内容，需要 admin 权限。</summary>
+    /// <summary>Delete a shelf as with <c>shelve -d -c N</c>. <paramref name="force"/> deletes another owner's shelf and requires admin rights.</summary>
     Task<P4Outcome> DeleteShelves(P4CallContext context, long change, CancellationToken token, bool force = false);
 
-    /// <summary>删除 pending CL（等价 change -d [-f] N）；<paramref name="force"/> 用于删除他人 CL，需要 admin 权限。</summary>
+    /// <summary>Delete a pending changelist as with <c>change -d N</c>. <paramref name="force"/> deletes another owner's changelist and requires admin rights.</summary>
     Task<P4Outcome> DeleteChange(P4CallContext context, long change, CancellationToken token, bool force = false);
 }
 
 /// <summary>
-///     进程级默认传输使用 P4.NET，连接延迟到第一条命令。宿主可在启动早期调用
-///     <see cref="Use"/> 注入自定义传输；CLI 兼容传输需要显式选择。
+/// The process-wide transport defaults to P4.NET and connects on the first command. The host can call
+/// <see cref="Use"/> early in startup to supply another transport; the CLI transport is opt-in.
 /// </summary>
 public static class P4TransportEnvironment
 {
@@ -339,7 +340,7 @@ public static class P4TransportEnvironment
         lock (Gate) _current = transport;
     }
 
-    /// <summary>释放当前默认传输；使用进程默认传输的宿主应在退出时调用。</summary>
+    /// <summary>Dispose the current default transport. Hosts using the process-wide transport should call this on shutdown.</summary>
     public static void DisposeDefault()
     {
         IP4Transport? current;

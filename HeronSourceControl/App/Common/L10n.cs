@@ -7,7 +7,7 @@ using Heron.ClientControls.Localization;
 
 namespace GitDeck.Common;
 
-/// Windows 专用文案优先，其他文案使用普通键。
+/// Prefer Windows-specific entries and fall back to the base key.
 public static class L10n
 {
     public const string English = TextCatalog.English;
@@ -17,14 +17,14 @@ public static class L10n
     private static TextCatalog? _catalog;
     public static TextCatalog Catalog => _catalog ?? Load(LanguageSetting);
 
-    /// 设置中的语言：`system`（跟随系统）、`en` 或 `zh-Hans`。修改后重启生效，与 mac 端一致。
+    /// Saved preference: `system`, `en`, or `zh-Hans`. Changes take effect on restart, as on macOS.
     public static string LanguageSetting
     {
         get => Settings.GetString(LanguageKey) ?? TextCatalog.SystemLanguage;
         set => Settings.Set(LanguageKey, value);
     }
 
-    /// 本次运行使用的语言。
+    /// Language selected for this run.
     public static string Language => Catalog.Language;
 
     public static void Initialize(string? overrideLanguage = null) => Load(overrideLanguage ?? LanguageSetting);
@@ -44,7 +44,7 @@ public static class L10n
         return args.Length == 0 ? format : string.Format(catalog.FormatCulture, format, args);
     }
 
-    /// 面向用户的错误描述。核心只给出错误类型与参数，文案在这里映射（与 mac 端 L10n.swift 一致）。
+    /// Map core error types and arguments to user-facing messages, matching L10n.swift on macOS.
     public static string Message(Exception error) => error switch
     {
         CoreException.GitNotFound => Tr("error.gitNotFound"),
@@ -78,7 +78,7 @@ public static class L10n
         _ => error.Message,
     };
 
-    /// 把 Git 命令失败转成面向用户的说明，与 mac 端 `commandFailedMessage` 保持一致。
+    /// Describe Git command failures consistently with `commandFailedMessage` on macOS.
     internal static string CommandFailedMessage(string stderr)
     {
         var detail = GitErrorDetail(stderr);
@@ -89,7 +89,7 @@ public static class L10n
         return string.IsNullOrEmpty(detail) ? Tr("error.commandFailedGeneric") : detail;
     }
 
-    /// 去掉 Git 日志里的 fatal/error 等严重级别前缀，避免弹窗看起来像程序崩溃。
+    /// Strip Git severity prefixes so the dialog does not look like an application crash.
     internal static string GitErrorDetail(string stderr)
     {
         var lines = new List<string>();

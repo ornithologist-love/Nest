@@ -29,3 +29,9 @@ Nest 维护可独立使用和交付的产品。先读[产品索引](README.md)�
 - HeronSnapshot 和 HeronSourceControl 的应用入口在各自的 `App/`，插件入口在 `Facade/Heron/`。在目标产品目录运行 `pwsh -File ./Build-Plugin.ps1 -HeronRoot <Heron 仓根>`。HeronSourceControl 的独立程序用 `Build-App.ps1`，Perforce 库用 `dotnet pack`。三个入口独立使用。其他产品按各自 README 构建。禁止写死本机路径。
 - 检查新包的清单、宿主 API、入口、图标和私有依赖。插件根目录不复制宿主共享程序集，独立应用的依赖随应用交付。在 Heron 仓执行 `dotnet run --project Source/Client.Host -- --plugins <解包目录> --smoke`。涉及交互时在实际宿主复核，涉及 Ksf 接入时再验证相应消费路径。
 - 迁移同步处理源码、构建、发布、引用与文档，删除已废弃的入口和目录。只测试稳定契约和核心机制，使用隔离的模拟数据。构建产物、凭据、私有配置和真实数据不入库。未经明确授权不推送、发布或部署。
+
+## 源码语言质量检查
+
+- 源码注释、文档注释、TODO 及开发诊断用英文，逐项核对实际符号、单位、条件及边界。不得用无关英文替换原意。协议、测试数据、导出格式与用户输入保持兼容。
+- 用户可见 C# 文案统一使用产品既有 `Tr("feature.key", args)` 和上述语言表规范。禁止 `Pick` 内联双语、`PluginText.Get` 或私设语言开关。保留 AXAML、控件及 P4/AssetCore 既有接缝。
+- 手动执行 Heron 仓 `Tools/SourceLanguageCheck`，显式指定本仓路径。按程序集核查静态键、翻译列和占位符。动态键及注释语义由维护者复核，不用扫描数字替代验收。
