@@ -299,7 +299,7 @@ public partial class OpenMindWorkspace : UserControl
 
         if (_viewModel is { } tabs)
         {
-            if (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))
+            if (tabs.OpenInHost == null && e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))
             {
                 e.Handled = true;
                 tabs.CycleDocumentTab(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
@@ -519,6 +519,27 @@ public partial class OpenMindWorkspace : UserControl
     {
         DataContext = new MainWindowViewModel(new AvaloniaMindMapFileService(this),
             new ApplicationActions(this, openNewWindow, close), dataDirectory, paths, rememberWorkspace, restoreWorkspace);
+    }
+
+    public void InitializeDocument(string dataDirectory, string? path, Action<string?> openDocument,
+        Action<string?, string, bool> documentChanged, Action close, Func<string, bool>? isPathOpen = null)
+    {
+        _titleBarLeftAddOn.UseHostTabs();
+        var vm = new MainWindowViewModel(new AvaloniaMindMapFileService(this),
+            new ApplicationActions(this, () => openDocument(null), close), dataDirectory,
+            path is null ? null : [path], rememberWorkspace: false, restoreWorkspace: false)
+        {
+            OpenInHost = openDocument,
+            IsPathOpenInHost = isPathOpen
+        };
+        DataContext = vm;
+        void PublishDocument() => documentChanged(vm.CurrentFilePath, vm.ActiveDocumentTab.Name, vm.IsDirty);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(vm.CurrentFilePath) or nameof(vm.IsDirty)) PublishDocument();
+        };
+        // Preserve the host's saved path until the asynchronous load replaces the placeholder.
+        if (path is null || vm.CurrentFilePath != null) PublishDocument();
     }
 
     public async Task ShowTopicInspectorWhenReadyAsync()

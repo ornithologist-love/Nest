@@ -38,7 +38,7 @@ public partial class OpenMindWorkspace
 
     private void UpdateTabOverflow()
     {
-        if (_titleBarLeftAddOn is not { } titleBar) return;
+        if (_titleBarLeftAddOn is not { } titleBar || !titleBar.TabsBar.IsVisible) return;
         var available = titleBar.TabsBar.Bounds.Width - titleBar.AddTabButton.Bounds.Width;
         titleBar.AllTabsButton.IsVisible = titleBar.TabScroller.Extent.Width > available + .5;
     }
@@ -52,7 +52,7 @@ public partial class OpenMindWorkspace
 
     private void RefreshDocumentTabHeaders()
     {
-        if (_titleBarLeftAddOn is not { } titleBar) return;
+        if (_titleBarLeftAddOn is not { } titleBar || !titleBar.TabsBar.IsVisible) return;
         var tabs = _viewModel?.DocumentTabs;
         foreach (var closed in _tabHeaders.Keys.Where(tab => tabs?.Contains(tab) != true).ToArray())
         {

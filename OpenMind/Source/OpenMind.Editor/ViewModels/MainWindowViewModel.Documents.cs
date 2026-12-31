@@ -143,7 +143,7 @@ public partial class MainWindowViewModel
 
             var document = await DecodeDocumentAsync(MindMapFileFormat.Markdown, content, null);
             var formatName = MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Markdown);
-            OpenTab(document.Root, FormatText(Tr("status.imported"), formatName), markdown: document.MarkdownSnapshot, dirty: true);
+            await OpenGeneratedDocumentAsync(document.Root, FormatText(Tr("status.imported"), formatName), document.MarkdownSnapshot);
             StatusText = FormatText(Tr("status.imported"), formatName);
         });
     }
@@ -160,7 +160,7 @@ public partial class MainWindowViewModel
 
             var document = await DecodeDocumentAsync(MindMapFileFormat.Opml, content, null);
             var formatName = MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.Opml);
-            OpenTab(document.Root, FormatText(Tr("status.imported"), formatName), markdown: document.MarkdownSnapshot, dirty: true);
+            await OpenGeneratedDocumentAsync(document.Root, FormatText(Tr("status.imported"), formatName), document.MarkdownSnapshot);
             StatusText = FormatText(Tr("status.imported"), formatName);
         });
     }
@@ -177,7 +177,7 @@ public partial class MainWindowViewModel
 
             var document = await DecodeDocumentAsync(MindMapFileFormat.XMind, null, content);
             var formatName = MindMapFileFormatRegistry.GetDisplayName(MindMapFileFormat.XMind);
-            OpenTab(document.Root, FormatText(Tr("status.imported"), formatName), markdown: document.MarkdownSnapshot, dirty: true);
+            await OpenGeneratedDocumentAsync(document.Root, FormatText(Tr("status.imported"), formatName), document.MarkdownSnapshot);
             StatusText = FormatText(Tr("status.imported"), formatName);
         });
     }
@@ -219,14 +219,21 @@ public partial class MainWindowViewModel
         });
     }
 
-    private Task ApplyStarterTemplateAsync(string templateName, string markdown, StarterTemplate? template = null)
+    private async Task ApplyStarterTemplateAsync(string templateName, string markdown, StarterTemplate? template = null)
     {
         var label = FormatText(Tr("history.applyTemplate"), templateName);
         var root = MindMapDocumentCodec.FromMarkdown(markdown);
         if (template != null)
             root.Layout = root.Layout with { Arrangement = template.Arrangement, Palette = template.Palette, Line = template.Line };
-        OpenTab(root, label, dirty: true);
+        await OpenGeneratedDocumentAsync(root, label);
         StatusText = FormatText(Tr("status.appliedTemplate"), templateName);
+    }
+
+    private Task OpenGeneratedDocumentAsync(MindMapNode root, string label, string? markdown = null)
+    {
+        // Materialize the new document once so another dock page can load it by path.
+        if (OpenInHost != null && !CanReplacePlaceholder) return CreateNativeDocumentAsync(root, root.Title);
+        OpenTab(root, label, markdown: markdown, dirty: true);
         return Task.CompletedTask;
     }
 
@@ -235,6 +242,7 @@ public partial class MainWindowViewModel
         await RunFileOperationAsync(async () =>
         {
             await LoadFilePathAsync(file.FilePath, showOutline: false);
+            if (OpenInHost != null) SelectFolderFile(CurrentFilePath);
         });
     }
 
@@ -269,6 +277,14 @@ public partial class MainWindowViewModel
         }
 
         var format = MindMapFileFormatRegistry.GetFormatFromPath(filePath);
+        if (OpenInHost is { } open && (!import || format == MindMapFileFormat.OpenMind)
+            && (format == MindMapFileFormat.Markdown || !CanReplacePlaceholder || IsPathOpenInHost?.Invoke(filePath) == true))
+        {
+            open(filePath);
+            RememberOpenedFile(filePath);
+            if (format == MindMapFileFormat.Markdown) await AddRecentFileAsync(filePath);
+            return;
+        }
         var fileName = Path.GetFileName(filePath);
         using var busy = await ShowDocumentBusyAsync(FormatText(Tr("status.loading"), fileName));
 
@@ -309,11 +325,16 @@ public partial class MainWindowViewModel
     {
         var path = NewLocalDocumentPath(Path.GetFileNameWithoutExtension(sourceName));
         var write = MindMapDocumentCodec.CapturePackageWriter(root);
-        var (version, copy) = await Task.Run(() =>
+        var version = await Task.Run(() => DocumentFileStore.Save(path, DocumentFileStore.MissingVersion, write));
+        if (OpenInHost is { } open && !CanReplacePlaceholder)
         {
-            var revision = DocumentFileStore.Save(path, DocumentFileStore.MissingVersion, write);
+            open(path);
+            return;
+        }
+        var copy = await Task.Run(() =>
+        {
             using var stream = File.OpenRead(path);
-            return (revision, MindMapDocumentCodec.FromPackage(stream));
+            return MindMapDocumentCodec.FromPackage(stream);
         });
         OpenTab(copy, Tr("status.convertTab", sourceName), path: path, fileVersion: version);
         await AddRecentFileAsync(path);
@@ -384,7 +405,8 @@ public partial class MainWindowViewModel
             }
 
             targetPath = Path.GetFullPath(targetPath);
-            if (FindOpenTab(targetPath) is { } existing && existing != ActiveDocumentTab)
+            if (FindOpenTab(targetPath) is { } existing && existing != ActiveDocumentTab
+                || IsPathOpenInHost?.Invoke(targetPath) == true)
             {
                 StatusText = Tr("status.openElsewhere");
                 _applicationActionService.ShowWarningMessage(StatusText);
@@ -588,50 +610,27 @@ public partial class MainWindowViewModel
             : format;
     }
 
-    private async Task LoadRecentFilesAsync()
+    // Dock pages have separate view models but share one recent-file list. Merge under one lock.
+    private static readonly SemaphoreSlim RecentFilesGate = new(1, 1);
+    private Task AddRecentFileAsync(string path) => LoadRecentFilesAsync(path);
+    private Task RemoveRecentFileAsync(string path) => LoadRecentFilesAsync(path, remove: true);
+
+    private async Task LoadRecentFilesAsync(string? changedPath = null, bool remove = false)
     {
-        RecentFiles.Clear();
-        var paths = await _recentFileStore.LoadAsync(MindMapFileFormatRegistry.IsSupportedFile);
-        foreach (var path in paths)
+        await RecentFilesGate.WaitAsync();
+        try
         {
-            RecentFiles.Add(new RecentFileItem(path));
+            var paths = (await _recentFileStore.LoadAsync(MindMapFileFormatRegistry.IsSupportedFile)).ToList();
+            if (changedPath != null)
+            {
+                paths.RemoveAll(path => string.Equals(path, changedPath, FilePathComparison));
+                if (!remove) paths.Insert(0, changedPath);
+                await _recentFileStore.SaveAsync(paths);
+            }
+            RecentFiles.Clear();
+            foreach (var path in paths.Take(MaxRecentFiles)) RecentFiles.Add(new RecentFileItem(path));
         }
-    }
-
-    private async Task AddRecentFileAsync(string filePath)
-    {
-        RemoveRecentFileCore(filePath);
-        RecentFiles.Insert(0, new RecentFileItem(filePath));
-        while (RecentFiles.Count > MaxRecentFiles)
-        {
-            RecentFiles.RemoveAt(RecentFiles.Count - 1);
-        }
-
-        await SaveRecentFilesAsync();
-    }
-
-    private async Task RemoveRecentFileAsync(string filePath, bool save = true)
-    {
-        RemoveRecentFileCore(filePath);
-        if (save)
-        {
-            await SaveRecentFilesAsync();
-        }
-    }
-
-    private void RemoveRecentFileCore(string filePath)
-    {
-        var existing = RecentFiles.FirstOrDefault(item =>
-            string.Equals(item.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
-        {
-            RecentFiles.Remove(existing);
-        }
-    }
-
-    private async Task SaveRecentFilesAsync()
-    {
-        await _recentFileStore.SaveAsync(RecentFiles.Select(item => item.FilePath));
+        finally { RecentFilesGate.Release(); }
     }
 
     private static async Task<bool> FileExistsAsync(string filePath)

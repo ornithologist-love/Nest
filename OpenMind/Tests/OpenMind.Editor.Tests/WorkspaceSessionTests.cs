@@ -12,6 +12,51 @@ namespace OpenMind.Editor.Tests;
 [Collection("Avalonia")]
 public sealed class WorkspaceSessionTests
 {
+    // Anchor: OpenMind/README.md#文档标签
+    [Fact]
+    public Task DockPagesOwnOneDocumentAndDelegateFurtherOpensToTheHost() => EditorTestApplication.Session.Dispatch(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory("openmind-dock-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "sample.omind");
+            var markdown = Path.Combine(folder.FullName, "sample.md");
+            await MindMapDocumentCodec.SavePackageAsync(path, new MindMapNode("sample"));
+            await File.WriteAllTextAsync(markdown, "# sample");
+            var opened = new List<string?>();
+            var documents = new Dictionary<OpenMindWorkspace, (string? Path, string Title, bool Dirty)>();
+            var closed = false;
+            MainWindowViewModel CreatePage()
+            {
+                var page = new OpenMindWorkspace();
+                page.InitializeDocument(folder.FullName, null, opened.Add,
+                    (file, title, dirty) => documents[page] = (file, title, dirty), () => closed = true,
+                    file => documents.Any(pair => pair.Key != page && pair.Value.Path == file));
+                return (MainWindowViewModel)page.DataContext!;
+            }
+
+            var first = CreatePage();
+            var second = CreatePage();
+            await Task.WhenAll(first.OpenRecentFileAsync(path), second.OpenRecentFileAsync(path));
+            var owner = Assert.Single(documents.Where(pair => pair.Value.Path == path)).Key;
+            var model = (MainWindowViewModel)owner.DataContext!;
+            Assert.Equal(Path.GetFileName(path), documents[owner].Title);
+            model.Root.Title = "changed";
+            Assert.True(documents[owner].Dirty);
+            await owner.FlushPendingEditsAsync();
+            Assert.False(documents[owner].Dirty);
+            await model.OpenTopicReferenceFileAsync(markdown);
+            await model.NewDocumentAsync();
+            await model.CloseActiveTabAsync();
+            Assert.True(closed);
+            Assert.Equal(new string?[] { path, markdown, null }, opened);
+            Assert.Equal(path, Assert.Single(model.DocumentTabs).FilePath);
+            Assert.Equal("changed", model.Root.Title);
+            return true;
+        }
+        finally { folder.Delete(recursive: true); }
+    }, CancellationToken.None);
+
     [Fact]
     public Task ReopensTabsAndRestoresEachViewportAndSkipsMissingFiles() => EditorTestApplication.Session.Dispatch(async () =>
     {

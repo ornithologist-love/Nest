@@ -25,6 +25,13 @@ public partial class TitleBarLeftAddOn : UserControl
 
     public Control FileMenuTourTarget => FileMenuItem;
 
+    internal void UseHostTabs()
+    {
+        TabsBar.IsVisible = false;
+        NewWindowItem.IsVisible = false;
+        CloseItem.IsVisible = false;
+    }
+
     internal event EventHandler? TopicInspectorRequested;
     private void TopicInspector_Click(object? sender, RoutedEventArgs e) => TopicInspectorRequested?.Invoke(this, EventArgs.Empty);
 

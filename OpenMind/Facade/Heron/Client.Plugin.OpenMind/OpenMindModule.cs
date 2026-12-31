@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Heron.ClientFramework.Abstractions;
 using Heron.ClientFramework.Shell;
 using Microsoft.Extensions.DependencyInjection;
+using OpenMind.MindView;
 using OpenMind.Views;
 using static OpenMind.L10n;
 
@@ -14,27 +15,44 @@ namespace Heron.Plugins.OpenMind;
 
 public sealed class OpenMindTabModule : OpenMindModule
 {
-    private readonly HashSet<OpenMindWorkspace> _tabs = [];
+    private readonly HashSet<Func<Task>> _tabs = [];
     private readonly List<Task> _pendingFlushes = [];
+    private int _untitledCount;
 
     protected override void Register(IClientPluginContext context) =>
-        context.Export(new ClientPluginTab(Tr("refs.mindMap"), "OrganizationHorizontal", CreateTab));
+        context.Export(new ClientPluginDocuments(Tr("refs.mindMap"), "OrganizationHorizontal", CreateTab));
 
-    private ClientPluginTabView CreateTab(Action close)
+    private ClientPluginTabView CreateTab(ClientDocumentContext document)
     {
+        var path = document.InitialPath;
+        if (path != null && MindMapFileFormatRegistry.PathMatchesFormat(path, MindMapFileFormat.Markdown))
+        {
+            var markdown = new MarkdownTab(path, title => document.Update(path, title, "DocumentText"));
+            _tabs.Add(markdown.FlushPendingEditsAsync);
+            var host = new WorkbenchHost(() =>
+            {
+                DetachTab(markdown.FlushPendingEditsAsync);
+                markdown.Dispose();
+            }) { Children = { markdown } };
+            return new ClientPluginTabView(host, markdown.ConfirmCloseAsync);
+        }
+
         var workspace = new OpenMindWorkspace();
-        _tabs.Add(workspace);
-        var view = CreateWorkbench(workspace, () => DetachTab(workspace));
-        workspace.InitializeSession(DataDirectory, ShowEditorWindow, close, rememberWorkspace: false, restoreWorkspace: false);
+        var view = CreateWorkbench(workspace, () => DetachTab(workspace.FlushPendingEditsAsync));
+        var untitled = path == null ? Tr("defaults.untitledTab", ++_untitledCount) : null;
+        workspace.InitializeDocument(DataDirectory, path, document.Open,
+            (file, title, dirty) => document.Update(file, (file == null ? untitled ?? title : title) + (dirty ? " *" : ""), null),
+            document.Close, document.IsOpenElsewhere);
+        _tabs.Add(workspace.FlushPendingEditsAsync);
         return new ClientPluginTabView(view, workspace.ConfirmCloseAsync);
     }
 
-    private void DetachTab(OpenMindWorkspace workspace)
+    private void DetachTab(Func<Task> flushEdits)
     {
-        if (!_tabs.Remove(workspace)) return;
+        if (!_tabs.Remove(flushEdits)) return;
         // ClientPluginInstance revokes registrations (disposing dock tabs) right before calling StopAsync;
         // start flushing immediately and retain the task so StopAsync awaits completion before reload finishes.
-        var flush = workspace.FlushPendingEditsAsync();
+        var flush = flushEdits();
         _pendingFlushes.Add(flush);
         _ = flush.ContinueWith(_ => Dispatcher.UIThread.Post(() => _pendingFlushes.Remove(flush)),
             TaskScheduler.Default);
@@ -42,10 +60,10 @@ public sealed class OpenMindTabModule : OpenMindModule
 
     protected override async Task OnStoppingAsync()
     {
-        foreach (var workspace in _tabs.ToArray())
+        foreach (var flush in _tabs.ToArray())
         {
-            _tabs.Remove(workspace);
-            await workspace.FlushPendingEditsAsync();
+            _tabs.Remove(flush);
+            await flush();
         }
         var pending = _pendingFlushes.ToArray();
         _pendingFlushes.Clear();
@@ -160,7 +178,7 @@ public abstract class OpenMindModule : IClientPluginModule
         return page;
     }
 
-    private sealed class WorkbenchHost(Action? onDispose) : Grid, IDisposable
+    protected sealed class WorkbenchHost(Action? onDispose) : Grid, IDisposable
     {
         private Action? _onDispose = onDispose;
         public void Dispose() => Interlocked.Exchange(ref _onDispose, null)?.Invoke();

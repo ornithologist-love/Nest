@@ -18,6 +18,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="OpenMind.Editor.Tests" />
     <InternalsVisibleTo Include="OpenMindCLI" />
+    <InternalsVisibleTo Include="Heron.Plugin.OpenMind" />
     <ProjectReference Include="$(HeronSourceRoot)/Source/ClientControls/Controls/Heron.ClientControls.csproj" />
     <ProjectReference Include="$(HeronSourceRoot)/Source/ClientFramework/Desktop/Heron.ClientFramework.Desktop.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.3" />

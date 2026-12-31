@@ -12,6 +12,10 @@ public partial class MainWindowViewModel
     private DocumentTab _activeDocumentTab = null!;
     private int _untitledCount;
 
+    internal Action<string?>? OpenInHost { get; init; }
+    internal Func<string, bool>? IsPathOpenInHost { get; init; }
+    private bool CanReplacePlaceholder => ActiveDocumentTab.IsPlaceholder && IsBlankDocument;
+
     public ReadOnlyObservableCollection<DocumentTab> DocumentTabs { get; }
     public DocumentTab ActiveDocumentTab => _activeDocumentTab;
     public bool HasSaveConflict => ActiveDocumentTab.SaveConflict;
@@ -121,7 +125,13 @@ public partial class MainWindowViewModel
         bool showOutline = true, string? fileVersion = null, bool preview = false)
     {
         var previous = ActiveDocumentTab;
-        var reuse = reusePlaceholder && previous.IsPlaceholder && IsBlankDocument;
+        var reuse = reusePlaceholder && CanReplacePlaceholder;
+        // Another pane may have finished opening this path while the file was being decoded.
+        if (OpenInHost is { } open && (!reuse || path != null && IsPathOpenInHost?.Invoke(path) == true))
+        {
+            open(path);
+            return;
+        }
         PrepareRootForDisplay(root);
         var tab = NewTab(root, placeholder, path, preview);
         tab.FileVersion = fileVersion;
@@ -138,7 +148,12 @@ public partial class MainWindowViewModel
         if (showOutline) WorkspaceTabIndex = 1;
     }
 
-    public Task CloseActiveTabAsync() => CloseDocumentTabAsync(ActiveDocumentTab);
+    public Task CloseActiveTabAsync()
+    {
+        if (OpenInHost == null) return CloseDocumentTabAsync(ActiveDocumentTab);
+        Close();
+        return Task.CompletedTask;
+    }
 
     public Task CloseDocumentTabAsync(DocumentTab tab) => RunFileOperationAsync(async () =>
     {
