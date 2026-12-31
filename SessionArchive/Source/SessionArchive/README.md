@@ -1,6 +1,6 @@
 # 会话归档 · Heron 原生插件
 
-0.3.14 需要支持 `RegisterTool`、并提供 `RenderAsEdit.SetReadOnlyDocument` 的 Windows x64 Heron 客户端。插件启动时注册只读工具 `memory_search`，本地交互主 Agent 可以通过 `tool_search` 发现它，只查询当前工作区的记忆摘要。无需配置 MCP。
+0.3.15 需要支持 `RegisterTool`、并提供 `RenderAsEdit.SetReadOnlyDocument` 的 Windows x64 Heron 客户端。插件启动时注册只读工具 `memory_search`，本地交互主 Agent 可以通过 `tool_search` 发现它，只查询当前工作区的记忆摘要。无需配置 MCP。
 
 构建前将环境变量 `KsfPluginSdkDir` 指向包含 `Heron.ClientFramework.Abstractions.dll` 和新版 `Heron.ClientControls.dll` 的客户端 SDK 目录。从 `Nest/SessionArchive/` 目录运行 `pwsh -NoProfile -File ./Facade/Heron/SessionArchive/Pack.ps1`，在客户端插件市场导入 `.work/SessionArchive/` 下的 ZIP 并重启。桌面页使用 Avalonia 和 .NET 11，随包提供 SQLite 和 Zstd。采集和查看会话无需 Node.js、Python 或模型凭据。
 
@@ -12,6 +12,20 @@
 - 用标题、会话 ID 或工作区查找，按需打开「搜索正文」和「含自动化」。会话列表也会读取尚未归档的 MAF 记录。可复制 Markdown，或导出 Markdown 和 JSON。仅保留可见消息及工具摘要，排除思考过程、工具返回正文和附件原件。
 - 选中会话后，详情用单个只读 Markdown 编辑器展示整段会话。代码块和表格原生渲染，可跨消息选择并复制所选 Markdown；正文搜索会跳到首个匹配。各条消息分别解析，未闭合的代码围栏不会把后续消息吞进去。列表、记忆闪卡和审核队列保持轻量，整篇复制、导出和附加格式不变。
 - 「HY 记忆」可选当前代码、任务进展、个人偏好、事实演化、编辑历史；工作区可筛选，命中可复制摘要或跳回来源会话。不会执行闪卡粗筛、合并或消融。
+
+<a id="transfer"></a>
+
+## 跨机器导入和导出
+
+在「会话」页点「导出全部」，选择一个 `.ksfarchive` 文件。导出会临时采集本机可读取的会话，保留全部已归档版本、索引和采集报告，不受筛选条件影响，也不改写本机归档。尚未完整采集的条目会显示数量，可在源会话写入结束后重新导出。
+
+文件还包含 HY 记忆闪卡、事实演化、已采集的编辑证据、向量和图索引、写入回执、召回统计、分析记录、工作区别名、记忆身份与处理进度。审计图表根据导入后的数据重新计算。文件经过压缩和完整性校验，未加密，可能包含会话正文与代码片段，请妥善保管并只导入可信设备生成的文件。
+
+在目标机器点「导入归档」，选择文件并确认。会话按归档键和版本指纹合并，保留本机历史，重复导入不会重复添加版本。同一会话以更新时间较新的版本为准。原始聊天文件和任务配置保持不变。
+
+**包含 HY 记忆库时，会整库替换目标机器的闪卡与分析数据。** 向量索引同步对应的 Embedding 模型名和维度。密钥、服务地址、Python 环境不随包迁移，查看会话与闪卡无需配置模型。若要在新机器上使用语义召回，请在目标机器配置匹配的服务与密钥。请在记忆写入任务空闲时迁移。
+
+命令行可使用 `dotnet .work/SessionArchive/plugin/Heron.SessionArchive.dll export --file <绝对路径.ksfarchive>` 和 `dotnet .work/SessionArchive/plugin/Heron.SessionArchive.dll import --file <绝对路径.ksfarchive> --replace`。两者均支持 `--home <独立目录>`。
 
 <a id="audit"></a>
 

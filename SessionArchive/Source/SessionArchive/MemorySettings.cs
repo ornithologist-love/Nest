@@ -34,6 +34,8 @@ internal sealed class MemorySettingsFile(string directory)
         catch (DirectoryNotFoundException) { return null; }
     }
 
+    internal JsonObject LocalDocument() => Read(FilePath) ?? ReadLegacy();
+
     private JsonObject ReadLegacy()
     {
         var source = Read(LegacyPath);

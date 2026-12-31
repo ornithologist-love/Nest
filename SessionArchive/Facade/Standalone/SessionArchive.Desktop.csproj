@@ -7,7 +7,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.3.9</Version>
+    <Version>0.3.15</Version>
     <HeronSourceRoot Condition="'$(HeronSourceRoot)' == ''">../../../../Ksf/Heron</HeronSourceRoot>
     <HeronSourceRoot>$([System.IO.Path]::GetFullPath('$(HeronSourceRoot)', '$(MSBuildProjectDirectory)'))</HeronSourceRoot>
   </PropertyGroup>

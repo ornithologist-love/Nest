@@ -177,9 +177,9 @@ internal sealed partial class ArchiveLibrary
         }
     }
 
-    private string[] ReadHyIdentityOwners()
+    private string[] ReadHyIdentityOwners(string? directory = null)
     {
-        var path = Path.Combine(_memory, "hy-identity.json");
+        var path = Path.Combine(directory ?? _memory, "hy-identity.json");
         if (!File.Exists(path))
             return [(Environment.GetEnvironmentVariable("USERNAME") ?? "user").ToLowerInvariant()];
         var doc = Json(path);

@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline'
 import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { zstdCompressSync } from 'node:zlib'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -196,6 +196,88 @@ test('the stdio memory tool only exposes redacted summaries tied to the host pro
   assert.doesNotMatch(JSON.stringify(results.content), /hiddenvalue|secret transcript|private-session/)
   proc.stdin.end()
   assert.equal((await done)[0],0,errors)
+})
+
+// Anchor: Source/SessionArchive/README.md#transfer
+test('a portable archive merges session history and restores WAL-backed memory while keeping local settings and raw chats', t => {
+  const source = fixture(t), target = fixture(t)
+  const file = join(source.home, 'orchard.ksfarchive')
+  const memory = profile => join(profile.home, '.ksf', 'session-memory')
+  const chat = (profile, uid) => join(profile.home, '.ksf', 'maf', 'web', 'chats', uid + '.json')
+  const writeChat = (profile, id, text) => save(chat(profile, id), JSON.stringify({id, seed:[], updated:10,
+    rounds:[{id:'r1', status:'completed', started:1, items:[{role:'user', text}]}]}))
+  function transfer(command, profile, ...args) {
+    return spawnSync('dotnet', [cli, command, '--home', profile.home, '--file', file, ...args],
+      {encoding:'utf8', env:{...process.env, USERNAME:profile === source ? 'Grower' : 'Picker'}})
+  }
+  writeChat(source, id, 'plant pears')
+  source.run()
+  const [key] = Object.keys(source.index())
+  const {provider, fingerprint} = source.index()[key]
+  writeChat(source, id, 'pick ripe pears')
+  const dbFile = join('data', 'data', 'coding_memory_cv.db')
+  const vector = join('data', 'data', 'vector_db', id, 'data_level0.bin')
+  save(join(memory(source), vector), Buffer.from([0, 255, 12]))
+  const analysis = join('data', 'logs', 'pipeline', 'harvest.log')
+  save(join(memory(source), analysis), 'fruit count')
+  const chroma = new DatabaseSync(join(memory(source), 'data', 'data', 'vector_db', 'chroma.sqlite3'))
+  try { chroma.exec('CREATE TABLE orchard_segments(id)') } finally { chroma.close() }
+  save(join(memory(source), 'card-metadata.json'), JSON.stringify({pear:{evidence:[{session_id:key}]}}))
+  save(join(memory(source), 'recall-stats.json'), '{"pear":{"count":7}}')
+  save(join(memory(source), 'embedder.key'), 'source-only')
+  save(join(memory(source), 'settings.json'), '{"llm_provider":"orchard","embedder_model":"plum","embedding_dims":16}')
+  const db = new DatabaseSync(join(memory(source), dbFile))
+  try {
+    db.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE coding_memory_meta(experience_id, session_id)')
+    db.prepare('INSERT INTO coding_memory_meta VALUES (?, ?)').run('pear', key)
+    const exported = transfer('export', source)
+    assert.equal(exported.status, 0, exported.stderr)
+    const counts = JSON.parse(exported.stdout)
+    assert.equal(counts.sessions, 1)
+    assert.equal(counts.versions, 2)
+    assert.equal(source.index()[key].fingerprint, fingerprint)
+  } finally { db.close() }
+
+  const localId = 'bbbbbbbb-cccc-dddd-eeee-000000000001'
+  writeChat(target, localId, 'local harvest')
+  target.run()
+  const [localKey] = Object.keys(target.index())
+  const settings = join(memory(target), 'settings.json')
+  const stats = join(memory(target), 'recall-stats.json')
+  const keyFile = join('data', 'data', 'local.txt')
+  save(join(memory(target), keyFile), 'test-only')
+  save(settings, '{"llm_provider":"local","embedder_key_file":"data/data/local.txt"}')
+  save(stats, '{"plum":{"count":4}}')
+  assert.notEqual(transfer('import', target).status, 0)
+  assert.equal(readFileSync(stats, 'utf8'), '{"plum":{"count":4}}')
+  const imported = transfer('import', target, '--replace')
+  assert.equal(imported.status, 0, imported.stderr)
+  assert.equal(target.snapshot(localKey).messages[0].text, 'local harvest')
+  assert.equal(target.snapshot(key).messages[0].text, 'pick ripe pears')
+  for (const ext of ['.json', '.md'])
+    assert.match(readFileSync(join(target.dir, provider, key, fingerprint + ext), 'utf8'), /plant pears/)
+  for (const name of ['card-metadata.json', 'recall-stats.json', vector, analysis])
+    assert.deepEqual(readFileSync(join(memory(target), name)), readFileSync(join(memory(source), name)))
+  const copy = new DatabaseSync(join(memory(target), dbFile), {readOnly:true})
+  try { assert.equal(copy.prepare("SELECT session_id FROM coding_memory_meta WHERE experience_id='pear'").get().session_id, key) }
+  finally { copy.close() }
+  assert.equal(existsSync(join(memory(target), 'embedder.key')), false)
+  assert.equal(readFileSync(join(memory(target), keyFile), 'utf8'), 'test-only')
+  assert.deepEqual(JSON.parse(readFileSync(settings, 'utf8')), {llm_provider:'local',
+    embedder_key_file:'data/data/local.txt', embedder_model:'plum', embedding_dims:16})
+  assert.equal(JSON.parse(readFileSync(join(memory(target), 'hy-identity.json'), 'utf8')).user_id, 'grower')
+  assert.match(readFileSync(chat(target, localId), 'utf8'), /local harvest/)
+  assert.equal(existsSync(chat(target, id)), false)
+
+  // A failed restore must leave both parts of the local snapshot untouched.
+  const before = target.index()
+  assert.equal(transfer('import', target, '--replace').status, 0)
+  assert.deepEqual(target.index(), before)
+  save(stats, '{"pear":{"count":9}}')
+  save(file, readFileSync(file).subarray(0, -32))
+  assert.equal(transfer('import', target, '--replace').status, 1)
+  assert.deepEqual(target.index(), before)
+  assert.equal(readFileSync(stats, 'utf8'), '{"pear":{"count":9}}')
 })
 
 // Anchor: Source/SessionArchive/README.md#audit

@@ -11,6 +11,7 @@
   "library.source.error": { "zh-Hans": "读取异常", "en": "Read error" },
   "library.source.count": { "zh-Hans": "{0} 条", "en": "{0} items" },
   "library.archive.invalid": { "zh-Hans": "归档格式无效。", "en": "The archive format is invalid." },
+  "library.transfer.invalid": { "zh-Hans": "归档文件不完整、已损坏或格式不受支持。", "en": "The archive is incomplete, damaged or unsupported." },
   "library.session.changed": { "zh-Hans": "会话已变更，请刷新。", "en": "The session changed. Refresh." },
   "library.preview.attachment": { "zh-Hans": "[附件]", "en": "[Attachment]" },
   "library.redact.hidden": { "zh-Hans": "[已隐藏]", "en": "[Hidden]" },

@@ -29,6 +29,7 @@ internal sealed class ArchiveRun(string trigger)
 internal sealed partial class ArchiveCollector
 {
     private readonly string _profile, _archive;
+    private readonly string? _existingArchive;
     public string DirectoryPath => _archive;
     private readonly bool _isolated;
     private bool CaptureEdits => ArchiveLibrary.ReadEditCapture(Path.Combine(Ksf, "session-memory", "settings.json"));
@@ -44,6 +45,29 @@ internal sealed partial class ArchiveCollector
         var existing = _isolated ? null : Environment.GetEnvironmentVariable("HERON_AI_SESSION_ARCHIVE_DIR");
         _archive = output ?? (string.IsNullOrWhiteSpace(existing) ? Path.Combine(Ksf, "session-archive") : existing);
         if (!Path.IsPathFullyQualified(_profile) || !Path.IsPathFullyQualified(_archive)) throw new ArgumentException();
+    }
+
+    // Export collects into a temporary overlay. Existing versions stay immutable and are streamed in place.
+    private ArchiveCollector(ArchiveCollector source, string directory)
+    {
+        _profile = source._profile;
+        _isolated = source._isolated;
+        _archive = directory;
+        _existingArchive = source._archive;
+    }
+
+    internal ArchiveRun CollectForExport(string directory, CancellationToken token)
+    {
+        var index = Path.Combine(_archive, "index.json");
+        if (File.Exists(index)) File.Copy(index, Path.Combine(directory, "index.json"));
+        return new ArchiveCollector(this, directory).Run("manual", token);
+    }
+
+    internal FileStream LockArchive()
+    {
+        EnsureDirectory(_archive);
+        return new FileStream(Path.Combine(_archive, "collect.lock"), FileMode.OpenOrCreate,
+            FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
     }
 
     // Older automation logs often have a run directory but no task ID. Match path components only.
@@ -162,10 +186,8 @@ internal sealed partial class ArchiveCollector
         var run = new ArchiveRun(trigger);
         var latest = Path.Combine(_archive, "latest.json");
         var index = Path.Combine(_archive, "index.json");
-        EnsureDirectory(_archive);
         // Keep manual and scheduled collection mutually exclusive, including across processes.
-        using var writer = new FileStream(Path.Combine(_archive, "collect.lock"), FileMode.OpenOrCreate,
-            FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        using var writer = LockArchive();
         try
         {
             Write(latest, run);
@@ -256,10 +278,12 @@ internal sealed partial class ArchiveCollector
         var old = sessions[row.Key] as JsonObject;
         var previous = old?["fingerprint"]?.ToString() ?? "";
         var folder = Path.Combine(_archive, row.Provider, row.Key);
-        bool Present(string hash, string ext) => File.Exists(Path.Combine(folder, hash + ext));
+        bool Present(string hash, string ext) => File.Exists(Path.Combine(folder, hash + ext)) ||
+            (_existingArchive != null && File.Exists(Path.Combine(_existingArchive, row.Provider, row.Key, hash + ext)));
         var hasSnapshot = ArchiveLibrary.Digest(previous) && Present(previous, ".json");
         var complete = hasSnapshot && Present(previous, ".md");
-        if (old?["signature"]?.ToString() == signature && (complete || previous.Length == 0))
+        // A running MAF chat may have been cached as empty during normal collection.
+        if (old?["signature"]?.ToString() == signature && (complete || previous.Length == 0 && _existingArchive == null))
         {
             if (complete) run.Unchanged++; else run.Empty++;
             return;

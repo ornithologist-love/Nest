@@ -109,12 +109,12 @@ internal sealed partial class ArchiveCollector
         return row;
     }
 
-    private static void ReadMaf(Source row, CancellationToken token, JsonObject? chat = null, bool captureEdits = false)
+    private void ReadMaf(Source row, CancellationToken token, JsonObject? chat = null, bool captureEdits = false)
     {
         chat ??= ArchiveLibrary.Json(row.File);
         if (Txt(chat, "id") != row.Id || chat["rounds"] is not JsonArray rounds || chat["seed"] is not JsonArray seed)
             throw new InvalidDataException("Invalid chat document.");
-        if (Flag(chat, "deleted") || rounds.Any(r => Txt(r, "status") == "running")) return;
+        if (Flag(chat, "deleted") || (_existingArchive == null && rounds.Any(r => Txt(r, "status") == "running"))) return;
         row.Title = Txt(chat, "title");
         row.Cwd = Txt(chat, "workspace");
         row.Updated = When(chat["updated"]);

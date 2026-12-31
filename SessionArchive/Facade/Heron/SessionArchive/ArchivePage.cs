@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Heron.ClientControls.Buttons;
+using Heron.ClientControls.Dialogs;
 using Heron.ClientControls.Icons;
 using FluentIcons.Common;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -54,6 +55,8 @@ internal sealed class ArchivePage : UserControl
     private readonly TextBlock _path = Line("", 12, "FgSecondaryBrush");
     private readonly TextBlock _notice = Line("", 13, "FgSecondaryBrush");
     private readonly IconButton _collect = ActionButton(Tr("archive.collect"), Icon.Archive, primary: true);
+    private readonly StackPanel _bundleActions = new() { Orientation = Orientation.Horizontal };
+    private readonly Grid _toolbar;
     private readonly TextBlock _summary = Line("", 12, "FgSecondaryBrush");
     private readonly CheckBox _full = new() { Content = Tr("archive.search.body"), MinWidth = 0 };
     private readonly CheckBox _tasks = new() { Content = Tr("archive.filter.automation"), MinWidth = 0 };
@@ -75,7 +78,7 @@ internal sealed class ArchivePage : UserControl
     private readonly Border _left;
     private readonly Grid _right;
     private readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(180) };
-    private CancellationTokenSource? _load, _preview, _find, _collection;
+    private CancellationTokenSource? _load, _preview, _find, _collection, _transfer;
     private Snapshot? _sessions;
     private List<Entry> _all = [];
     private List<Message> _messages = [];
@@ -194,11 +197,27 @@ internal sealed class ArchivePage : UserControl
         _collect.Margin = new Thickness(0, 0, 7, 0);
         ToolTip.SetTip(_collect, Tr("archive.collect.tip"));
         _collect.Click += async (_, _) => await CollectAsync();
+        var exportAll = ActionButton(Tr("archive.bundle.export"), Icon.ArrowDownload);
+        var import = ActionButton(Tr("archive.bundle.import"), Icon.ArrowUpload);
+        ToolTip.SetTip(exportAll, Tr("archive.bundle.export.tip"));
+        ToolTip.SetTip(import, Tr("archive.bundle.import.tip"));
+        exportAll.Click += async (_, _) => await TransferAsync(exportAll, importing: false);
+        import.Click += async (_, _) => await TransferAsync(import, importing: true);
+        _bundleActions.Children.Add(exportAll);
+        _bundleActions.Children.Add(import);
+        _bundleActions.Bind(IsVisibleProperty, _collect.GetObservable(IsVisibleProperty));
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { _bundleActions, reload } };
         var tabScroll = new ScrollViewer { Content = tabs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        var toolbar = GridOf("Auto,*,Auto", "Auto", (_collect,0,0), (tabScroll,1,0), (reload,2,0));
-        reload.HorizontalAlignment = HorizontalAlignment.Right;
-        toolbar.Margin = new Thickness(8,0,6,0);
+        _toolbar = GridOf("Auto,*,Auto", "Auto,Auto", (_collect,0,0), (tabScroll,1,0), (tools,2,0));
+        _toolbar.SizeChanged += (_, e) =>
+        {
+            var narrow = !_pickerMode && e.NewSize.Width < SinglePaneWidth;
+            Grid.SetRow(tabScroll, narrow ? 1 : 0);
+            Grid.SetColumn(tabScroll, narrow ? 0 : 1);
+            Grid.SetColumnSpan(tabScroll, narrow ? 3 : 1);
+        };
+        _toolbar.Margin = new Thickness(8,0,6,0);
         _summary.Margin = new Thickness(9,3,8,3);
         _summary.IsVisible = false;
         var statusBar = Rule(_summary, new Thickness(0,1,0,0));
@@ -339,7 +358,7 @@ internal sealed class ArchivePage : UserControl
         _divider.ZIndex = 2;
         _split.Children.Add(_right);
         _right.Bind(BackgroundProperty, new DynamicResourceExtension("BgSurfaceBrush"));
-        var layout = GridOf("*","Auto,*,Auto", (Rule(toolbar,new Thickness(0,0,0,1)),0,0), (_split,0,1), (statusBar,0,2));
+        var layout = GridOf("*","Auto,*,Auto", (Rule(_toolbar,new Thickness(0,0,0,1)),0,0), (_split,0,1), (statusBar,0,2));
         Content = layout;
         if (!_pickerMode)
         {
@@ -412,10 +431,10 @@ internal sealed class ArchivePage : UserControl
         _action.Click += (_, _) => OpenEvidence();
         _back.Click += (_, _) => { _showDetail = false; _list.SelectedIndex = -1; LayoutPanels(); };
         SizeChanged += (_, _) => LayoutPanels();
-        AttachedToVisualTree += (_, _) => { if (_split.IsVisible) Load(); };
+        AttachedToVisualTree += (_, _) => { if (_split.IsVisible && _transfer == null) Load(); };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (!_split.IsVisible || e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control) return;
+            if (!_split.IsVisible || _transfer != null || e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control) return;
             if (_singlePane == true && _showDetail)
             {
                 _showDetail = false;
@@ -430,11 +449,13 @@ internal sealed class ArchivePage : UserControl
         DetachedFromVisualTree += (_, _) =>
         {
             _typing.Stop();
+            _transfer?.Cancel();
             Stop(ref _load); Stop(ref _preview); Stop(ref _find); Stop(ref _collection);
             ClearPreviewBody();
             _messages = [];
             _collect.Text = Tr("archive.collect");
             _collect.IsEnabled = true;
+            _bundleActions.IsEnabled = true;
         };
     }
 
@@ -495,6 +516,7 @@ internal sealed class ArchivePage : UserControl
 
     private async Task CollectAsync()
     {
+        if (_transfer != null) return;
         if (_collection != null)
         {
             _collection.Cancel();
@@ -503,6 +525,7 @@ internal sealed class ArchivePage : UserControl
             return;
         }
         var source = _collection = new CancellationTokenSource();
+        _bundleActions.IsEnabled = false;
         var token = source.Token;
         _collect.Text = Tr("archive.collect.cancel");
         Summary(Tr("archive.collect.scanning"));
@@ -534,13 +557,76 @@ internal sealed class ArchivePage : UserControl
             if (_collection == null)
             {
                 _collect.IsEnabled = true;
+                _bundleActions.IsEnabled = true;
                 _collect.IsVisible = _section == Section.Sessions;
                 _collect.Text = Tr("archive.collect");
             }
         }
     }
 
-    private async void Load(string? select = null, bool reuseSessions = false)
+    private async Task TransferAsync(IconButton action, bool importing)
+    {
+        if (_transfer != null || _collection != null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        using var source = _transfer = new CancellationTokenSource();
+        var token = source.Token;
+        _toolbar.IsEnabled = _split.IsEnabled = false;
+        var refresh = false;
+        try
+        {
+            var type = new FilePickerFileType(Tr("archive.bundle.type")) { Patterns = ["*.ksfarchive"] };
+            using var file = importing
+                ? (await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = Tr("archive.bundle.import"), AllowMultiple = false, FileTypeFilter = [type]
+                })).FirstOrDefault()
+                : await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = Tr("archive.bundle.export"), FileTypeChoices = [type], DefaultExtension = "ksfarchive",
+                    SuggestedFileName = $"session-archive-{DateTime.Now:yyyyMMdd-HHmmss}.ksfarchive", ShowOverwritePrompt = true
+                });
+            if (file == null || token.IsCancellationRequested) return;
+            if (file.TryGetLocalPath() is not { } path) { Summary(Tr("archive.bundle.localFile")); return; }
+            if (importing)
+            {
+                var dialog = new ConfirmDialog(Tr("archive.bundle.import"), Tr("archive.bundle.confirm", file.Name),
+                    Tr("archive.bundle.accept"), isDanger: true, cancelText: Tr("archive.cancel"))
+                    { Width = 500, Height = double.NaN, SizeToContent = SizeToContent.Height, ShowInTaskbar = false };
+                await dialog.ShowDialog(owner);
+                if (!dialog.Result || token.IsCancellationRequested) return;
+                refresh = true;
+                _typing.Stop();
+                Stop(ref _load); Stop(ref _preview); Stop(ref _find);
+            }
+
+            action.IsLoading = true;
+            Summary(importing ? Tr("archive.bundle.importing") : Tr("archive.bundle.exporting"));
+            var result = await Task.Run(() => importing
+                ? _library.ImportBundle(path, token)
+                : _library.ExportBundle(path, token), token);
+            if (token.IsCancellationRequested) return;
+            var summary = importing
+                ? Tr("archive.bundle.imported", result.Sessions, result.Versions, result.MemoryFiles)
+                : Tr("archive.bundle.exported", result.Sessions, result.Versions, result.MemoryFiles);
+            if (result.Incomplete > 0) summary = Tr("archive.bundle.incomplete", result.Incomplete) + " · " + summary;
+            Summary(summary, path);
+            if (importing) _search.Text = "";
+        }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested)
+                Summary(importing ? Tr("archive.bundle.importFailed", ex.Message) : Tr("archive.bundle.exportFailed", ex.Message));
+        }
+        finally
+        {
+            _transfer = null;
+            action.IsLoading = false;
+            _toolbar.IsEnabled = _split.IsEnabled = true;
+            if ((refresh || token.IsCancellationRequested) && this.IsAttachedToVisualTree())
+                Load(preserveSummary: !token.IsCancellationRequested);
+        }
+    }
+
+    private async void Load(string? select = null, bool reuseSessions = false, bool preserveSummary = false)
     {
         _typing.Stop();
         Stop(ref _load); Stop(ref _preview); Stop(ref _find);
@@ -572,7 +658,7 @@ internal sealed class ArchivePage : UserControl
             if (section == Section.Sessions)
             {
                 _sessions = snapshot;
-                if (_collection == null) Summary(snapshot.Summary, snapshot.Details);
+                if (_collection == null && _transfer == null && !preserveSummary) Summary(snapshot.Summary, snapshot.Details);
             }
             _all = snapshot.Entries;
             _skipped = snapshot.Skipped;
